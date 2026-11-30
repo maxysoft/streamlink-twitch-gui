@@ -1,44 +1,44 @@
 [[IgnoredVulns]]
 id = "GHSA-67hx-6x53-jw92"
-ignoreUntil = 2027-05-31
+effectiveUntil = 2027-05-31
 reason = "babel-traverse: Test build only, via inject-loader (no successor). Removed with the Ember migration."
 
 [[IgnoredVulns]]
 id = "GHSA-vxmc-5x29-h64v"
-ignoreUntil = 2027-05-31
+effectiveUntil = 2027-05-31
 reason = "bootstrap: Only the CSS is used, not the JavaScript plugins. 3.4.1 is the last 3.x release and has no fixed version."
 
 [[IgnoredVulns]]
 id = "GHSA-q58r-hwc8-rm9j"
-ignoreUntil = 2027-05-31
+effectiveUntil = 2027-05-31
 reason = "bootstrap: Only the CSS is used, not the JavaScript plugins. 3.4.1 is the last 3.x release and has no fixed version."
 
 [[IgnoredVulns]]
 id = "GHSA-7pqw-9j4j-h8q3"
-ignoreUntil = 2027-05-31
+effectiveUntil = 2027-05-31
 reason = "extract-zip: Build-time only, via the pinned nw-builder fork, which extracts official NW.js archives."
 
 [[IgnoredVulns]]
 id = "GHSA-jmr9-qjv8-65gv"
-ignoreUntil = 2027-05-31
+effectiveUntil = 2027-05-31
 reason = "extract-zip: Build-time only, via the pinned nw-builder fork, which extracts official NW.js archives."
 
 [[IgnoredVulns]]
 id = "GHSA-r683-j2x4-v87g"
-ignoreUntil = 2027-05-31
+effectiveUntil = 2027-05-31
 reason = "node-fetch: The copy required by ember-fetch is replaced by @favware/skip-dependency through a resolution, but the lockfile keeps the node-fetch name."
 
 [[IgnoredVulns]]
 id = "GHSA-p8p7-x288-28g6"
-ignoreUntil = 2027-05-31
+effectiveUntil = 2027-05-31
 reason = "request: Build-time only, via the pinned nw-builder fork, which downloads from fixed NW.js URLs."
 
 [[IgnoredVulns]]
 id = "GHSA-72xf-g2v4-qvf3"
-ignoreUntil = 2027-05-31
+effectiveUntil = 2027-05-31
 reason = "tough-cookie: Build-time only, via request in the pinned nw-builder fork."
 
 [[IgnoredVulns]]
 id = "GHSA-w5hq-g745-h8pq"
-ignoreUntil = 2027-05-31
+effectiveUntil = 2027-05-31
 reason = "uuid: Build-time only, via request in the pinned nw-builder fork. v3/v5/v6 buffer API not used."
