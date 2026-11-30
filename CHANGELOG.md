@@ -1,6 +1,18 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v2.6.1](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.6.1) (2026-11-30)
+
+- Updated Bootstrap from 3.3.1 to 3.4.1, the last 3.x release, which changes some of the shipped CSS
+- Fixed the jQuery XSS advisories by resolving the copy used by Ember to jQuery 3.7.1 or newer
+- Updated Babel to the latest 7.x release and replaced the class properties proposal plugin with its transform successor
+- Removed `node-fetch` from the build tools in favor of the built-in `fetch`
+- Updated build and runtime dependencies within their current major versions and refreshed vulnerable transitive dependencies
+
+
+[Changelog](https://github.com/maxysoft/streamlink-twitch-gui/compare/v2.6.0...v2.6.1)
+
+
 ## [v2.6.0](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.6.0) (2026-11-30)
 
 - Upgraded NW.js to 0.121.0 on all platforms (Chromium 158 / Node.js 26.12.1)
