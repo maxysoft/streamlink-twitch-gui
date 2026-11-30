@@ -31,7 +31,7 @@ Done 2026-11-30 (`3ea4667b`, `058d2cfa`, `43559da4`, `e231f73f`, `ac1ac9da`, `6c
 
 Still open before publishing 2.6.0:
 
-- The release job in `.github/workflows/main.yml` runs only when `github.repository == 'streamlink/streamlink-twitch-gui'`, so a tag push on the fork builds nothing. Change that condition or publish the release by hand.
+- The release job in `.github/workflows/main.yml` runs only when `github.repository == 'streamlink/streamlink-twitch-gui'`, so a tag push on the fork builds nothing. Change that condition or publish the release by hand. Done 2026-12-01: the condition now names `maxysoft/streamlink-twitch-gui`.
 - The app manifest `src/app/package.json` starts NW.js in NW1 mode (`--disable-features=nw2`). Tests do not use that manifest, so whether 0.121.0 still honours NW1 mode is unchecked.
 - Builds untagged since `v2.5.3` show `v2.5.3-N-g<hash>` in the About page (`git describe`); tag the release commit `v2.6.0`.
 
@@ -85,4 +85,4 @@ Staged releases, each with full tests: 3.7 to 3.28 (native decorators replace `e
 ## Notes
 
 - The fork is currently identical to upstream. These changes make it diverge, so later upstream merges will conflict in `package.json` and `yarn.lock`.
-- The release job only runs in the `streamlink/streamlink-twitch-gui` repository (`if: github.repository == ...` in `main.yml`). The fork cannot publish releases until that changes.
+- The release job only runs in the `maxysoft/streamlink-twitch-gui` repository (`if: github.repository == ...` in `main.yml`). A pushed `v*` tag runs the tests, builds every package and publishes a GitHub release with the assets. Tags `v2.6.0`, `v2.6.1` and `v2.6.2` sit on the last commit of each phase.

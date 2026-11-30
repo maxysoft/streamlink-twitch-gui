@@ -71,7 +71,7 @@ jobs:
 
   release:
     name: New release
-    if: github.repository == 'streamlink/streamlink-twitch-gui' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    if: github.repository == 'maxysoft/streamlink-twitch-gui' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     needs:
       - test
     runs-on: ubuntu-24.04
