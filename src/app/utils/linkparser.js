@@ -1,5 +1,5 @@
 import { TLDs as arrTLDs } from "global-tld-list";
-import { toUnicode as punycodeToUnicode } from "punycode";
+import { toUnicode as punycodeToUnicode } from "punycode/";
 
 
 const TLDs = new Set( arrTLDs );

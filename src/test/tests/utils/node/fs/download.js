@@ -1,10 +1,9 @@
 import { module, test } from "qunit";
 import sinon from "sinon";
 
-import downloadInjector from "inject-loader?-url!utils/node/fs/download";
+import downloadInjector from "inject-loader!utils/node/fs/download";
 import { posix as path } from "path";
 import { Readable, Writable } from "stream";
-import { parse } from "url";
 
 
 module( "utils/node/fs/download", {
@@ -136,7 +135,7 @@ test( "Write error", async function( assert ) {
 	assert.propEqual( this.writableStub.args, [[ "/foo/bar/name" ]], "Creates new WriteStream" );
 	assert.propEqual(
 		this.readableStub.args,
-		[[ parse( "https://host/path" ) ]],
+		[[ "https://host/path" ]],
 		"Creates new ReadStream"
 	);
 	assert.ok(
@@ -170,7 +169,7 @@ test( "Read error", async function( assert ) {
 	assert.propEqual( this.writableStub.args, [[ "/foo/bar/file" ]], "Creates new WriteStream" );
 	assert.propEqual(
 		this.readableStub.args,
-		[[ parse( "https://host/my/file" ) ]],
+		[[ "https://host/my/file" ]],
 		"Creates new ReadStream"
 	);
 	assert.ok(
@@ -203,7 +202,7 @@ test( "Timeout", async function( assert ) {
 	assert.propEqual( this.writableStub.args, [[ "/foo/bar/file" ]], "Creates new WriteStream" );
 	assert.propEqual(
 		this.readableStub.args,
-		[[ parse( "https://host/my/file" ) ]],
+		[[ "https://host/my/file" ]],
 		"Creates new ReadStream"
 	);
 	assert.propEqual(
@@ -249,7 +248,7 @@ test( "Unpipe", async function( assert ) {
 	assert.ok( expectedDest.test( this.writableStub.args[0][0] ), "Creates new WriteStream" );
 	assert.propEqual(
 		this.readableStub.args,
-		[[ parse( "https://host/" ) ]],
+		[[ "https://host/" ]],
 		"Creates new ReadStream"
 	);
 	assert.ok(
@@ -282,7 +281,7 @@ test( "Download", async function( assert ) {
 	assert.propEqual( this.writableStub.args, [[ "/foo/bar/file" ]], "Creates new WriteStream" );
 	assert.propEqual(
 		this.readableStub.args,
-		[[ parse( "https://host/my/file" ) ]],
+		[[ "https://host/my/file" ]],
 		"Creates new ReadStream"
 	);
 	assert.ok(

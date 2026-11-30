@@ -108,7 +108,8 @@ export default Service.extend( Evented, /** @class AuthService */ {
 
 			server.onRequest( "GET", "/token", async ( req, res ) => {
 				// validate token and scope and keep the request open
-				await this._validateOAuthResponse( req.url.query, state )
+				const query = Object.fromEntries( req.url.searchParams );
+				await this._validateOAuthResponse( query, state )
 					.then( () => {
 						res.end( "OK" );
 						process.nextTick( resolve );

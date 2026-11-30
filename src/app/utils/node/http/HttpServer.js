@@ -1,5 +1,4 @@
 import { createServer } from "http";
-import { parse } from "url";
 
 
 /**
@@ -56,7 +55,13 @@ export default class HttpServer {
 		let matched = false;
 
 		// parse url
-		request.url = parse( request.url, true );
+		try {
+			request.url = new URL( request.url, "http://localhost" );
+		} catch ( e ) {
+			response.statusCode = 404;
+			response.end( "404" );
+			return response;
+		}
 
 		for ( const route of this.routes ) {
 			// next route

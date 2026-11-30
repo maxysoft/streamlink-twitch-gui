@@ -132,4 +132,24 @@ module( "utils/node/http/HttpServer", function() {
 		assert.strictEqual( responseQux.content, "404", "Writes 404 message on unmatched routes" );
 		assert.strictEqual( responseBaz.content, "baz", "Baz response has correct content" );
 	});
+
+	test( "Malformed request URL", async function( assert ) {
+		const server = new HttpServer( 8000 );
+		const request = new FakeIncomingMessage( "GET", "//[/foo" );
+		const response = new FakeServerResponse();
+		const routeSpy = sinon.spy();
+		server.onRequest( "GET", /.*/, routeSpy );
+
+		assert.strictEqual(
+			await server.handleRequest( request, response ),
+			response,
+			"Doesn't throw"
+		);
+		await new Promise( resolve => process.nextTick( resolve ) );
+
+		assert.notOk( routeSpy.called, "Doesn't call any route callback" );
+		assert.notOk( response.writable, "Response stream has ended" );
+		assert.strictEqual( response.statusCode, 404, "Returns 404 code" );
+		assert.strictEqual( response.content, "404", "Writes 404 message" );
+	});
 });

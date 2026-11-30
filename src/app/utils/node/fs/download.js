@@ -3,11 +3,10 @@ import getRedirected from "utils/node/http/getRedirected";
 import { basename, resolve as pathResolve } from "path";
 import { WriteStream } from "fs";
 import { setTimeout, clearTimeout } from "timers";
-import { parse as urlParse } from "url";
 
 
 /**
- * @param {Url} url
+ * @param {string} url
  * @param {string} path
  * @param {number?} time
  * @returns {Promise}
@@ -49,7 +48,7 @@ async function downloadPromise( url, path, time ) {
 
 /**
  * Download a file over http(s) and write it to the filesystem
- * @param {(string|Url)} url
+ * @param {(string|URL)} url
  * @param {(string|Object)} dest
  * @param {string?} dest.dir
  * @param {string?} dest.name
@@ -58,7 +57,7 @@ async function downloadPromise( url, path, time ) {
  */
 async function download( url, dest, time ) {
 	if ( typeof url === "string" ) {
-		url = urlParse( url );
+		url = URL.parse( url );
 	}
 	if ( !url || !url.protocol || !url.host || !url.pathname ) {
 		throw new Error( "Invalid download URL" );
@@ -84,7 +83,7 @@ async function download( url, dest, time ) {
 	await mkdirp( dest.dir );
 
 	// download and save
-	await downloadPromise( url, path, time );
+	await downloadPromise( url.href, path, time );
 
 	return path;
 }
