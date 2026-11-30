@@ -19,13 +19,15 @@ const reURL = new RegExp([
 ].join( "" ), "igm" );
 
 function fnURL( _, __, scheme, netloc, tld, path ) {
-	if ( tld.length > 4 && tld.startsWith( "xn--" ) ) {
-		// noinspection JSDeprecatedSymbols
-		tld = punycodeToUnicode( tld );
-	} else {
-		tld = tld.toLowerCase();
-	}
 	if ( !isTld( tld ) ) { return; }
+
+	let textNetloc;
+	try {
+		// noinspection JSDeprecatedSymbols
+		textNetloc = punycodeToUnicode( netloc );
+	} catch ( e ) {
+		return;
+	}
 
 	scheme = scheme || "";
 	path = path || "";
@@ -34,9 +36,6 @@ function fnURL( _, __, scheme, netloc, tld, path ) {
 	const urlScheme = scheme ? scheme : "https://";
 	// hide https protocol in link text
 	const textScheme = scheme === "https://" ? "" : scheme;
-
-	// noinspection JSDeprecatedSymbols
-	const textNetloc = punycodeToUnicode( netloc );
 
 	return {
 		url : `${urlScheme}${netloc}${path}`,

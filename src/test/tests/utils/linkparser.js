@@ -125,6 +125,22 @@ module( "utils/linkparser", function() {
 			},
 			"internationalized domains"
 		);
+		assert.propEqual(
+			parseString( "foo.xn--zz" ),
+			{
+				texts: [ "foo.xn--zz" ],
+				links: []
+			},
+			"invalid punycode TLD"
+		);
+		assert.propEqual(
+			parseString( "xn--zz.com" ),
+			{
+				texts: [ "xn--zz.com" ],
+				links: []
+			},
+			"invalid punycode netloc"
+		);
 
 		assert.propEqual(
 			parseString( "www.google.com" ),

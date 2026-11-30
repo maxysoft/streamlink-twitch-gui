@@ -3,6 +3,7 @@ Changelog - Streamlink Twitch GUI
 
 ## [v2.6.2](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.6.2) (2026-11-30)
 
+- Fixed link detection in stream titles and channel descriptions failing on text with an invalid `xn--` domain label
 - Updated Less to 4.9 and less-loader to 13. The built CSS is unchanged
 - Updated the TLD list used to detect links to the current IANA root zone: 67 retired TLDs are no longer linked, and 4 new ones are
 - Updated the bundled Roboto font files to roboto-fontface 0.10.0
