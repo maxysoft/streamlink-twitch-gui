@@ -22,6 +22,7 @@ module( "ui/routes/-mixins/routes/refresh", function( hooks ) {
 	/** @this TestContextRefreshRouteMixin */
 	hooks.beforeEach(function() {
 		this.clock = sinon.useFakeTimers({
+			toNotFake: [ "nextTick", "queueMicrotask" ],
 			global: window
 		});
 		this.events = new EventEmitter();

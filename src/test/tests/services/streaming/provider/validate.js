@@ -15,6 +15,7 @@ const { validation: { providers: validationProviders } } = streamingConfig;
 module( "services/streaming/provider/validate", {
 	beforeEach() {
 		this.clock = sinon.useFakeTimers({
+			toNotFake: [ "nextTick", "queueMicrotask" ],
 			global: window
 		});
 

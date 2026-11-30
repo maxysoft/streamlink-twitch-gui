@@ -27,6 +27,7 @@ module( "init/instance-initializers/nwjs/window", function( hooks ) {
 
 		this.fakeTimer = sinon.useFakeTimers({
 			//toFake: [ "Date", "setTimeout", "clearTimeout" ],
+			toNotFake: [ "nextTick", "queueMicrotask" ],
 			global: window
 		});
 
