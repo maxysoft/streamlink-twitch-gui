@@ -136,3 +136,44 @@ Open items: A1, A4, P1-5, D3, D4, plus:
 - Result (2026-11-30): exit 0, 9 advisories filtered, no unused ignores.
 - Removed 18 ignores that are now fixed: `@babel/core`, `@babel/helpers`, `ajv`, `bootstrap` x7, `colord`, `diff`, `jquery` x3, `nanoid`, `path-to-regexp` x2, `yaml`.
 - Kept until 2027-05-31: GHSA-vxmc-5x29-h64v and new GHSA-q58r-hwc8-rm9j (Bootstrap 3.4.1 JavaScript-plugin XSS, no fixed 3.x version, the app uses only Bootstrap's CSS); GHSA-r683-j2x4-v87g (the lockfile still lists `node-fetch@^2.3.0` as the skip-dependency stub for ember-fetch); the earlier `babel-traverse`, `extract-zip`, `request`, `tough-cookie`, `uuid` entries.
+
+## Round 6 (2026-11-30): phase 3 major dependency updates
+
+- Baseline: `53ff27f1`
+- Commits: `bc5ecc0e` less 4.9.1 + less-loader 13.1.1, `e5c4532e` css-loader 7 / babel-loader 10 / babel-plugin-istanbul 8 / istanbul-lib-source-maps 5 / grunt-webpack 8 / yaml-loader 0.9, `9bda35c8` load-grunt-config 4 + root devDependency js-yaml 4.3.2, `d0928a01` ESLint 9.39.5 flat config + eslint-webpack-plugin 5.0.3, `c91e39f3` sinon 22.1.0 + qunit 2.26.0, `a2bbaab6` entities 9, `7be91f1e` global-tld-list 1.30.0, `cda043f9` roboto-fontface 0.10.0, `5221df54` release 2.6.2, `9649af1c` UPGRADE_PLAN. Review fixes: `2be06458`, `e0bda069`, `861f80d2`.
+- Version: 2.6.2
+- Process: 1 Opus builder (one commit per update, full Docker suite per commit), reviewers Opus + Fable (diff 251 changed lines without `yarn.lock`), Astra on the link parser fix and unsettled calls, 2 Jev batches. 2 Astra calls, $0.031 + $0.051.
+- Pre-build decisions: `eslint-webpack-plugin` 5.0.3, not 6.0.0 (Jev 0.85). `globals` pinned to 13.x (Jev 0.72, confidence 0.44; Astra 0.98). Keep the ESLint 8 lint results through the flat config (Jev 0.87).
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| P3-1 | `build/tasks/webpack/configurators/stylesheets-and-assets.js:48` | LOW (Jev 0.94) | Opus, Fable | rejected-noise (Jev real 0.27, fix 0.20): `lessLogAsWarnOrErr: false` restores the less-loader 11 behaviour. Less warnings still print as logger lines. Only remaining warning: `&:extend` in `radio-buttons/styles.less:22`. Reason now in `UPGRADE_PLAN.md`. |
+| P3-2 | `UPGRADE_PLAN.md:62` | LOW | Opus, Fable | fixed, `9649af1c`: plan said `math: "always"`, code uses `"parens"` (less 3.13.1 `strictMath: true` = legacy strict = parens; byte-identical CSS). |
+| P3-3 | `build/tasks/webpack/configurators/stylesheets-and-assets.js:52` | LOW (Jev 0.70) | Fable | rejected-noise (real 0.15, fix 0.13): `relativeUrls` alias and `noIeCompat` CLI flag. Pre-existing, CSS identical. |
+| P3-4 | `package.json:78` | LOW (Jev 0.98) | Fable | fixed in docs, `9649af1c`: root devDependency `js-yaml` is imported by no file. It keeps js-yaml 4 hoisted for `js-yaml-js-types` (load-grunt-config 4). Reason now in `UPGRADE_PLAN.md`. Jev real 0.34, fix 0.41. |
+| P3-5 | `src/app/utils/linkparser.js:22` | LOW (Astra; Jev unsettled, confidence 0.46) | Fable | fixed, `e0bda069`: the punycode / lower-case TLD branch was redundant. `isTld()` accepts upper case and `xn--`. |
+| P3-6 | `src/app/utils/linkparser.js:24,39` | HIGH (Jev 0.78; Astra MEDIUM) | main session during verification | fixed, `e0bda069`. Pre-existing: `punycode.toUnicode()` throws `RangeError: Invalid input` on malformed `xn--` labels (e.g. `xn--zz.com`), so Twitch titles or descriptions with such text made `parseString()` throw while rendering embedded links. The TLD is now checked by `isTld()` alone, and a netloc that fails to decode stays plain text. Two tests added. Proof: old code + new tests gives `Died on test #6: Invalid input`, 1 failed; fixed code 3844 passed. Astra: fix correct 0.99. |
+| P3-7 | `yarn.lock` (glob 10.5.0, GHSA-3g3m-2fjr-6pw4) | LOW (advisory MODERATE; project LOW per Jev and Astra) | osv-scanner | fixed, `861f80d2`: resolution `babel-plugin-istanbul/test-exclude` ^8.0.0 gives glob 13.0.7. Advisory published 2026-10-30; it came in with babel-plugin-istanbul 8 via test-exclude 7. |
+| P3-8 | `yarn.lock` (minimatch 10.2.6, GHSA-g3hv-75wg-m249) | LOW | osv-scanner | won't fix, ignored until 2027-05-31 (`861f80d2`): fixed only in 11.x, which test-exclude 8 and glob 13 do not accept. A nested yarn resolution did not apply and left an orphan lock entry, now removed. Jev picked resolutions (0.79), Astra picked ignore; the outcome is the hybrid. |
+| P3-9 | `osv-scanner.toml` | LOW | osv-scanner warning | fixed, `2be06458`: `ignoreUntil` is deprecated, renamed to `effectiveUntil` (Jev 0.64, Astra 0.99). |
+
+Verification:
+
+- Every builder commit had a full `scripts/test.sh` run green: 3842 assertions, 0 webpack warnings, 0 deprecation warnings.
+- Final tree: full `scripts/test.sh` 3844 assertions passed, 0 warnings, `webpack:i18n` and `webpack:prod` pass.
+- Built CSS is byte-identical to baseline apart from the banner. roboto-fontface changes only the 5 woff2 binaries, same paths.
+- Coverage identical per file except `linkparser` (source 44/44 statements, 18/18 branches, still 100%).
+- ESLint non-vacuity proof: a single quote injected in `linkparser.js` makes the prod build exit 3 with exactly `1:33 error Strings must use doublequote`.
+- `scripts/check-version.sh`: exit 0 (2.6.2). `yarn check --integrity`: folder in sync.
+- P3-6 proved with old code + new tests (fails) and fixed code (passes).
+
+Open items: A1, A4, P1-5, D3, D4, plus:
+
+- Roboto 0.10 fonts not checked visually in the app.
+- yarn marks `eslint` 9.39.5 as no longer supported. ESLint 10 needs Babel 8, which Ember 3.x blocks.
+- `radio-buttons/styles.less:22` Less extend warning remains.
+
+## Dependency scan (phase 3)
+
+- Tool: `osv-scanner` v2.7.1, same pinned image digest as phase 1, on `yarn.lock`.
+- Result (2026-11-30): before fixes 3 MODERATE (P3-7, P3-8). After fixes: no issues found, 10 ignore entries in `osv-scanner.toml`.
