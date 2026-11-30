@@ -115,3 +115,30 @@ test( "Redirections", async assert => {
 	}
 
 });
+
+
+test( "Insecure redirection", async assert => {
+
+	const requests = [];
+
+	function get( url, callback ) {
+		requests.push( url );
+		return new FakeClientRequest(
+			new FakeServerResponse( 301, "http://localhost/bar" ),
+			callback
+		);
+	}
+
+	const { default: getRedirected } = getRedirectedInjector({
+		http: { get },
+		https: { get }
+	});
+
+	await assert.rejects(
+		getRedirected( "https://localhost/foo", 3 ),
+		new Error( "Insecure redirect" ),
+		"Rejects redirections from HTTPS to HTTP"
+	);
+	assert.propEqual( requests, [ "https://localhost/foo" ], "Doesn't follow the redirection" );
+
+});

@@ -59,7 +59,11 @@ async function doRequest( url, num, max ) {
 
 		} else {
 			// add current host to url if it's a relative one
-			url = new URL( err.dest, url ).href;
+			const dest = new URL( err.dest, url );
+			if ( new URL( url ).protocol === "https:" && dest.protocol !== "https:" ) {
+				return Promise.reject( new Error( "Insecure redirect" ) );
+			}
+			url = dest.href;
 			// try again with new url
 			return doRequest( url, ++num, max );
 		}
