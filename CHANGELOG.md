@@ -1,6 +1,19 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v2.6.0](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.6.0) (2026-11-30)
+
+- Upgraded NW.js to 0.121.0 on all platforms (Chromium 158 / Node.js 26.12.1)
+- Raised the minimum macOS version to 13 Ventura: Chromium 151 and newer need macOS 13 (previous builds ran on macOS 10.15 or newer)
+- Building now requires Node.js 26 or newer
+- Dropped 32-bit Linux builds (tarball and AppImage): NW.js 0.111.0 is the last release with `linux-ia32`
+- Replaced the deprecated `punycode` built-in and `url.parse()` with the `punycode` package and the WHATWG `URL` API
+- Added a Docker test runner (`scripts/test.sh`), a version check and a weekly dependency scan to CI, and pinned `ember-localstorage-adapter` to a commit
+
+
+[Changelog](https://github.com/maxysoft/streamlink-twitch-gui/compare/v2.5.3...v2.6.0)
+
+
 ## [v2.5.3](https://github.com/streamlink/streamlink-twitch-gui/releases/tag/v2.5.3) (2024-11-04)
 
 - Fixed NW.js launch issues on macOS 15 "Sequoia" ([#1027](https://github.com/streamlink/streamlink-twitch-gui/issues/1027))
