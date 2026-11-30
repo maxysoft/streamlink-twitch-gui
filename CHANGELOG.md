@@ -1,6 +1,19 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v2.6.2](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.6.2) (2026-11-30)
+
+- Updated Less to 4.9 and less-loader to 13. The built CSS is unchanged
+- Updated the TLD list used to detect links to the current IANA root zone: 67 retired TLDs are no longer linked, and 4 new ones are
+- Updated the bundled Roboto font files to roboto-fontface 0.10.0
+- Updated `entities` to 9.0.0 for decoding HTML entities in notifications
+- Moved ESLint to 9.x with a flat config (`eslint.config.js`), and updated sinon to 22 and QUnit to 2.26
+- Updated css-loader, babel-loader, babel-plugin-istanbul, istanbul-lib-source-maps, grunt-webpack, load-grunt-config and yaml-loader to new major versions
+
+
+[Changelog](https://github.com/maxysoft/streamlink-twitch-gui/compare/v2.6.1...v2.6.2)
+
+
 ## [v2.6.1](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.6.1) (2026-11-30)
 
 - Updated Bootstrap from 3.3.1 to 3.4.1, the last 3.x release, which changes some of the shipped CSS
