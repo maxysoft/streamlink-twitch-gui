@@ -1,5 +1,4 @@
-// explicitly set .js extension (see its package.json)
-import { decodeHTML } from "entities/lib/decode.js";
+import { decodeHTML } from "entities/decode";
 
 
 const { isArray } = Array;
