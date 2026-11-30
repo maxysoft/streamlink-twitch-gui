@@ -77,7 +77,7 @@ module.exports = async function( grunt, files, options, dryRun ) {
 		if ( dryRun ) {
 			grunt.log.ok( `Would have updated ${release}` );
 		} else {
-			await githubApiCall( `/repos/${repo}/releases`, {
+			await githubApiCall( `/repos/${repo}/releases/${id}`, {
 				method: "PATCH",
 				body: payload
 			});
