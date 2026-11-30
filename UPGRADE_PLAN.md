@@ -18,6 +18,8 @@ Two separate Node versions matter: the one that runs the build tools, and the on
 
 ## Phase 0: tooling (CI only, no version bump)
 
+Done 2026-11-30 (`2b6197f7`, `773b85ef`, `e194cdf6`, `c372b9a6`). The lock lives in the git directory so all worktrees share it, and `node_modules` is one volume per checkout. The scan uses `osv-scanner` v2.7.1 and a reviewed baseline in `osv-scanner.toml`.
+
 - `scripts/test.sh`: runs install, tests and builds in Docker. Uses `node:26.12.1-bookworm` pinned by digest, Yarn 1.22.22, `xvfb` and the NW.js system libraries, takes a `flock` lock inside the repo, and uses named volumes for `node_modules`, the Yarn cache and `build/cache`. Every later phase verifies through it.
 - `scripts/check-version.sh` as a CI step: `package.json` version must equal the newest `CHANGELOG.md` heading.
 - Scheduled CI job (weekly): `osv-scanner` on `yarn.lock`.
