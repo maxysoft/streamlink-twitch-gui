@@ -9,7 +9,7 @@ Changelog - Streamlink Twitch GUI
 - Updated the bundled Roboto font files to roboto-fontface 0.10.0
 - Updated `entities` to 9.0.0 for decoding HTML entities in notifications
 - Moved ESLint to 9.x with a flat config (`eslint.config.js`), and updated sinon to 22 and QUnit to 2.26
-- Updated css-loader, babel-loader, babel-plugin-istanbul, istanbul-lib-source-maps, grunt-webpack, load-grunt-config and yaml-loader to new major versions
+- Updated css-loader, babel-loader, babel-plugin-istanbul, istanbul-lib-source-maps, grunt-webpack, load-grunt-config and yaml-loader to new major versions, and the coverage tool test-exclude to 8.0.0, which fixes a glob advisory
 
 
 [Changelog](https://github.com/maxysoft/streamlink-twitch-gui/compare/v2.6.1...v2.6.2)

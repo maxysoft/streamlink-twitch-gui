@@ -42,3 +42,8 @@ reason = "tough-cookie: Build-time only, via request in the pinned nw-builder fo
 id = "GHSA-w5hq-g745-h8pq"
 effectiveUntil = 2027-05-31
 reason = "uuid: Build-time only, via request in the pinned nw-builder fork. v3/v5/v6 buffer API not used."
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+effectiveUntil = 2027-05-31
+reason = "minimatch: Coverage test build only, via babel-plugin-istanbul and test-exclude, with patterns from the repo. Fixed only in 11.x, which test-exclude and glob do not accept yet."
