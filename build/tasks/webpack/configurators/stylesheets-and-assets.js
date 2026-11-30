@@ -45,9 +45,10 @@ module.exports = {
 				{
 					loader: "less-loader",
 					options: {
+						lessLogAsWarnOrErr: false,
 						lessOptions: {
 							sourceMap: true,
-							strictMath: true,
+							math: "parens",
 							strictUnits: true,
 							relativeUrls: true,
 							noIeCompat: true
