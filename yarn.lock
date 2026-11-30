@@ -3049,10 +3049,10 @@ global-prefix@^1.0.1:
     is-windows "^1.0.1"
     which "^1.2.14"
 
-global-tld-list@0.0.488:
-  version "0.0.488"
-  resolved "https://registry.yarnpkg.com/global-tld-list/-/global-tld-list-0.0.488.tgz#01f06415f03486c46df5bda897a34cfa00323421"
-  integrity sha512-zRY5QfLSpN2L3lSMIIlb27WPJOlYkUxtkS/y4GSTP8UTWwLPVRP0rEsTSTab7sEdfCsFSqddQKIqYOeFoTN2ow==
+global-tld-list@1.30.0:
+  version "1.30.0"
+  resolved "https://registry.yarnpkg.com/global-tld-list/-/global-tld-list-1.30.0.tgz#9981f2ecda1d5f7751e23867a73e4cbd07a6ac0b"
+  integrity sha512-/S1DQfOhTAEPtU6cxhcuoo/U9+3FOkzyQXq2z4TEeJrn8Y35M8WNm2jve6YMP3Wt+P7urVzaNTksRJkEE2adAQ==
 
 globals@13.20.0:
   version "13.20.0"

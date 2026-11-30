@@ -1,8 +1,7 @@
-import { TLDs as arrTLDs } from "global-tld-list";
+import { isTld } from "global-tld-list";
 import { toUnicode as punycodeToUnicode } from "punycode/";
 
 
-const TLDs = new Set( arrTLDs );
 const reHostname = "[a-z0-9\u00C0-\uFFFF-]";
 const reHost = `${reHostname}+(?:\\.${reHostname}+)*`;
 
@@ -26,7 +25,7 @@ function fnURL( _, __, scheme, netloc, tld, path ) {
 	} else {
 		tld = tld.toLowerCase();
 	}
-	if ( !TLDs.has( tld ) ) { return; }
+	if ( !isTld( tld ) ) { return; }
 
 	scheme = scheme || "";
 	path = path || "";
