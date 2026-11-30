@@ -80,7 +80,7 @@ module.exports = function( config, grunt, isProd ) {
 					}
 				} ],
 				require.resolve( "babel6-plugin-strip-class-callcheck" ),
-				"@babel/plugin-proposal-class-properties",
+				"@babel/plugin-transform-class-properties",
 				"@babel/plugin-transform-typescript"
 			]
 		})

@@ -64,6 +64,8 @@ module.exports = {
 			exclude: pDependencies,
 			loader: "babel-loader",
 			options: buildBabelConfig({
+				// inject-loader's Babel 6 merges this pass's source map so slowly that the build runs out of memory
+				sourceMaps: false,
 				plugins: [
 					// the inject-loader used by some tests requires es2015 modules to be transpiled
 					"@babel/plugin-transform-modules-commonjs",
