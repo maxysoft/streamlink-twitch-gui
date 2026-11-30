@@ -11,9 +11,9 @@
 | id | path | severity | outcome |
 |----|------|----------|---------|
 | D1 | `build/tasks/configs/nwjs.js` | HIGH | fixed, 058d2cfa: NW.js 0.121.0 (Chromium 158, Node 26.12.1) on every target, phase 1. Was 0.83.0, whose browser CVEs shipped with every build. |
-| D2 | `yarn.lock` (`jquery@3.3.1`, from `ember-source@3.7.1`) | MEDIUM | open: XSS advisories, fixed in 3.4.0/3.5.0. Bundled into the app. Reachable only where jQuery parses untrusted HTML. |
-| D3 | `package.json` (`bootstrap@3.3.1`) | LOW | open: XSS advisories affect Bootstrap's JS plugins; the app uses its styles only. |
-| D4 | `yarn.lock` build-time deps | LOW | open: `babel-traverse@6.26.0` (critical, no fix), `extract-zip@1.7.0`, `request@2.88.0`, `node-fetch@1.1.0`, `uuid@3.3.2`, `tough-cookie@2.4.3`, `nanoid@3.3.16`, `@babel/helpers@7.14.0`, `ajv`, `colord`, `diff`, `path-to-regexp`, `yaml`. Build and test tooling only, not shipped. |
+| D2 | `yarn.lock` (`jquery@3.3.1`, from `ember-source@3.7.1`) | MEDIUM | fixed, afe4dd33, phase 2: resolution `jquery ^3.7.1`. Was open: XSS advisories, fixed in 3.4.0/3.5.0. Bundled into the app. Reachable only where jQuery parses untrusted HTML. |
+| D3 | `package.json` (`bootstrap@3.3.1`) | LOW | open, partly fixed in phase 2 (afe4dd33, Bootstrap 3.4.1); GHSA-vxmc-5x29-h64v and GHSA-q58r-hwc8-rm9j have no fixed 3.x version. XSS advisories affect Bootstrap's JS plugins; the app uses its styles only. |
+| D4 | `yarn.lock` build-time deps | LOW | open, phase 2 (fca37e34) fixed `@babel/core`, `@babel/helpers`, `ajv`, `colord`, `diff`, `nanoid`, `path-to-regexp`, `yaml`. Remaining: GHSA-r683-j2x4-v87g (`node-fetch@^2.3.0` stub for ember-fetch), the babel-traverse, extract-zip, request, tough-cookie and uuid entries. Originally: `babel-traverse@6.26.0` (critical, no fix), `extract-zip@1.7.0`, `request@2.88.0`, `node-fetch@1.1.0`, `uuid@3.3.2`, `tough-cookie@2.4.3`, `nanoid@3.3.16`, `@babel/helpers@7.14.0`, `ajv`, `colord`, `diff`, `path-to-regexp`, `yaml`. Build and test tooling only, not shipped. |
 
 ## Supply chain gaps
 
@@ -95,3 +95,44 @@ Not checked:
 
 - Tool: `osv-scanner` v2.7.1, image `ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde` (pinned in `.github/workflows/dependency-scan.yml`), on `yarn.lock`.
 - Result (2026-11-30): no issues found. 27 accepted advisories filtered via `osv-scanner.toml`. Lockfile unchanged.
+
+## Round 5 (2026-11-30): phase 2 in-range dependency updates
+
+- Baseline: `d70f46c3`
+- Commits: `dce970f1` Babel 7.29, `bccfbbee` in-range build/runtime deps, `afe4dd33` bootstrap 3.4.1 + jquery ^3.7.1 resolution, `6e507e8f` built-in fetch instead of node-fetch, `fca37e34` transitive dependency refresh + `osv-scanner.toml`, `3f337e7c` release 2.6.1, `abb7ef52` UPGRADE_PLAN. Review fixes: `7e1e3ace`, `accfc3eb`.
+- Version: 2.6.1
+- Process: 1 Opus builder, 1 Fable reviewer (diff small, about 25 hand-written code lines), Astra security pass on the fetch and SRI hunks, 1 Jev batch (severity, real-vs-noise, fix-now, coverage fix choice).
+- Code changes the updates forced:
+  - `build/tasks/webpack/configurators/tests.js`: `sourceMaps: false` on the coverage babel-loader rule. With Babel 7.29 the coverage build took over 350 s and ran out of memory at 2 GB, because inject-loader's Babel 6 merges the source maps. Jev kept this over raising the heap limit (0.99).
+  - `get-module-exports.js` matches `d.type` strings: webpack 5.113 moved `Harmony*Dependency` to `lib/dependencies/esm/ESM*`.
+  - `terser-webpack-plugin` 5.3.17 is now a direct devDependency: webpack 5.113 dropped it and `app.js` requires it.
+  - `duplex: "half"` on the asset upload: built-in fetch requires it for stream bodies.
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| P2-1 | `build/tasks/common/github-api.js:28` | LOW (Jev 0.68) | Fable (LOW), Astra (LOW) | fixed, 7e1e3ace: any HTTP status was returned as JSON, so a failed release create or upload was logged as success. Now throws with method, URL and status. Pre-existing. Proof: mocked fetch in Docker, old code logs "Created ... with ID undefined" on 422, new code rejects. |
+| P2-2 | `build/tasks/common/deploy/github.js:80` | LOW (Jev 0.68, real 0.93) | Fable (LOW) | fixed, accfc3eb: release update sent PATCH to `/repos/{repo}/releases` without `/{id}`. Pre-existing. Proof: same mock, new code sends PATCH `/releases/42`. |
+| P2-3 | `build/tasks/webpack/configurators/tests.js:68` | LOW (0.4) | Fable | rejected-noise: coverage data of all `src/app` files is identical to a baseline run at `d70f46c3`. Totals: statements 13136/14274 vs 13153/14291, functions 2304/2735 and branches 1879/2427 unchanged. |
+| P2-4 | `src/app/ui/routes/application/styles/form.less:70` | LOW (0.35) | Fable | rejected-noise: the app's button rules are `html.theme-X .btn.btn-*` (specificity 0,4,1), which beats Bootstrap 3.4.1's new `.btn-*:active:focus` (0,3,0). |
+
+Astra also checked: built-in fetch vs `node-fetch` (no finding: it drops `Authorization` on cross-origin redirects), SRI 5.1.0 config (no finding: `crossOriginLoading: "anonymous"` is set).
+
+Verification:
+
+- Full `scripts/test.sh`: 3842 assertions passed, i18n and production builds pass.
+- P2-1 and P2-2 proved with a mocked fetch in Docker (old code wrong, new code correct).
+
+UI check: no browser run (NW.js app). The built `vendor.css` diff was reviewed: only Bootstrap rules changed (58 new glyphicons, button state rules, `.modal-backdrop` fixed, `visibility` dropped from `.hidden`, `.tab-pane`, `.navbar-collapse`, and others). The app uses its own modals and none of the other changed components. `main.css` is identical.
+
+Open items: A1, A4, P1-5, D3, D4, plus:
+
+- Real GitHub asset upload with built-in fetch is not tested against GitHub.
+- Manual desktop smoke test still needed (also covers the Bootstrap 3.4.1 CSS).
+- Still open from phase 1: fork release job condition (`.github/workflows/main.yml:74`), `v2.6.0` and `v2.6.1` tags, NW1 mode.
+
+## Dependency scan (phase 2)
+
+- Tool: `osv-scanner` v2.7.1 (CI image, pinned digest) on `yarn.lock` with `osv-scanner.toml`.
+- Result (2026-11-30): exit 0, 9 advisories filtered, no unused ignores.
+- Removed 18 ignores that are now fixed: `@babel/core`, `@babel/helpers`, `ajv`, `bootstrap` x7, `colord`, `diff`, `jquery` x3, `nanoid`, `path-to-regexp` x2, `yaml`.
+- Kept until 2027-05-31: GHSA-vxmc-5x29-h64v and new GHSA-q58r-hwc8-rm9j (Bootstrap 3.4.1 JavaScript-plugin XSS, no fixed 3.x version, the app uses only Bootstrap's CSS); GHSA-r683-j2x4-v87g (the lockfile still lists `node-fetch@^2.3.0` as the skip-dependency stub for ember-fetch); the earlier `babel-traverse`, `extract-zip`, `request`, `tough-cookie`, `uuid` entries.
