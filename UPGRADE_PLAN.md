@@ -57,9 +57,11 @@ Done 2026-11-30 (`dce970f1`, `bccfbbee`, `afe4dd33`, `6e507e8f`, `fca37e34`, `3f
 
 ## Phase 3: major updates with config changes (release 2.6.2)
 
+Done 2026-11-30 (`bc5ecc0e`, `e5c4532e`, `9bda35c8`, `d0928a01`, `c91e39f3`, `a2bbaab6`, `7be91f1e`, `cda043f9`, `5221df54`). Built CSS is byte-identical apart from the banner, and coverage is unchanged apart from `linkparser`. Less uses `math: "parens"`: less 3.13.1 turned `strictMath: true` into its legacy strict mode, which matches parens, not always. less-loader 13 gets `lessLogAsWarnOrErr: false`, so Less warnings stay logger lines as with less-loader 11. The only one left is the `&:extend` of a complex selector in `radio-buttons/styles.less:22`, and fixing it changes the CSS. Six Less lines changed for Less 4.9 deprecations (mixin calls with `()`, `@keyframes @{name}`). load-grunt-config 4 loads `js-yaml-js-types`, which requires `js-yaml` without declaring it, so the root devDependency `js-yaml` 4.x keeps version 4 hoisted. No repo file imports it, but removing it breaks loading the Gruntfile. The ESLint 9 flat config keeps ESLint 8 results: `globals` 13.x (the same lists), `caughtErrors: "none"`, and `no-extra-semi` and `no-inner-declarations` added back. eslint-webpack-plugin is 5.0.3. sinon 22 also fakes `nextTick` and `queueMicrotask` by default, so three tests set `toNotFake`. global-tld-list 1.x is used through `isTld()`. Review fixes: the link parser no longer throws on invalid `xn--` labels (`e0bda069`), `test-exclude` resolves to 8.0.0 for the glob advisory and the minimatch advisory is ignored until 11.x is accepted (`861f80d2`), and the scan ignore entries use `effectiveUntil` (`2be06458`).
+
 Each one is a separate commit, verified on its own:
 
-- `less` 4.9 + `less-loader` 13: set `lessOptions.math: "always"` so the Bootstrap 3 variables compile as before. Compare the built CSS.
+- `less` 4.9 + `less-loader` 13: set `lessOptions.math: "parens"` so the Bootstrap 3 variables compile as before. Compare the built CSS.
 - `css-loader` 7, `babel-loader` 10, `babel-plugin-istanbul` 8, `istanbul-lib-source-maps` 5, `grunt-webpack` 8, `load-grunt-config` 4, `yaml-loader` 0.9.
 - ESLint 8.44 to 9: convert `.eslintrc.json` to `eslint.config.js` (flat config), `eslint-webpack-plugin` 5, `@babel/eslint-parser` latest 7.x. ESLint 10 needs Babel 8 (see below).
 - `sinon` 22; `qunit` to the latest 2.x (the `ember-qunit` 3.5.1 resolution stays).
