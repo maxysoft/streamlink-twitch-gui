@@ -1,6 +1,3 @@
-const fetch = require( "node-fetch" );
-
-
 const defaultRepo = process.env[ "GITHUB_REPOSITORY" ] || require( "../../../package.json" ).name;
 
 

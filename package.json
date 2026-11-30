@@ -79,7 +79,6 @@
 		"loader-utils": "3.3.1",
 		"lodash": "4.18.1",
 		"mini-css-extract-plugin": "2.10.2",
-		"node-fetch": "3.0.0-beta.9",
 		"nw-builder": "github:bastimeyer/nw-builder#91ad892b2c2b22c56dcc7570b97471ecff7c8cdb",
 		"qunit": "2.17.2",
 		"sinon": "18.0.1",

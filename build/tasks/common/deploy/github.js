@@ -94,6 +94,7 @@ module.exports = async function( grunt, files, options, dryRun ) {
 			grunt.log.ok( `Uploading '${file}' to ${release}...` );
 			await githubApiCall( `/repos/${repo}/releases/${id}/assets?name=${name}`, {
 				method: "POST",
+				duplex: "half",
 				headers: {
 					"Content-Length": size,
 					"Content-Type": "application/octet-stream"
