@@ -1,7 +1,7 @@
 {
 	"latest-older": {
 		"request": {
-			"url": "https://api.github.com/repos/streamlink/streamlink-twitch-gui/releases/latest",
+			"url": "https://api.github.com/repos/maxysoft/streamlink-twitch-gui/releases/latest",
 			"method": "GET",
 			"query": {}
 		},
@@ -13,7 +13,7 @@
 	},
 	"latest-newer": {
 		"request": {
-			"url": "https://api.github.com/repos/streamlink/streamlink-twitch-gui/releases/latest",
+			"url": "https://api.github.com/repos/maxysoft/streamlink-twitch-gui/releases/latest",
 			"method": "GET",
 			"query": {}
 		},

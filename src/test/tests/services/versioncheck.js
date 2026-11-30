@@ -289,7 +289,7 @@ module( "services/versioncheck", function( hooks ) {
 		assert.notOk( VersioncheckService.modal.isModalOpened, "Modal has been closed" );
 		assert.ok(
 			this.openBrowserSpy.calledWithExactly(
-				"https://github.com/streamlink/streamlink-twitch-gui/releases/tag/v{version}",
+				"https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v{version}",
 				{
 					version: "1.0.0"
 				}
