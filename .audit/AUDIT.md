@@ -177,3 +177,25 @@ Open items: A1, A4, P1-5, D3, D4, plus:
 
 - Tool: `osv-scanner` v2.7.1, same pinned image digest as phase 1, on `yarn.lock`.
 - Result (2026-11-30): before fixes 3 MODERATE (P3-7, P3-8). After fixes: no issues found, 10 ignore entries in `osv-scanner.toml`.
+
+## Round 7 (2026-12-01): fork release job
+
+- Baseline: `17e30d03`
+- Commits: `c5ccc509` release job runs in `maxysoft/streamlink-twitch-gui`, `99597bc0` yauzl 3.4.0 resolution, `2d4b01c1` deploy checksums guard, `fefc232c` release 2.6.3
+- Version: 2.6.3. Tags `v2.6.0` (`d70f46c3`), `v2.6.1` (`53ff27f1`), `v2.6.2` (`c5ccc509`) pushed.
+- Process: main session fix, 1 Fable reviewer (diff 99 lines), no arbiter, Jev or Astra (all findings LOW, no security-sensitive hunk).
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| R7-1 | `yarn.lock` (yauzl 2.10.0 via extract-zip 1.7.0) | HIGH | CI run of tag `v2.6.2` | fixed, `99597bc0`: unpacking `nwjs-v0.121.0-win-ia32.zip` stalls at the 2nd entry on Node 26. The event loop empties, so `dist:all` exits 0 with nothing built. Reproduced in Docker; extract-zip 2.0.1 on yauzl 2.10 stalls too, yauzl 3.4.0 unpacks all 477 entries. |
+| R7-2 | `build/tasks/common/deploy/github.js:15` | MEDIUM | main session | fixed, `2d4b01c1`: deploy published release `v2.6.2` with zero assets. Now requires the `-checksums.txt` file, which `dist:all` writes last (guard widened from "empty list" per Fable finding). |
+| R7-3 | `build/tasks/common/deploy/github.js:47` | LOW | Fable | deferred: pre-existing, `getDistFileStreams` silently skips non-regular or unreadable files. |
+
+Verification (Docker, Node 26.12.1):
+
+- `nwjs:win32` and `nwjs:win64` unpack all 476 files, then stop at `spawn wine ENOENT` (no Wine in the local test image; the CI release job installs it). `nwjs:osx64` (19 executables) and `nwjs:linux64` build.
+- Deploy dry run: empty dist and packages without checksums fail with exit 1 on the new code and pass with exit 0 on the old code. A full set with checksums passes and uploads 2 files.
+- Full `test:coverage` 3844 assertions passed, `webpack:i18n` and `webpack:prod` pass, `scripts/check-version.sh` 2.6.3, `yarn check --integrity` in sync.
+- `osv-scanner` v2.7.1 (pinned digest) on `yarn.lock`: no issues found, 10 filtered.
+
+Open: release `v2.6.2` on GitHub has no assets. The Windows packaging with Wine and the GitHub asset upload run only on CI.
