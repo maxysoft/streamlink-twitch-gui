@@ -1,0 +1,34 @@
+name: Dependency scan
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch: {}
+  push:
+    paths:
+      - yarn.lock
+      - osv-scanner.toml
+      - .github/workflows/dependency-scan.yml
+  pull_request:
+    paths:
+      - yarn.lock
+      - osv-scanner.toml
+      - .github/workflows/dependency-scan.yml
+
+permissions:
+  contents: read
+
+jobs:
+  osv-scanner:
+    name: osv-scanner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan yarn.lock
+        run: >-
+          docker run --rm -v "${PWD}:/src:ro"
+          ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
+          scan source --config /src/osv-scanner.toml --lockfile /src/yarn.lock

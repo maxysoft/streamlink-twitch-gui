@@ -1,0 +1,129 @@
+[[IgnoredVulns]]
+id = "GHSA-4x5r-pxfx-6jf8"
+ignoreUntil = 2027-01-31
+reason = "@babel/core: Build-time only. Fixed by the Babel 7.x update in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-968p-4wvh-cqc8"
+ignoreUntil = 2027-01-31
+reason = "@babel/helpers: Build-time only. Fixed by the Babel 7.x update in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-2g4f-4pwh-qvx6"
+ignoreUntil = 2027-01-31
+reason = "ajv: Build-time only. Fixed by the lockfile refresh in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-3mgp-fx93-9xv5"
+ignoreUntil = 2027-01-31
+reason = "bootstrap: Only the Less variables are used, not the JavaScript plugins. Bootstrap 3.4.1 in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-3wqf-4x89-9g79"
+ignoreUntil = 2027-01-31
+reason = "bootstrap: Only the Less variables are used, not the JavaScript plugins. Bootstrap 3.4.1 in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-4p24-vmcr-4gqj"
+ignoreUntil = 2027-01-31
+reason = "bootstrap: Only the Less variables are used, not the JavaScript plugins. Bootstrap 3.4.1 in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-7mvr-5x2g-wfc8"
+ignoreUntil = 2027-01-31
+reason = "bootstrap: Only the Less variables are used, not the JavaScript plugins. Bootstrap 3.4.1 in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-9v3m-8fp8-mj99"
+ignoreUntil = 2027-01-31
+reason = "bootstrap: Only the Less variables are used, not the JavaScript plugins. Bootstrap 3.4.1 in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-ph58-4vrj-w6hr"
+ignoreUntil = 2027-01-31
+reason = "bootstrap: Only the Less variables are used, not the JavaScript plugins. Bootstrap 3.4.1 in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-vxmc-5x29-h64v"
+ignoreUntil = 2027-01-31
+reason = "bootstrap: Only the Less variables are used, not the JavaScript plugins. Bootstrap 3.4.1 in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-2wm5-q62r-hmrv"
+ignoreUntil = 2027-01-31
+reason = "colord: Build-time only. Fixed by the lockfile refresh in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-73rr-hh4g-fpgx"
+ignoreUntil = 2027-01-31
+reason = "diff: Test-time only. Fixed by the lockfile refresh in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-6c3j-c64m-qhgq"
+ignoreUntil = 2027-01-31
+reason = "jquery: Bundled by ember-source 3.7.1. Fixed by the jquery ^3.7.1 resolution in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-gxr4-xjj5-5px2"
+ignoreUntil = 2027-01-31
+reason = "jquery: Bundled by ember-source 3.7.1. Fixed by the jquery ^3.7.1 resolution in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-jpcq-cgw6-v4j6"
+ignoreUntil = 2027-01-31
+reason = "jquery: Bundled by ember-source 3.7.1. Fixed by the jquery ^3.7.1 resolution in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-2v37-7h3g-55p8"
+ignoreUntil = 2027-01-31
+reason = "nanoid: Build-time only. Fixed by the lockfile refresh in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-r683-j2x4-v87g"
+ignoreUntil = 2027-01-31
+reason = "node-fetch: Build-time only. Removed in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-27v5-c462-wpq7"
+ignoreUntil = 2027-01-31
+reason = "path-to-regexp: Test-time only. Fixed by the lockfile refresh in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-j3q9-mxjg-w52f"
+ignoreUntil = 2027-01-31
+reason = "path-to-regexp: Test-time only. Fixed by the lockfile refresh in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-48c2-rrv3-qjmp"
+ignoreUntil = 2027-01-31
+reason = "yaml: Build-time only. Fixed by the lockfile refresh in upgrade plan phase 2."
+
+[[IgnoredVulns]]
+id = "GHSA-67hx-6x53-jw92"
+ignoreUntil = 2027-05-31
+reason = "babel-traverse: Test build only, via inject-loader (no successor). Removed with the Ember migration."
+
+[[IgnoredVulns]]
+id = "GHSA-7pqw-9j4j-h8q3"
+ignoreUntil = 2027-05-31
+reason = "extract-zip: Build-time only, via the pinned nw-builder fork, which extracts official NW.js archives."
+
+[[IgnoredVulns]]
+id = "GHSA-jmr9-qjv8-65gv"
+ignoreUntil = 2027-05-31
+reason = "extract-zip: Build-time only, via the pinned nw-builder fork, which extracts official NW.js archives."
+
+[[IgnoredVulns]]
+id = "GHSA-p8p7-x288-28g6"
+ignoreUntil = 2027-05-31
+reason = "request: Build-time only, via the pinned nw-builder fork, which downloads from fixed NW.js URLs."
+
+[[IgnoredVulns]]
+id = "GHSA-72xf-g2v4-qvf3"
+ignoreUntil = 2027-05-31
+reason = "tough-cookie: Build-time only, via request in the pinned nw-builder fork."
+
+[[IgnoredVulns]]
+id = "GHSA-w5hq-g745-h8pq"
+ignoreUntil = 2027-05-31
+reason = "uuid: Build-time only, via request in the pinned nw-builder fork. v3/v5/v6 buffer API not used."

@@ -93,6 +93,31 @@ grunt test:coverage
 grunt webpack:i18n
 ```
 
+### Testing in Docker
+
+`scripts/test.sh` runs the steps of the CI test job in a container (Node 26.12.1), so only Docker is needed on the host:
+
+```bash
+# yarn install --frozen-lockfile, grunt test:coverage, grunt webpack:i18n, grunt clean:tmp_prod webpack:prod
+scripts/test.sh
+
+# run any other command in the same container
+scripts/test.sh yarn run grunt test
+scripts/test.sh yarn install
+```
+
+- The image is built from `scripts/test.Dockerfile` on first use (Node pinned by digest, Yarn 1.22.22, `xvfb` and the NW.js system libraries). Its tag contains the hash of the Dockerfile, so editing the Dockerfile builds a new image.
+- `node_modules` lives in the named volume `stg-node-modules-<hash>`, where `<hash>` comes from the checkout path, so every git worktree has its own. Remove a worktree's volume together with the worktree, and remove it when switching Node versions. The downloaded NW.js archives (`build/cache`) and the Yarn cache are shared through the volumes `stg-cache` and `stg-yarncache`.
+- The container runs as root. When the command finishes, every root-owned file it left in the working tree is handed back to the host user. Under rootless Docker or Podman this step is skipped, because the files already belong to the host user.
+- Runs from all worktrees of the repository are serialized through the lock file `stgui-test.lock` in the git directory. A run waits up to 9 minutes for the lock, then fails.
+- Ctrl-C stops the running command. The container is named `stgui-test`; if a killed run leaves it running, remove it with `docker rm -f stgui-test`.
+
+### Version and dependency checks
+
+- `scripts/check-version.sh` (CI test job): the `package.json` version must match the newest `CHANGELOG.md` heading.
+- `.github/workflows/dependency-scan.yml` runs `osv-scanner` on `yarn.lock` every Monday, on manual dispatch, and on pushes and pull requests that change `yarn.lock` or `osv-scanner.toml`. It fails on any advisory not listed in `osv-scanner.toml`.
+- `osv-scanner.toml` lists advisories that were reviewed and accepted, each with a reason and an `ignoreUntil` date. After that date the scan reports the advisory again and it needs a new review. Remove entries once the fixed version is in `yarn.lock`.
+
 ### Building and compiling
 
 ```bash
