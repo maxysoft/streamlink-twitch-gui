@@ -12,6 +12,8 @@ module.exports = async function( grunt, files, options, dryRun ) {
 		throw new Error( "Missing repo name" );
 	} else if ( !tag_name ) {
 		throw new Error( "Missing tag name" );
+	} else if ( !files.some( file => file.endsWith( "-checksums.txt" ) ) ) {
+		throw new Error( "Missing release checksums file, the packaging did not finish" );
 	}
 
 	const release = `Github release ${repo}#${tag_name}`;
