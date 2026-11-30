@@ -1,6 +1,15 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v2.6.3](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.6.3) (2026-12-01)
+
+- Fixed release packaging stopping silently while unpacking the Windows and macOS NW.js archives on Node.js 26, by resolving the zip reader `yauzl` to 3.4.0
+- The release deploy now fails when the packaging did not finish (no checksums file), instead of publishing an empty or partial release
+
+
+[Changelog](https://github.com/maxysoft/streamlink-twitch-gui/compare/v2.6.2...v2.6.3)
+
+
 ## [v2.6.2](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.6.2) (2026-11-30)
 
 - Fixed link detection in stream titles and channel descriptions failing on text with an invalid `xn--` domain label
