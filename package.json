@@ -20,7 +20,7 @@
 		"ember-fetch": "6.5.0",
 		"ember-intl": "5.7.0",
 		"ember-inflector": "3.0.0",
-		"ember-localstorage-adapter": "github:bastimeyer/ember-localstorage-adapter#update-ember-latest",
+		"ember-localstorage-adapter": "github:bastimeyer/ember-localstorage-adapter#8fa257a534e6649dd4fe51674561bc9ffb251dda",
 		"entities": "4.5.0",
 		"flag-icons": "7.2.1",
 		"font-awesome": "4.7.0",

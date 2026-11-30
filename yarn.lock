@@ -2312,7 +2312,7 @@ ember-intl@5.7.0:
     mkdirp "^1.0.4"
     silent-error "^1.1.1"
 
-"ember-localstorage-adapter@github:bastimeyer/ember-localstorage-adapter#update-ember-latest":
+"ember-localstorage-adapter@github:bastimeyer/ember-localstorage-adapter#8fa257a534e6649dd4fe51674561bc9ffb251dda":
   version "1.0.0"
   resolved "https://codeload.github.com/bastimeyer/ember-localstorage-adapter/tar.gz/8fa257a534e6649dd4fe51674561bc9ffb251dda"
   dependencies:
