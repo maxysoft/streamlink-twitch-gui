@@ -15,11 +15,6 @@ module.exports = {
 			tasks: [ "shell:archive_osx64" ],
 			checksum: "<%= compress.osx64.output %>"
 		},
-		archive_linux32: {
-			platform: "linux32",
-			tasks: [ "shell:archive_linux32" ],
-			checksum: "<%= compress.linux32.output %>"
-		},
 		archive_linux64: {
 			platform: "linux64",
 			tasks: [ "shell:archive_linux64" ],
@@ -45,11 +40,6 @@ module.exports = {
 			checksum: "<%= dir.dist %>/<%= template.installer_win64.options.data.filename %>"
 		},
 
-		appimage_linux32: {
-			platform: "linux32",
-			tasks: [ "shell:appimage_linux32" ],
-			checksum: "<%= appimage.linux32.output %>"
-		},
 		appimage_linux64: {
 			platform: "linux64",
 			tasks: [ "shell:appimage_linux64" ],

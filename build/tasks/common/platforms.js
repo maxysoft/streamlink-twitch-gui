@@ -14,10 +14,6 @@ module.exports = {
 			arch    : "x64"
 		},
 
-		linux32: {
-			platform: "linux",
-			arch    : "ia32"
-		},
 		linux64: {
 			platform: "linux",
 			arch    : "x64"

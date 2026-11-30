@@ -5,12 +5,6 @@ module.exports = {
 			"find . -type f -print0 | xargs -0 chmod -R g=u,o=u,g-w,o-w"
 		].join( " && " )
 	},
-	permissions_linux32: {
-		command: [
-			"cd '<%= dir.releases %>/<%= package.name %>/linux32'",
-			"find . -type f -print0 | xargs -0 chmod -R g=u,o=u,g-w,o-w"
-		].join( " && " )
-	},
 	permissions_linux64: {
 		command: [
 			"cd '<%= dir.releases %>/<%= package.name %>/linux64'",
@@ -57,14 +51,6 @@ module.exports = {
 			"'<%= compress.osx64.prefix %>'"
 		].join( " " )
 	},
-	archive_linux32: {
-		command: [
-			"bash '<%= dir.resources %>/archive/tar-gzip.sh'",
-			"'<%= compress.linux32.input %>'",
-			"'<%= compress.linux32.output %>'",
-			"'<%= compress.linux32.prefix %>'"
-		].join( " " )
-	},
 	archive_linux64: {
 		command: [
 			"bash '<%= dir.resources %>/archive/tar-gzip.sh'",
@@ -87,18 +73,6 @@ module.exports = {
 		].join( " && " )
 	},
 
-	appimage_linux32: {
-		command: [
-			"bash '<%= dir.resources %>/appimage/build.sh'",
-			"'<%= package.name %>'",
-			"'<%= version %>'",
-			"'<%= appimage.linux32.image %>'",
-			"'<%= appimage.linux32.digest %>'",
-			"'<%= appimage.linux32.input %>'",
-			"'<%= appimage.linux32.output %>'",
-			"<%= appimage.linux32.dependencies.map(d=>`'${d}'`).join(' ') %>"
-		].join( " " )
-	},
 	appimage_linux64: {
 		command: [
 			"bash '<%= dir.resources %>/appimage/build.sh'",
@@ -112,14 +86,6 @@ module.exports = {
 		].join( " " )
 	},
 
-	appimage_dependencies_linux32: {
-		command: [
-			"bash '<%= dir.resources %>/appimage/get-dependencies.sh'",
-			"'<%= appimage.linux32.image %>'",
-			"'<%= appimage.linux32.digest %>'",
-			"'<%= appimage.linux32.input %>'"
-		].join( " " )
-	},
 	appimage_dependencies_linux64: {
 		command: [
 			"bash '<%= dir.resources %>/appimage/get-dependencies.sh'",

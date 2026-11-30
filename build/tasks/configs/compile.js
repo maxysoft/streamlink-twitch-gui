@@ -23,17 +23,6 @@ module.exports = {
 			]
 		},
 
-		linux32: {
-			before: [
-				"clean:release_linux32"
-			],
-			after: [
-				"copy:scripts_linux32",
-				"copy:icons_linux32",
-				"copy:assets_linux32",
-				"shell:permissions_linux32"
-			]
-		},
 		linux64: {
 			before: [
 				"clean:release_linux64"

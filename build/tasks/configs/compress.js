@@ -20,11 +20,6 @@ module.exports = {
 		prefix: "<%= main['display-name'] %>.app",
 		output: "<%= dir.dist %>/<%= package.name %>-<%= version %>-macOS.tar.gz"
 	},
-	linux32: {
-		input: "<%= dir.releases %>/<%= package.name %>/linux32",
-		prefix: "<%= package.name %>",
-		output: "<%= dir.dist %>/<%= package.name %>-<%= version %>-linux32.tar.gz"
-	},
 	linux64: {
 		input: "<%= dir.releases %>/<%= package.name %>/linux64",
 		prefix: "<%= package.name %>",
