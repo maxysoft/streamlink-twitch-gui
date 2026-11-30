@@ -26,6 +26,9 @@ function githubApi( repo = defaultRepo, apikey = "" ) {
 		req.headers = Object.assign( req.headers || {}, headers );
 
 		const resp = await fetch( url, req );
+		if ( !resp.ok ) {
+			throw new Error( `${req.method || "GET"} ${url}: ${resp.status} ${resp.statusText}` );
+		}
 
 		return await resp.json();
 	}
