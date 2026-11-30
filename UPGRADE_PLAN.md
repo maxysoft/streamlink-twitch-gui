@@ -27,6 +27,14 @@ Done 2026-11-30 (`2b6197f7`, `773b85ef`, `e194cdf6`, `c372b9a6`). The lock lives
 
 ## Phase 1: Node 26 and NW.js 0.121.0 (release 2.6.0)
 
+Done 2026-11-30 (`3ea4667b`, `058d2cfa`, `43559da4`, `e231f73f`, `ac1ac9da`, `6cccf430`). `src/app/utils/node/http/getRedirected.js` was a third `url.parse()` user; it now resolves redirects with `new URL( location, url )` and rejects https to http redirects. `HttpServer` parses `req.url` against `http://localhost` and answers 404 when that throws. The OAuth `/token` route reads its query from `searchParams`. Review additions: minimum macOS is now 13 Ventura (Chrome 151+), and the release, changelog and bugs links plus the update check point at `maxysoft/streamlink-twitch-gui`.
+
+Still open before publishing 2.6.0:
+
+- The release job in `.github/workflows/main.yml` runs only when `github.repository == 'streamlink/streamlink-twitch-gui'`, so a tag push on the fork builds nothing. Change that condition or publish the release by hand.
+- The app manifest `src/app/package.json` starts NW.js in NW1 mode (`--disable-features=nw2`). Tests do not use that manifest, so whether 0.121.0 still honours NW1 mode is unchecked.
+- Builds untagged since `v2.5.3` show `v2.5.3-N-g<hash>` in the About page (`git describe`); tag the release commit `v2.6.0`.
+
 - `package.json`: `engines.node` set to `>=26.0.0`.
 - `.github/workflows/main.yml`: `NODE_VERSION: 26` for test and release jobs. GitHub runner images have Yarn preinstalled; if the Windows job lacks it, add `npm i -g yarn@1.22.22`.
 - `build/tasks/configs/nwjs.js`: version `0.121.0` for every target.
