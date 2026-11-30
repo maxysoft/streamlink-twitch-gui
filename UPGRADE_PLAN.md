@@ -85,4 +85,5 @@ Staged releases, each with full tests: 3.7 to 3.28 (native decorators replace `e
 ## Notes
 
 - The fork is currently identical to upstream. These changes make it diverge, so later upstream merges will conflict in `package.json` and `yarn.lock`.
-- The release job only runs in the `maxysoft/streamlink-twitch-gui` repository (`if: github.repository == ...` in `main.yml`). A pushed `v*` tag runs the tests, builds every package and publishes a GitHub release with the assets. Tags `v2.6.0`, `v2.6.1` and `v2.6.2` sit on the last commit of each phase.
+- The release job only runs in the `maxysoft/streamlink-twitch-gui` repository (`if: github.repository == ...` in `main.yml`). A pushed `v*` tag runs the tests, builds every package and publishes a GitHub release with the assets. Tags `v2.6.0`, `v2.6.1` and `v2.6.2` sit on the last commit of each phase. The `v2.6.2` release was published without assets, see the next note. The deploy now refuses to publish without the checksums file, which `dist:all` writes last.
+- `**/yauzl` is resolved to 3.4.0. With yauzl 2.10 (through `extract-zip` 1.7 in the nw-builder fork), unpacking the Windows and macOS NW.js zips stalls on Node 26. Node then exits 0 with nothing built, so `dist:all` reports success. Removing the resolution breaks packaging for those platforms.

@@ -127,6 +127,7 @@
 		"**/load-grunt-config/js-yaml": "^4.1.1",
 		"**/request/form-data": "^2.5.3",
 		"**/semver": "^7.5.3",
+		"**/yauzl": "3.4.0",
 		"babel-plugin-istanbul/test-exclude": "^8.0.0",
 		"ember-data/chalk": "^4.0.0",
 		"ember-qunit/qunit": "2.26.0",
