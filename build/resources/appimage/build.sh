@@ -108,6 +108,7 @@ Categories=AudioVideo;Network;
 StartupWMClass=streamlink-twitch-gui
 Exec=${NAME}
 Icon=${NAME}
+X-AppImage-Version=${VERSION}
 EOF
 
   # symlink root AppImage desktop file

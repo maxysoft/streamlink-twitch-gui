@@ -3,11 +3,11 @@
 module.exports = {
 	linux64: {
 		image: "ghcr.io/streamlink/appimage-buildenv-x86_64",
-		digest: "sha256:ef8a305ec5b35258c3025ac029693dd3e6a822f4983354eb8c2243e48d1ebc2e",
+		digest: "sha256:82c8b454424664ecc2f9c958e788ebe87a83cfc4e884c943f8948c2d6ef5097b",
 		input: "<%= dir.releases %>/<%= package.name %>/linux64",
 		output: "<%= dir.dist %>/<%= package.name %>-<%= version %>-x86_64.AppImage",
 		dependencies: [
-			"0:libatomic-4.8.5-44.el7.x86_64=/usr/lib64/libatomic.so.1"
+			"libatomic-8.5.0-29.el8_10.alma.1.x86_64=/usr/lib64/libatomic.so.1"
 		]
 	}
 };

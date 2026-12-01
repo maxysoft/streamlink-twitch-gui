@@ -3,7 +3,6 @@ set -e
 
 APPDIR="${1}"
 INSTALLDIR="${2}"
-VERSION="${3}"
 LIBDIR="${APPDIR}/usr/lib"
 
 
@@ -41,7 +40,7 @@ install_dependencies() {
   ( set -x; mkdir -p "${LIBDIR}" )
   for lib in "${!DEPS[@]}"; do
     ( set -x; install -m755 -t "${LIBDIR}" "${lib}" )
-    for path in $(repoquery --list "${DEPS["${lib}"]}" \
+    for path in $(dnf -q repoquery --list "${DEPS["${lib}"]}" \
       | grep -Ei '^/usr/share/(doc|licenses)/.*(copying|licen[cs]e|readme|terms).*'
     ); do
       ( set -x; install -Dm644 -t "${APPDIR}${path}" "${path}" )
@@ -53,12 +52,8 @@ build_appimage() {
   log "Building appimage"
   [ "${SOURCE_DATE_EPOCH}" ] && mtime="@${SOURCE_DATE_EPOCH}" || mtime=now
   find "${APPDIR}" -exec touch --no-dereference "--date=${mtime}" '{}' '+'
-  VERSION="${VERSION}" ARCH="$(uname -m)" /usr/local/bin/appimagetool \
-    --verbose \
-    --comp gzip \
-    --no-appstream \
-    "${APPDIR}" \
-    output
+  /usr/local/bin/mksquashfs "${APPDIR}" AppDir.sqfs -comp zstd -root-owned -noappend -b 128k
+  cat /usr/local/share/appimage/runtime AppDir.sqfs > output
 }
 
 build() {
