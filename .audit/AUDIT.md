@@ -181,15 +181,20 @@ Open items: A1, A4, P1-5, D3, D4, plus:
 ## Round 7 (2026-12-01): fork release job
 
 - Baseline: `17e30d03`
-- Commits: `c5ccc509` release job runs in `maxysoft/streamlink-twitch-gui`, `99597bc0` yauzl 3.4.0 resolution, `2d4b01c1` deploy checksums guard, `fefc232c` release 2.6.3
-- Version: 2.6.3. Tags `v2.6.0` (`d70f46c3`), `v2.6.1` (`53ff27f1`), `v2.6.2` (`c5ccc509`) pushed.
-- Process: main session fix, 1 Fable reviewer (diff 99 lines), no arbiter, Jev or Astra (all findings LOW, no security-sensitive hunk).
+- Commits: `c5ccc509` release job runs in `maxysoft/streamlink-twitch-gui`, `99597bc0` yauzl 3.4.0 resolution, `2d4b01c1` deploy checksums guard, `fefc232c` release 2.6.3 (tagged, release job failed at the AppImage, not published), `53d97a0d` AppImage on the current buildenv image, `ca22aaf2` release 2.6.4
+- Version: 2.6.4. Tags `v2.6.3` (`fefc232c`) and `v2.6.0` (`d70f46c3`), `v2.6.1` (`53ff27f1`), `v2.6.2` (`c5ccc509`) pushed.
+- Process: main session fixes, 2 Fable reviews (diffs of 99 and 46 lines), no arbiter, Jev or Astra (no finding above MEDIUM, no security-sensitive hunk).
 
 | id | path:line | final sev | raised by | outcome |
 |----|-----------|-----------|-----------|---------|
 | R7-1 | `yarn.lock` (yauzl 2.10.0 via extract-zip 1.7.0) | HIGH | CI run of tag `v2.6.2` | fixed, `99597bc0`: unpacking `nwjs-v0.121.0-win-ia32.zip` stalls at the 2nd entry on Node 26. The event loop empties, so `dist:all` exits 0 with nothing built. Reproduced in Docker; extract-zip 2.0.1 on yauzl 2.10 stalls too, yauzl 3.4.0 unpacks all 477 entries. |
 | R7-2 | `build/tasks/common/deploy/github.js:15` | MEDIUM | main session | fixed, `2d4b01c1`: deploy published release `v2.6.2` with zero assets. Now requires the `-checksums.txt` file, which `dist:all` writes last (guard widened from "empty list" per Fable finding). |
 | R7-3 | `build/tasks/common/deploy/github.js:47` | LOW | Fable | deferred: pre-existing, `getDistFileStreams` silently skips non-regular or unreadable files. |
+| R7-4 | `build/tasks/configs/appimage.js:6` | HIGH | CI run of tag `v2.6.3` | fixed, `53d97a0d`: pinned `appimage-buildenv-x86_64` digest pruned upstream (`manifest unknown`). All remaining tags are AlmaLinux 8 without `appimagetool`; the AppImage is now `mksquashfs -comp zstd` + the image's type 2 runtime, as upstream streamlink does. |
+| R7-5 | `build/tasks/configs/appimage.js:10` | MEDIUM | Fable | fixed, `53d97a0d`: the libatomic dependency named a live-repo version. A bare name also upgrades (`best=True`), so it now names the preinstalled `libatomic-8.5.0-29.el8_10.alma.1`, covered by the image digest. |
+| R7-6 | `build/resources/appimage/build.sh:111` | LOW | Fable | fixed, `53d97a0d`: `appimagetool` wrote `X-AppImage-Version`; now in the desktop file directly. |
+| R7-7 | `build/resources/appimage/build-docker.sh:55` | LOW | Fable | won't fix: zstd squashfs can't be read by tools that only read gzip images. The image's mksquashfs has no gzip. Noted in the CHANGELOG. |
+| R7-8 | `build/resources/appimage/build-docker.sh:43` | LOW | Fable | deferred: pre-existing, the license loop finds no files for el8 libatomic. GCC runtime licenses exist in the image under `/usr/share/licenses/libgcc/`. |
 
 Verification (Docker, Node 26.12.1):
 
@@ -197,5 +202,6 @@ Verification (Docker, Node 26.12.1):
 - Deploy dry run: empty dist and packages without checksums fail with exit 1 on the new code and pass with exit 0 on the old code. A full set with checksums passes and uploads 2 files.
 - Full `test:coverage` 3844 assertions passed, `webpack:i18n` and `webpack:prod` pass, `scripts/check-version.sh` 2.6.3, `yarn check --integrity` in sync.
 - `osv-scanner` v2.7.1 (pinned digest) on `yarn.lock`: no issues found, 10 filtered.
+- AppImage: real `build.sh` with the new digest, rc=0. The AppImage unpacks with `--appimage-extract`, has magic `41 49 02`, `X-AppImage-Version=v2.6.4`, bundled `libatomic.so.1` identical to the image's preinstalled copy, and 0 missing libs under `ldd`. `appstreamcli validate-tree` passed; `appstream-util` was stubbed locally (CI installs it). Fable: `mksquashfs` output is byte-identical across runs with `SOURCE_DATE_EPOCH`.
 
-Open: release `v2.6.2` on GitHub has no assets. The Windows packaging with Wine and the GitHub asset upload run only on CI.
+Open: the empty `v2.6.2` GitHub release was deleted (tag kept). `get-dependencies.sh` still uses yum-utils `repoquery` flags. The Windows packaging with Wine and the asset upload run only on CI: the `v2.6.3` run built every package and both installers before failing at the AppImage.
