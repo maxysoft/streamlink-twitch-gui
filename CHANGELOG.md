@@ -1,6 +1,15 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v2.6.4](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.6.4) (2026-12-01)
+
+- Fixed the Linux AppImage build: the pinned build image was removed upstream. The AppImage is now built on the current AlmaLinux 8 based image with `mksquashfs` and the AppImage type 2 runtime, and is zstd compressed, so AppImage tools that only read gzip images cannot open it
+- 2.6.3 was not published, because its AppImage build failed
+
+
+[Changelog](https://github.com/maxysoft/streamlink-twitch-gui/compare/v2.6.3...v2.6.4)
+
+
 ## [v2.6.3](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.6.3) (2026-12-01)
 
 - Fixed release packaging stopping silently while unpacking the Windows and macOS NW.js archives on Node.js 26, by resolving the zip reader `yauzl` to 3.4.0
