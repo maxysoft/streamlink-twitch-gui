@@ -5,7 +5,7 @@ import { EventEmitter } from "events";
 
 import launchProviderInjector
 // eslint-disable-next-line max-len
-	from "inject-loader?../is-aborted&../spawn&../provider/parameters&./parse-error&utils/parameters/Parameter!services/streaming/launch";
+	from "inject-loader?../is-aborted&../logger&../spawn&../provider/parameters&./parse-error&utils/parameters/Parameter!services/streaming/launch";
 import {
 	ExitCodeError,
 	ExitSignalError
@@ -26,6 +26,7 @@ module( "services/streaming/launch/index", {
 		this.parameters = [];
 
 		this.isAbortedSpy = sinon.spy();
+		this.logDebugSpy = sinon.spy();
 		this.pushLogSpy = sinon.spy();
 		this.killChildSpy = sinon.spy();
 
@@ -51,6 +52,9 @@ module( "services/streaming/launch/index", {
 				parameters: this.parameters
 			},
 			"../is-aborted": this.isAbortedSpy,
+			"../logger": {
+				logDebug: this.logDebugSpy
+			},
 			"../spawn": this.spawnStub,
 			"utils/parameters/Parameter": {
 				getParameters: this.getParametersStub
@@ -284,6 +288,48 @@ test( "Stderr message", async function( assert ) {
 
 	assert.ok( this.killChildSpy.calledOnce, "Calls child.kill" );
 	assert.strictEqual( stream.spawn, null, "stream.spawn is null once rejected" );
+
+});
+
+
+test( "Stderr output after the player start", async function( assert ) {
+
+	this.parseErrorStub.callsFake( line => /^error: /.test( line ) ? new Error( line ) : null );
+
+	const stream = this.Stream.create();
+	const promise = this.launchProvider( stream, {}, {}, () => {} );
+
+	this.child.stdout.emit( "data", "[cli][info] Starting player: /foo\n" );
+	this.child.stderr.emit( "data", "foo\n" );
+	assert.propEqual(
+		this.logDebugSpy.args,
+		[[ "Player output", "foo" ]],
+		"Only logs unknown stderr lines once the player has started"
+	);
+
+	this.child.stderr.emit( "data", "error: bar\n" );
+	await assert.rejects(
+		promise,
+		new Error( "error: bar" ),
+		"Still rejects on known errors once the player has started"
+	);
+
+});
+
+
+test( "Stderr output of a relaunched child before the player start", async function( assert ) {
+
+	const stream = this.Stream.create();
+	const promise = this.launchProvider( stream, {}, {}, () => {} );
+
+	this.child.stdout.emit( "data", "[cli][info] Starting player: /foo\n" );
+	this.child.stderr.emit( "data", "foo\n" );
+	assert.ok( this.logDebugSpy.calledOnce, "Logs stderr lines once the player has started" );
+
+	this.child.relaunch = true;
+	this.child.emit( "close", null, "SIGTERM" );
+	this.child.stderr.emit( "data", "bar\n" );
+	await assert.rejects( promise, new Error( "bar" ), "Rejects before the new player start" );
 
 });
 

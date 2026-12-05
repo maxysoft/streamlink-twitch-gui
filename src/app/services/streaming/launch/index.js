@@ -1,6 +1,7 @@
 import { set, setProperties } from "@ember/object";
 import { ExitCodeError, ExitSignalError } from "../errors";
 import isAborted from "../is-aborted";
+import { logDebug } from "../logger";
 import spawn from "../spawn";
 import { parameters } from "../provider/parameters";
 import parseError from "./parse-error";
@@ -30,6 +31,8 @@ export default async function( stream, provider, player, onSuccess ) {
 		// the "watching" promise
 		// resolve once the user finishes watching and reject on any kind of error
 		await new Promise( ( resolve, reject ) => {
+			let playerStarted;
+
 			function launch() {
 				// reset stream record
 				setProperties( stream, {
@@ -43,6 +46,7 @@ export default async function( stream, provider, player, onSuccess ) {
 
 				// spawn the process
 				child = spawn( provider, params, { detached: true } );
+				playerStarted = false;
 				const proc = child;
 				const onEnd = ( code, signal ) => onExit( proc, code, signal );
 
@@ -93,6 +97,11 @@ export default async function( stream, provider, player, onSuccess ) {
 				line = line.replace( reReplace, "" );
 
 				const error = parseError( line );
+				// a player launched with --verbose-player writes its own output to stderr
+				if ( !error && playerStarted ) {
+					logDebug( "Player output", line );
+					return;
+				}
 				logAndReject( line, error );
 			}
 
@@ -109,6 +118,7 @@ export default async function( stream, provider, player, onSuccess ) {
 
 				// succeed once player has been launched
 				if ( rePlayerStarted.test( line ) ) {
+					playerStarted = true;
 					onSuccess();
 				}
 			}
