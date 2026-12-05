@@ -2,6 +2,7 @@ import { module, test } from "qunit";
 
 import Parameter from "utils/parameters/Parameter";
 import ParameterCustom from "utils/parameters/ParameterCustom";
+import Substitution from "utils/parameters/Substitution";
 
 
 const { getParameters } = Parameter;
@@ -69,6 +70,28 @@ test( "Custom parameters", function( assert ) {
 		getParameters( obj, [ g ] ),
 		[ "--foo", "\\a\\" ],
 		"Invalid escaping backslashes"
+	);
+
+});
+
+
+test( "Substitutions", function( assert ) {
+
+	const value = "x\" --foo 'bar' \\baz {qux} {{quux}}";
+	const obj = {
+		url: "https://twitch.tv/foo",
+		value,
+		args: "--url={url} \"{value}\" '{value}' {value} {{value}}"
+	};
+	const subst = [
+		new Substitution( "url", "url" ),
+		new Substitution( "value", "value" )
+	];
+
+	assert.deepEqual(
+		getParameters( obj, [ new ParameterCustom( null, "args", subst ) ] ),
+		[ "--url=https://twitch.tv/foo", value, value, value, "{{value}}" ],
+		"Substitutes each argument without splitting or escaping substituted values"
 	);
 
 });

@@ -1,4 +1,7 @@
+import { get } from "@ember/object";
+import { isNone } from "@ember/utils";
 import Parameter from "utils/parameters/Parameter";
+import Substitution from "utils/parameters/Substitution";
 
 
 const reBackslash = /^\\$/;
@@ -27,11 +30,14 @@ export default class ParameterCustom extends Parameter {
 	 * @returns {String[]}
 	 */
 	get( context ) {
-		let value = this.getValue( context );
+		if ( isNone( this.value ) ) { return []; }
 
-		return value === false
-			? []
-			: this.tokenize( value );
+		// substitute after tokenizing, so that substituted values can't add arguments
+		const tokens = this.tokenize( String( get( context, this.value ) ) );
+
+		return this.subst
+			? tokens.map( token => Substitution.substitute( context, this.subst, token ) )
+			: tokens;
 	}
 
 	/**

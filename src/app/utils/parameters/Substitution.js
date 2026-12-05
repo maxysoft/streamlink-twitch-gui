@@ -6,18 +6,14 @@ const reSubstitution = /(\{)?\{([a-z]+)}(})?/ig;
 const reCurly        = /[{}]/ig;
 const reWhitespace   = /\s+/g;
 const reQuote        = /^['"]$/;
-const reDoubleQuote  = /"|\\$/g;
-const reSingleQuote  = /'|\\$/g;
-const reAll          = /./g;
+const reDoubleQuote  = /["\\]/g;
+const reSingleQuote  = /'/g;
+const reNoQuote      = /[\s"'\\]/g;
 const strEscape      = "\\";
 
 
 function fnCurly( str ) {
 	return `${str}${str}`;
-}
-
-function fnEscape( str ) {
-	return `${strEscape}${str}`;
 }
 
 
@@ -46,18 +42,22 @@ class SubstitutionToken {
 			// add double curlies
 			.replace( reCurly, fnCurly )
 			// escape characters
-			.replace( this.regexp, fnEscape );
+			.replace( this.regexp, this.replacement );
 	}
 }
 
+// streamlink splits --player-args with POSIX shlex: single quotes can't contain escape sequences
 class SubstitutionTokenSingleQuote extends SubstitutionToken {}
 SubstitutionTokenSingleQuote.prototype.regexp = reSingleQuote;
+SubstitutionTokenSingleQuote.prototype.replacement = "'\\''";
 
 class SubstitutionTokenDoubleQuote extends SubstitutionToken {}
 SubstitutionTokenDoubleQuote.prototype.regexp = reDoubleQuote;
+SubstitutionTokenDoubleQuote.prototype.replacement = "\\$&";
 
 class SubstitutionTokenNoQuote extends SubstitutionToken {}
-SubstitutionTokenNoQuote.prototype.regexp = reAll;
+SubstitutionTokenNoQuote.prototype.regexp = reNoQuote;
+SubstitutionTokenNoQuote.prototype.replacement = "\\$&";
 
 
 const tokenQuoteMap = {
@@ -177,7 +177,7 @@ export default class Substitution {
 				buffer += strEscape + char;
 				escaped = false;
 				continue;
-			} else if ( char === strEscape ) {
+			} else if ( char === strEscape && quote !== "'" ) {
 				escaped = true;
 				continue;
 			}
