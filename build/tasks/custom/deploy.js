@@ -19,6 +19,11 @@ module.exports = function( grunt ) {
 		const options = this.options();
 		const files = this.filesSrc;
 		const version = grunt.config( "package.version" );
+		if ( options.tag_name !== `v${version}` ) {
+			grunt.log.writeln(
+				`::warning::Tag ${options.tag_name} does not match package.json version v${version}`
+			);
+		}
 
 		getReleaseChangelog( options.changelogFile, version )
 			.then( changelog => {
