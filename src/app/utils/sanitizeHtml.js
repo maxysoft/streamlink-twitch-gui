@@ -16,9 +16,19 @@ const reEscape = /[&<>"']/g;
 const escape = str => str.replace( reEscape, c => `&#${c.charCodeAt( 0 )};` );
 
 
+const getter = ( proto, name ) => Object.getOwnPropertyDescriptor( proto, name ).get;
+const getBody = getter( Document.prototype, "body" );
+const getChildNodes = getter( Node.prototype, "childNodes" );
+const getNodeType = getter( Node.prototype, "nodeType" );
+const getData = getter( CharacterData.prototype, "data" );
+const getLocalName = getter( Element.prototype, "localName" );
+const getNamespaceURI = getter( Element.prototype, "namespaceURI" );
+const { getAttribute } = Element.prototype;
+
+
 function getHref( element ) {
 	try {
-		const url = new URL( element.getAttribute( "href" ) );
+		const url = new URL( getAttribute.call( element, "href" ) );
 		if ( url.protocol === "http:" || url.protocol === "https:" ) {
 			return url.href;
 		}
@@ -27,18 +37,19 @@ function getHref( element ) {
 
 function sanitizeChildren( parent ) {
 	let html = "";
-	for ( const node of parent.childNodes ) {
-		if ( node.nodeType === Node.TEXT_NODE ) {
-			html += escape( node.data );
+	for ( const node of getChildNodes.call( parent ) ) {
+		const type = getNodeType.call( node );
+		if ( type === Node.TEXT_NODE ) {
+			html += escape( getData.call( node ) );
 			continue;
 		}
-		if ( node.nodeType !== Node.ELEMENT_NODE || DROPPED.has( node.localName ) ) {
+		const name = type === Node.ELEMENT_NODE ? getLocalName.call( node ) : null;
+		if ( !name || DROPPED.has( name ) ) {
 			continue;
 		}
 
 		const children = sanitizeChildren( node );
-		const name = node.localName;
-		if ( node.namespaceURI !== NS_HTML || !ALLOWED.has( name ) ) {
+		if ( getNamespaceURI.call( node ) !== NS_HTML || !ALLOWED.has( name ) ) {
 			html += children;
 		} else if ( name === "br" ) {
 			html += "<br>";
@@ -64,5 +75,5 @@ export default function sanitizeHtml( html ) {
 
 	const doc = new DOMParser().parseFromString( html, "text/html" );
 
-	return sanitizeChildren( doc.body );
+	return sanitizeChildren( getBody.call( doc ) );
 }

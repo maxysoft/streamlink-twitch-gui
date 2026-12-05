@@ -130,4 +130,22 @@ module( "utils/sanitizeHtml", function() {
 			"noscript mutation"
 		);
 	});
+
+	test( "DOM clobbering", function( assert ) {
+		assert.strictEqual(
+			sanitizeHtml( "<img name=\"body\"><img name=\"body\"><p>a</p>" ),
+			"<p>a</p>",
+			"Clobbered body collection"
+		);
+		assert.strictEqual(
+			sanitizeHtml( "<img name=\"body\"><p>a</p>" ),
+			"<p>a</p>",
+			"Clobbered body element"
+		);
+		assert.strictEqual(
+			sanitizeHtml( "<form><input name=\"childNodes\">a<input name=\"localName\"></form><b>b</b>" ),
+			"a<b>b</b>",
+			"Clobbered form properties"
+		);
+	});
 });
