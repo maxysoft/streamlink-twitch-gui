@@ -192,16 +192,18 @@ export default Service.extend( /** @class StreamingService */ {
 	 * @param {boolean} launchChat
 	 */
 	onStreamSuccess( stream, launchChat ) {
-		if ( stream.isWatching ) { return; }
+		const launchState = launches.get( stream );
+		if ( !launchState || stream.isWatching ) { return; }
 		set( stream, "isWatching", true );
 
 		// the player gets relaunched after each quality change
-		const launchState = launches.get( stream );
-		if ( launchState.watching ) { return; }
+		const relaunch = launchState.watching;
 		launchState.watching = true;
 
 		// setup stream refresh interval
-		this.refreshStream( stream );
+		if ( !relaunch ) {
+			this.refreshStream( stream );
+		}
 
 		// automatically close modal on success
 		if ( this.settings.content.streams.modal_close_launch ) {
@@ -212,6 +214,7 @@ export default Service.extend( /** @class StreamingService */ {
 		if (
 			// do not open chat on stream restarts
 			   launchChat
+			&& !relaunch
 			// require open chat setting
 			&& stream.chat_open
 			&& (

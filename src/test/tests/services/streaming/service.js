@@ -33,6 +33,7 @@ module( "services/streaming/service", function( hooks ) {
 			);
 		});
 		this.openChatStub = sinon.stub().resolves();
+		this.closeModalStub = sinon.stub();
 		this.reloadStub = sinon.stub().resolves();
 
 		this.owner.register( "service:store", Service.extend() );
@@ -40,7 +41,7 @@ module( "services/streaming/service", function( hooks ) {
 			openChat: this.openChatStub
 		}) );
 		this.owner.register( "service:modal", Service.extend({
-			closeModal() {},
+			closeModal: this.closeModalStub,
 			hasModal() {
 				return true;
 			}
@@ -105,6 +106,8 @@ module( "services/streaming/service", function( hooks ) {
 
 
 	test( "Quality changes", async function( assert ) {
+		this.service.settings.content.streams.modal_close_launch = true;
+		const guiHideSpy = sinon.spy( this.service, "guiHide" );
 		const launched = this.nextLaunch();
 		const promise = this.service.launchStream( this.stream, true );
 		const { onSuccess, end } = await launched;
@@ -114,6 +117,8 @@ module( "services/streaming/service", function( hooks ) {
 		assert.ok( this.stream.isWatching, "Is watching" );
 		assert.strictEqual( this.reloadStub.callCount, 1, "Refreshes the stream" );
 		assert.strictEqual( this.openChatStub.callCount, 1, "Opens the chat" );
+		assert.strictEqual( this.closeModalStub.callCount, 1, "Closes the modal" );
+		assert.strictEqual( guiHideSpy.callCount, 1, "Hides the GUI" );
 
 		set( this.stream, "isWatching", false );
 		onSuccess();
@@ -121,9 +126,26 @@ module( "services/streaming/service", function( hooks ) {
 		assert.ok( this.stream.isWatching, "Is watching again after a quality change" );
 		assert.strictEqual( this.reloadStub.callCount, 1, "Doesn't start another refresh chain" );
 		assert.strictEqual( this.openChatStub.callCount, 1, "Doesn't open the chat again" );
+		assert.strictEqual( this.closeModalStub.callCount, 2, "Closes the modal again" );
+		assert.strictEqual( guiHideSpy.callCount, 2, "Hides the GUI again" );
 
 		end();
 		await promise;
+	});
+
+
+	test( "Player start after the end", async function( assert ) {
+		const launched = this.nextLaunch();
+		const promise = this.service.launchStream( this.stream, true );
+		const { onSuccess, end } = await launched;
+		end();
+		await promise;
+
+		onSuccess();
+		await flush();
+		assert.notOk( this.stream.isWatching, "Doesn't set the watching state" );
+		assert.notOk( this.reloadStub.called, "Doesn't refresh the stream" );
+		assert.notOk( this.openChatStub.called, "Doesn't open the chat" );
 	});
 
 
