@@ -158,7 +158,7 @@ export default async function( application ) {
 	nwWindow.on(   "move", debounceEvent( windowRecord, onMove ) );
 
 	// reset only invisible windows: maximized windows on Windows are positioned at -8,-8
-	nwScreen.on( "displayBoundsChanged", () => isWindowOnScreen() || reset() );
+	nwScreen.on( "displayBoundsChanged", () => minimized || isWindowOnScreen() || reset() );
 
 	// validate restored window position and reset if it's invalid
 	await resetWindowIfOutOfBounds();

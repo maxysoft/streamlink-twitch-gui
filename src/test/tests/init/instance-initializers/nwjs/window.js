@@ -764,4 +764,27 @@ module( "init/instance-initializers/nwjs/window", function( hooks ) {
 			"Resets windows on removed screens onto the current main screen"
 		);
 	});
+
+	/** @this TestContextInstanceInitializersNwjsWindow */
+	test( "Screen changes while minimized", async function( assert ) {
+		await this.subject({
+			id: "1",
+			x: 480,
+			y: 270,
+			width: 960,
+			height: 540,
+			maximized: false
+		});
+
+		const { nwWindow, nwScreen } = this;
+		run( () => nwWindow.minimize() );
+		Object.assign( nwWindow, { x: -32000, y: -32000 } );
+		run( () => nwScreen.emit( "displayBoundsChanged" ) );
+		await new Promise( resolve => process.nextTick( resolve ) );
+		assert.propEqual(
+			{ x: nwWindow.x, y: nwWindow.y },
+			{ x: -32000, y: -32000 },
+			"Doesn't reset minimized windows"
+		);
+	});
 });
