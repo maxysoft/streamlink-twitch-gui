@@ -61,6 +61,8 @@ test( "Redact secrets in the debug log", assert => {
 		"--http-proxy",
 		"http://user:secret6@host:8080",
 		"--http-proxy=socks5h://secret7@host",
+		"--twitch-proxy-playlist=https://host/live?key=secret8",
+		"https://www.twitch.tv/foo?secret9",
 		"twitch.tv/foo"
 	];
 
@@ -71,7 +73,7 @@ test( "Redact secrets in the debug log", assert => {
 		"utils/node/child_process/spawn": ( ...args ) => spawnArgs.push( args )
 	})[ "default" ];
 
-	spawn( new ExecObj( "foo" ), params );
+	spawn( new ExecObj( "foo", null, { PYTHONPATH: "/secret10" } ), params );
 
 	assert.deepEqual(
 		logDebugArgs[0][1].params,
@@ -90,10 +92,13 @@ test( "Redact secrets in the debug log", assert => {
 			"--http-proxy",
 			"http://***@host:8080",
 			"--http-proxy=socks5h://***@host",
+			"--twitch-proxy-playlist=https://host/live?<redacted>",
+			"https://www.twitch.tv/foo?<redacted>",
 			"twitch.tv/foo"
 		],
 		"Logs redacted parameters"
 	);
+	assert.deepEqual( logDebugArgs[0][1].env, [ "PYTHONPATH" ], "Logs env keys only" );
 	assert.deepEqual( spawnArgs[0][1], params, "Spawns with the original parameters" );
 
 });
