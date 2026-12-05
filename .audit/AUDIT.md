@@ -437,3 +437,17 @@ Astra cost: $0.0556 (S1) + $0.0802 (S3/E11) + $0.0615 (final look) = $0.1973.
 UI check: none. NW.js desktop app, no browser check possible in this environment.
 
 Open items: B4, B8, DEPLOY, R10-A3, R10-B1, R10-B2, R10-R2, R10-R3, the observations above, NWJS_ORDER, and the CI-only and Windows-only verification gaps from Round 9.
+
+## Round 11 (2026-12-05): release 2.7.1
+
+- Baseline: `5bafad6a`. Fix commit: `7ffe04fb`. Tag `v2.7.1` on `7ffe04fb`. No version bump: 2.7.1 was never tagged or released, and only a test changed after the release commit `43a73936` (Jev no-bump 0.69).
+- Process: main only, 1 Jev call (807 input tokens), 0 Astra calls, 2 Docker runs.
+- Machine checks (`7ffe04fb`): `scripts/test.sh` lint, `test:coverage` 4339 assertions passed, `webpack:i18n` + `webpack:prod` pass, `scripts/check-version.sh` 2.7.1 OK. Proof: with `isWin: true` injected, exactly the fixed assertion fails (1/4339). This is the same failure as Windows CI.
+- CI: master run 47576800403 green on ubuntu-latest and windows-latest. The tag was pushed after that run (Jev: push the tag after master CI, 0.86). Tag run 47577064086: both tests and the release job passed.
+- Release: https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.7.1 (not a draft). Assets: linux64 tar.gz, x86_64 AppImage, macOS tar.gz, win32/win64 installers and zips, checksums.
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| R11-CI | `src/test/tests/utils/parameters/Substitution.js` "Keeps paths on other platforms" | LOW | windows-latest CI on `5bafad6a` | fixed, `7ffe04fb`: the assertion used the real platform module, so on Windows `/tmp/...` was guarded as a `/switch`. It now injects `isWin: false`. Shipped code is unchanged. |
+
+Open items: unchanged from Round 10. Also, `v2.7.0` was never tagged, so the CHANGELOG compare link `v2.7.0...v2.7.1` points at a missing tag.
