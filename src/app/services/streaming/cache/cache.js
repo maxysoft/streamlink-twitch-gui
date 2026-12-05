@@ -27,15 +27,21 @@ export default class Cache {
 		const cache = this.cache;
 		const watchProperties = this.watchProperties;
 		const callback = () => this.clear();
+		let watched = true;
 
 		Object.keys( obj )
 			.forEach( key => {
 				const data = obj[ key ];
 				const item = cache[ key ] = new CacheItem( data );
 				if ( typeof data === "string" && data.length && watchProperties.includes( key ) ) {
-					item.watch( callback );
+					watched = item.watch( callback ) && watched;
 				}
 			});
+
+		// an entry that can't be watched may become stale: resolve it again on the next launch
+		if ( !watched ) {
+			this.clear();
+		}
 	}
 
 	clear() {

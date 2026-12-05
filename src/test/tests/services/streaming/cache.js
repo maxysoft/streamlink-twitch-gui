@@ -70,15 +70,28 @@ test( "CacheItem watch errors", assert => {
 	})[ "default" ];
 
 	const item = new CacheItem( "foo" );
-	item.watch( () => {} );
+	assert.strictEqual( item.watch( () => {} ), false, "Reports a failure if fs.watch throws" );
 	assert.notOk( item.watcher, "Doesn't throw and has no watcher if fs.watch throws" );
 	assert.strictEqual( item.toValue(), "foo", "Still returns the data" );
 
 	throws = false;
 	let calls = 0;
-	item.watch( () => calls++ );
+	assert.strictEqual( item.watch( () => calls++ ), true, "Reports a successful watch" );
 	watcher.emit( "error", watchError );
 	assert.strictEqual( calls, 1, "Calls the listener on watcher errors" );
+
+	const Cache = cacheInjector({
+		"./item": CacheItem
+	})[ "default" ];
+	const cache = new Cache( "exec" );
+
+	throws = true;
+	cache.set({ exec: "/foo", params: [ "bar" ] });
+	assert.strictEqual( cache.get(), null, "Doesn't keep any entry if one can't be watched" );
+
+	throws = false;
+	cache.set({ exec: "/foo", params: [ "bar" ] });
+	assert.propEqual( cache.get(), { exec: "/foo", params: [ "bar" ] }, "Keeps watched entries" );
 
 });
 
