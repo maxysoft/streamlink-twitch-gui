@@ -74,7 +74,8 @@ export default async function( application, argv ) {
 			const query = { user_login: argv[ ARG_LAUNCH ] };
 			const twitchStream = await store.queryRecord( "twitch-stream", query );
 			// don't await startStream promise
-			streamingService.startStream( twitchStream );
+			streamingService.startStream( twitchStream )
+				.catch( () => {} );
 		} catch ( e ) {}
 	}
 }
