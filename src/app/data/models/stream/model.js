@@ -133,6 +133,7 @@ export default Model.extend( /** @class Stream */ {
 
 	kill() {
 		if ( this.spawn ) {
+			this.spawn.relaunch = false;
 			this.spawn.kill( "SIGTERM" );
 		}
 	},
@@ -143,11 +144,12 @@ export default Model.extend( /** @class Stream */ {
 
 
 	qualityObserver: observer( "quality", function() {
+		this.kill();
 		// the StreamingService knows that it has to spawn a new child process
+		// kill() resets the flag and the child's exit is async: set it after kill()
 		if ( this.spawn ) {
 			this.spawn.relaunch = true;
 		}
-		this.kill();
 	}),
 
 

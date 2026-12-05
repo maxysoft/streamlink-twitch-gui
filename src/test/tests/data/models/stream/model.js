@@ -22,3 +22,20 @@ test( "Quality observer", assert => {
 	assert.strictEqual( stream.spawn, null, "Doesn't fail without a child process" );
 
 });
+
+
+test( "Kill", assert => {
+
+	const { kill } = Stream.proto();
+	const spawn = { kill: sinon.spy(), relaunch: true };
+	const stream = { spawn };
+
+	kill.call( stream );
+	assert.strictEqual( spawn.relaunch, false, "Cancels a pending relaunch" );
+	assert.propEqual( spawn.kill.args, [[ "SIGTERM" ]], "Kills the running child process" );
+
+	stream.spawn = null;
+	kill.call( stream );
+	assert.strictEqual( stream.spawn, null, "Doesn't fail without a child process" );
+
+});

@@ -317,6 +317,20 @@ test( "Stderr output after the player start", async function( assert ) {
 });
 
 
+test( "Stop during a pending relaunch", async function( assert ) {
+
+	const stream = this.Stream.create();
+	const promise = this.launchProvider( stream, {}, {}, () => {} );
+
+	this.child.relaunch = true;
+	this.child.relaunch = false;
+	this.child.emit( "close", null, "SIGTERM" );
+	await promise;
+	assert.strictEqual( this.spawnStub.callCount, 1, "Doesn't relaunch after a user stop" );
+
+});
+
+
 test( "Stderr output of a relaunched child before the player start", async function( assert ) {
 
 	const stream = this.Stream.create();
