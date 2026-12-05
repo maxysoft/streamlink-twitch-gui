@@ -288,7 +288,10 @@ module( "services/nwjs", function( hooks ) {
 		this.openExternalSpy.resetHistory();
 
 		NwjsService.openBrowser( "HTTP://foo.bar/" );
-		assert.ok( this.openExternalSpy.calledOnce, "Opens http URLs case-insensitively" );
+		assert.ok(
+			this.openExternalSpy.calledOnceWithExactly( "http://foo.bar/" ),
+			"Opens http URLs case-insensitively with the validated URL"
+		);
 		this.openExternalSpy.resetHistory();
 
 		for ( const url of [

@@ -62,13 +62,13 @@ export default Service.extend( /** @class NwjsService */ {
 			return vars[ name ];
 		});
 
-		let protocol;
+		let parsed;
 		try {
-			protocol = new URL( url ).protocol;
+			parsed = new URL( url );
 		} catch ( e ) {}
-		if ( protocol !== "http:" && protocol !== "https:" ) { return; }
+		if ( !parsed || parsed.protocol !== "http:" && parsed.protocol !== "https:" ) { return; }
 
-		Shell.openExternal( url );
+		Shell.openExternal( parsed.href );
 	},
 
 	minimize() {
