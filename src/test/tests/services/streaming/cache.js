@@ -52,6 +52,37 @@ test( "CacheItem", assert => {
 });
 
 
+test( "CacheItem watch errors", assert => {
+
+	const watchError = Object.assign( new Error( "ENOSPC" ), { code: "ENOSPC" } );
+	let throws = true;
+	const watcher = new EventEmitter();
+
+	const CacheItem = cacheItemInjector({
+		fs: {
+			watch() {
+				if ( throws ) {
+					throw watchError;
+				}
+				return watcher;
+			}
+		}
+	})[ "default" ];
+
+	const item = new CacheItem( "foo" );
+	item.watch( () => {} );
+	assert.notOk( item.watcher, "Doesn't throw and has no watcher if fs.watch throws" );
+	assert.strictEqual( item.toValue(), "foo", "Still returns the data" );
+
+	throws = false;
+	let calls = 0;
+	item.watch( () => calls++ );
+	watcher.emit( "error", watchError );
+	assert.strictEqual( calls, 1, "Calls the listener on watcher errors" );
+
+});
+
+
 test( "Cache", assert => {
 
 	assert.expect( 14 );
