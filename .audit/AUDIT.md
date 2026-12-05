@@ -354,3 +354,23 @@ UI check: none. NW.js desktop app, no browser check possible in this environment
 Astra cost: $0.1732 (build and net hunks) + $0.0982 (stream hunks) + $0.0804 (final look at the fix round) + $0.0374 (last look at S1/S2) = $0.3892 total.
 
 Open items: D4 (build-time deps), the new osv advisories above, B4, B8, S3, S1a, S1b, the builder-observed list, CI-only and Windows-only verification gaps.
+
+## Round 10 (2026-12-05): triage of open items
+
+- Baseline: `53f78bfd`. Proposal only, no code changed. Every item re-verified against the code.
+- Process: 1 Sonnet agent mapped the lockfile fix paths. 1 Jev batch (3037 input tokens): real (noul) and fix-now (noul) per item, plus approach choices for S1 and STDERR. No Astra call, because no fix was made.
+
+| item | path | Jev real | Jev fix-now | proposed fix |
+|------|------|----------|-------------|--------------|
+| STDERR | `src/app/services/streaming/launch/index.js:94` | 0.86 | 0.72 | After "Starting player" for the current child, stderr lines that `parseError` does not know are only logged. Jev approach `log_after_start` 1.00. |
+| QUALITY | `src/app/data/models/stream/model.js:145`, `launch/index.js:72` | 0.82 | 0.65 | Observer marks the running child (`spawn.relaunch = true`) before kill. `onExit` relaunches marked children. |
+| S1a/S1b | `src/app/utils/parameters/Substitution.js:113-122` | 0.79 | 0.65 | Track empty values too. Guard args starting with `-` when a value starts in the option name: before `=` for `--`, at index <= 1 for `-`. Jev approach `position_guard` 0.99. |
+| CHAT | `src/app/services/chat/service.js:71-90` | 0.40 | 0.66 | Store both maps in the same tick: `setup = logDebug(...).then(() => inst.setup(...))`. |
+| E11 | `src/app/services/streaming/provider/find-pythonscript-interpreter.js:8-9` | 0.56 | 0.57 | Capture shebang flags. Return `ExecObj(exec, [...flags, file])` when no custom exec is set. |
+| S3 | `src/app/services/streaming/spawn.js:40-44` | 0.52 | 0.53 | Log env keys only. Redact query strings of http(s) URLs. The only env the app sets is `PYTHONPATH`. |
+| E6 | `src/app/services/streaming/cache/item.js:9-15`, `cache.js` | 0.77 | 0.52 | `watch()` reports failure. `Cache.set` does not keep an entry it cannot watch. |
+| DEPS | `yarn.lock`, `osv-scanner.toml` | 0.07 | 0.42 | Refresh the lockfile for terser 5.46.0 (`yarn.lock:5384`) and ws 7.5.13 (`yarn.lock:5692`), both fixed within range. Ignore entries for glob 7.1.6/7.1.7/13.0.7 and minimatch 10.2.6 (build time only, glob 14 breaks glob 7 callers). |
+| B4 | `src/app/services/notification/polling.js:175-189` | 0.72 | 0.39 | `_pollQuery` reports a partial list. `cacheFill` does not count misses on partial lists. |
+| B8 | `src/app/ui/components/link/embedded-html-links/component.js:16-68` | 0.55 | 0.36 | Delegate events on `this.element` with `closest("a")`, including `auxclick` for the middle button. |
+| DEPLOY | `build/tasks/common/deploy/github.js:23-25` | 0.43 | 0.31 | Loop over pages until the release is found or a page is short. |
+| NWJS_ORDER | - | - | - | Manual check on real Windows and Linux desktops only. |
