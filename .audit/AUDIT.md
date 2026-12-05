@@ -3,7 +3,7 @@
 - Date: 2026-11-30
 - Baseline: `35859bf3` (identical to `streamlink/streamlink-twitch-gui` master)
 - Fix commits (phase 0): 2b6197f7, 773b85ef, e194cdf6, c372b9a6
-- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed)
+- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 10, version 2.7.1.
 - Process: update check only, no code changed. Outdated check with `npm-check-updates` 17.1.14, CVE scan with `osv-scanner` v2.2.4, both in Docker.
 
 ## Findings
@@ -319,23 +319,23 @@ Disagreements: B2 (Astra MEDIUM vs arbiter LOW); E17 (Jev HIGH vs Astra LOW).
 | C4 | `src/app/nwjs/Window/reset.js:16` | LOW | ui Fable | fixed, a324fa28: empty screen list threw. |
 | S1 | `src/app/utils/parameters/Substitution.js` | MEDIUM (Jev 1.25) | Astra HIGH | fixed, 236779b0: leading-dash guard checked the replacement, not the finished option name. |
 | S2 | `src/app/utils/node/http/HttpServer.js` | MEDIUM (Jev 1.02) | Astra MEDIUM | fixed, 50467249: `::1` bind errors other than missing IPv6 now fail closed. |
-| S3 | `src/app/services/streaming/spawn.js` | MEDIUM (Jev 0.86) | Astra MEDIUM | deferred (Jev fix-now 0.32): debug log still shows `env` verbatim and URL query strings. |
+| S3 | `src/app/services/streaming/spawn.js` | MEDIUM (Jev 0.86) | Astra MEDIUM | deferred (Jev fix-now 0.32): debug log still shows `env` verbatim and URL query strings. Fixed in Round 10 (`1db1a98f`). |
 
 Counts: 21 fixed, 3 deferred (B4, B8, S3), 1 rejected-noise (B9), 2 won't fix (B7, D4).
 
-Astra's last look at the S1/S2 fixes raised two more cases. Both need an unusual player-args template written by the user; the default templates are not affected. The arbiter rated this class (the user's own template) LOW. Both stay open:
-- S1a `src/app/utils/parameters/Substitution.js`: open, LOW: an empty value is not tracked, so literal template text around it can form a long option, e.g. `-{game}-version` with an empty game gives `--version`.
-- S1b `src/app/utils/parameters/Substitution.js`: open, LOW: a literal single dash plus a value can form a short option, e.g. `-{title}`. A complete fix would validate templates against an allowlist of options that may hold variables. S1-S3 came from the Astra security look at the fix round.
+Astra's last look at the S1/S2 fixes raised two more cases. Both need an unusual player-args template written by the user; the default templates are not affected. The arbiter rated this class (the user's own template) LOW. Both fixed in Round 10 (`cad9a3ff`):
+- S1a `src/app/utils/parameters/Substitution.js`: fixed in Round 10 (`cad9a3ff`), was LOW: an empty value is not tracked, so literal template text around it can form a long option, e.g. `-{game}-version` with an empty game gives `--version`.
+- S1b `src/app/utils/parameters/Substitution.js`: fixed in Round 10 (`cad9a3ff`), was LOW: a literal single dash plus a value can form a short option, e.g. `-{title}`. A complete fix would validate templates against an allowlist of options that may hold variables. S1-S3 came from the Astra security look at the fix round.
 
 Not fixed, observed by builders (open, LOW):
 
-- `chat/service.js`: a concurrent caller during setup gets the provider before setup started.
-- `launch`: any stderr line ends a running stream.
-- E11 drops interpreter flags: `-sP` is not passed to Python.
-- E6: the cache is cleared only on a settings change or a stream error after a watch failure.
-- Quick quality toggles A->B->A before the child closes end the stream as completed.
-- Deploy `getRelease` reads only the first 100 releases.
-- NW.js event order for minimize and restore is unverified on real Windows and Linux.
+- `chat/service.js`: a concurrent caller during setup gets the provider before setup started. Fixed in Round 10 (`fadd75d0`).
+- `launch`: any stderr line ends a running stream. Fixed in Round 10 (`ad3635a8`).
+- E11 drops interpreter flags: `-sP` is not passed to Python. Fixed in Round 10 (`5d6dc3e4`).
+- E6: the cache is cleared only on a settings change or a stream error after a watch failure. Fixed in Round 10 (`977d97fe`).
+- Quick quality toggles A->B->A before the child closes end the stream as completed. Fixed in Round 10 (`4712228d`).
+- Deploy `getRelease` reads only the first 100 releases. Still deferred (DEPLOY).
+- NW.js event order for minimize and restore is unverified on real Windows and Linux. Still open (NWJS_ORDER).
 
 Verified only by lint or static checks (CI or Windows only): the release job, installer de-elevation and the rootless `test.sh` branch. Live Twitch validate and revoke were tested only with mocks. The CORS preflight was verified live (`allow-origin *`).
 
@@ -345,20 +345,21 @@ UI check: none. NW.js desktop app, no browser check possible in this environment
 
 - Tool: `osv-scanner` v2.7.1 (image digest `sha256:a70ffffc2bfd...`) on `yarn.lock`, 2026-12-05.
 - Result: new advisories since the last scan, all build or test time only, LOW, open:
-  - `glob` 13.0.7, 7.1.6, 7.1.7: GHSA-c6wh-w8c3-cv3g, GHSA-qxr8-q827-836c, fix 14.0.6 (via grunt, rimraf, archiver).
-  - `minimatch` 10.2.6: GHSA-c859-jr93-m5j4, fix 11.0.8 (via eslint).
-  - `terser` 5.46.0: GHSA-6jpm-p5cq-9q44, fix 5.51.3 (webpack minifier).
-  - `ws` 7.5.13: GHSA-37g9-w4hg-h9qr, fix 7.5.14 (via chrome-remote-interface, test runner).
+  - `glob` 13.0.7, 7.1.6, 7.1.7: GHSA-c6wh-w8c3-cv3g, GHSA-qxr8-q827-836c, fix 14.0.6 (via grunt, rimraf, archiver). Resolved in Round 10.
+  - `minimatch` 10.2.6: GHSA-c859-jr93-m5j4, fix 11.0.8 (via eslint). Resolved in Round 10.
+  - `terser` 5.46.0: GHSA-6jpm-p5cq-9q44, fix 5.51.3 (webpack minifier). Resolved in Round 10.
+  - `ws` 7.5.13: GHSA-37g9-w4hg-h9qr, fix 7.5.14 (via chrome-remote-interface, test runner). Resolved in Round 10.
 - The `punycode` direct dependency was removed (4909ea0f). Other reviewed advisories stay filtered by `osv-scanner.toml`.
 
 Astra cost: $0.1732 (build and net hunks) + $0.0982 (stream hunks) + $0.0804 (final look at the fix round) + $0.0374 (last look at S1/S2) = $0.3892 total.
 
-Open items: D4 (build-time deps), the new osv advisories above, B4, B8, S3, S1a, S1b, the builder-observed list, CI-only and Windows-only verification gaps.
+Open items: D4 (build-time deps), the new osv advisories above, B4, B8, S3, S1a, S1b, the builder-observed list, CI-only and Windows-only verification gaps. Round 10 resolved the osv advisories, S3, S1a, S1b and the builder-observed list except Deploy `getRelease` and NW.js event order. Still open: D4, B4, B8, the two exceptions, and the verification gaps.
 
-## Round 10 (2026-12-05): triage of open items
+## Round 10 (2026-12-05): triage and fix of open items
 
-- Baseline: `53f78bfd`. Proposal only, no code changed. Every item re-verified against the code.
-- Process: 1 Sonnet agent mapped the lockfile fix paths. 1 Jev batch (3037 input tokens): real (noul) and fix-now (noul) per item, plus approach choices for S1 and STDERR. No Astra call, because no fix was made.
+The triage came first: Jev rated each open item for real and fix-now. The triage table is kept below as it was.
+
+Triage table (before any fix). Baseline `53f78bfd`. 1 Sonnet agent mapped the lockfile fix paths. 1 Jev batch (3037 input tokens): real (noul) and fix-now (noul) per item, plus approach choices for S1 and STDERR.
 
 | item | path | Jev real | Jev fix-now | proposed fix |
 |------|------|----------|-------------|--------------|
@@ -374,3 +375,65 @@ Open items: D4 (build-time deps), the new osv advisories above, B4, B8, S3, S1a,
 | B8 | `src/app/ui/components/link/embedded-html-links/component.js:16-68` | 0.55 | 0.36 | Delegate events on `this.element` with `closest("a")`, including `auxclick` for the middle button. |
 | DEPLOY | `build/tasks/common/deploy/github.js:23-25` | 0.43 | 0.31 | Loop over pages until the release is found or a page is short. |
 | NWJS_ORDER | - | - | - | Manual check on real Windows and Linux desktops only. |
+
+### Fix round
+
+- Baseline: `53f78bfd`.
+- Version: 2.7.1, release commit `43a73936`.
+- User scope: fix-now + borderline + DEPS. B4, B8 and DEPLOY stay deferred.
+- Process: 2 Opus builders in worktrees (streaming; parameters+chat), 1 Sonnet risk hunter, 4 reviewers (Opus and Fable per unit), 1 Opus arbiter (3 findings), 1 Sonnet fix builder, 3 Astra calls, 2 Jev batches (4874 and 1735 input tokens). Both worktrees started on the stale commit 18188a36. The builders fast-forwarded them to master.
+- Machine checks (final, master `43a73936`): `scripts/test.sh` exit 0, `test:coverage` `4339` assertions passed (baseline 4275), `webpack:i18n` + `webpack:prod` pass, `scripts/check-version.sh` 2.7.1 OK.
+- Proofs: every new test failed with its fix reverted. Main re-ran the A1 "Kill" test (1/4337 failed with the fix reverted) and the R1 test (`1/4339 failed with the fix reverted, 4170 ms`).
+
+Planned items:
+
+| item | outcome |
+|------|---------|
+| STDERR | fixed, `ad3635a8` |
+| QUALITY | fixed, `4712228d` |
+| S1a/S1b | fixed, `cad9a3ff` |
+| CHAT | fixed, `fadd75d0` |
+| E11 | fixed, `5d6dc3e4` |
+| S3 | fixed, `1db1a98f` (spawn log: env keys only, URL query redacted) and `32f9b517` (custom params left out of the provider resolve log) |
+| E6 | fixed, `977d97fe` |
+| DEPS | fixed, `16370c60` (terser 5.51.4, ws 7.5.14, within range) and `e9d36aa9` (osv ignores for glob GHSA-c6wh-w8c3-cv3g, GHSA-qxr8-q827-836c and minimatch GHSA-c859-jr93-m5j4, build and lint only, until 2027-05-31) |
+| B4, B8, DEPLOY | deferred: user scope, Jev fix-now below 0.40 |
+| NWJS_ORDER | open: manual check on real desktops |
+
+Review findings (sev = final; Jev numbers in brackets):
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| R10-A1 | `src/app/data/models/stream/model.js` kill() | LOW (Jev 0.31, fix 0.88) | Fable MEDIUM 0.8, Opus LOW; arbiter ADJUST LOW 0.8 | fixed, `7a6d2088`: pre-existing window. A user stop during a pending quality relaunch no longer relaunches. |
+| R10-A2 | `src/app/services/streaming/launch/index.js` onStdErr | MEDIUM (Jev 1.04, fix 0.87, redact over drop 1.00) | Fable LOW, Opus LOW | fixed, `6766e363`: player stderr lines in the debug log go through `redact()`. |
+| R10-A3 | `src/app/services/streaming/launch/index.js` | LOW | Fable 0.4 | deferred (Jev real 0.55, fix 0.28): after the player start, unknown stderr lines are hidden from the in-app stream log. |
+| R10-A4 | `src/app/services/streaming/provider/find-pythonscript-interpreter.js` | LOW | Fable 0.4 | rejected-noise (Jev real 0.21, fix 0.20): flags on a fallback interpreter. Opus found it practically unreachable. |
+| R10-A5 | `src/app/services/streaming/player/resolve.js:44,70` | LOW (Jev 0.57) | Opus | fixed, `f327fc36`: custom player args left out of the resolve logs. |
+| R10-AS1 | `src/app/services/streaming/spawn.js` redact | LOW (Jev 0.65, fix 0.63) | Astra MEDIUM; arbiter DISAGREE LOW 0.75 | fixed, `015f77ca`: pre-existing. `secret`, `query-param` and `api-?key` added. |
+| R10-AS2 | shebang `-m`/`-c` flags | LOW | Astra | rejected-noise (Jev real 0.27, fix 0.11): the script runs anyway. |
+| R10-B1 | `src/app/utils/parameters/Substitution.js` | LOW | Fable 0.5 | deferred (Jev real 0.66, fix 0.27): an empty value after a short option (`-T{title}`) leaves a bare `-T`. Pre-existing, no injection. |
+| R10-B2 | Substitution tests | LOW | Fable | deferred (Jev real 0.13, fix 0.52): no test for two placeholders in one arg. The code is correct. |
+| R10-B3 | Substitution single-dash guard | LOW (Jev 0.39, fix 0.34) | Opus LOW, Astra MEDIUM; arbiter DISAGREE LOW 0.8 | won't fix: `-v{status}` can extend a flag cluster. This is the deliberate position-guard trade-off that keeps `-T{title}` working. The allowlist was rejected. |
+| R10-B4 | Substitution both guards | LOW (Jev 0.44, fix 0.68) | Opus | fixed, `b01eaf0f`: on win32 only, a leading `/` counts as an option prefix (MPC-HC and PotPlayer `/switch`). |
+| R10-R1 | `src/app/services/streaming/spawn.js` `reSecretValue` | MEDIUM (Jev 0.82, fix 0.90) | Astra final look | fixed, `a6cda070`: super-linear backtracking (measured 327 ms on a 2000-char line, minutes at 20000). Match starts limited with `(?<=^|=)`, same matches. |
+| R10-R2 | `src/app/services/streaming/launch/index.js` player stderr | LOW (Jev 0.31, fix 0.57) | Astra MEDIUM | deferred: header-style secrets (`Authorization: Bearer x`) inside a player stderr line are not masked. Needs user-set headers plus verbose output. |
+| R10-R3 | Substitution single-dash guard | LOW (Jev 0.5, fix 0.31) | Astra MEDIUM | deferred, B3 class: `-shut{title}` on players that accept single-dash long switches. |
+
+Counts: 6 fixed (A1, A2, A5, AS1, B4, R1), 5 deferred (A3, B1, B2, R2, R3), 2 rejected-noise (A4, AS2), 1 won't fix (B3). Total 14. Planned items: 8 fixed, 3 deferred (B4, B8, DEPLOY), 1 open (NWJS_ORDER).
+
+Observations, not triaged (open, LOW):
+
+- An empty standalone `{var}` token is dropped, so a preceding `--opt` takes the next argument.
+- mpv expands `${...}` in values when a user template lacks the `$>` prefix.
+- `chat/service.js:76-82` logs chat provider user data.
+
+#### Dependency scan (Round 10)
+
+- Tool: `osv-scanner` v2.7.1 (image digest `sha256:a70ffffc2bfd...`) on `yarn.lock` after the DEPS commits, 2026-12-05.
+- Result: no issues found, 15 filtered by `osv-scanner.toml`.
+
+Astra cost: $0.0556 (S1) + $0.0802 (S3/E11) + $0.0615 (final look) = $0.1973.
+
+UI check: none. NW.js desktop app, no browser check possible in this environment.
+
+Open items: B4, B8, DEPLOY, R10-A3, R10-B1, R10-B2, R10-R2, R10-R3, the observations above, NWJS_ORDER, and the CI-only and Windows-only verification gaps from Round 9.
