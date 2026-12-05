@@ -6,7 +6,6 @@ import hbs from "htmlbars-inline-precompile";
 
 import { helper as IsEqualHelper } from "ui/components/helper/is-equal";
 import { helper as IsNullHelper } from "ui/components/helper/is-null";
-import { helper as IsGtHelper } from "ui/components/helper/is-gt";
 import { helper as IsGteHelper } from "ui/components/helper/is-gte";
 
 
@@ -15,7 +14,6 @@ module( "ui/components/helper/is-", function( hooks ) {
 		resolver: buildResolver({
 			IsEqualHelper,
 			IsNullHelper,
-			IsGtHelper,
 			IsGteHelper
 		})
 	});
@@ -48,20 +46,6 @@ module( "ui/components/helper/is-", function( hooks ) {
 
 		this.set( "valC", false );
 		assert.strictEqual( this.element.innerText, "false", "Some values are not null" );
-	});
-
-
-	test( "Is greater than", async function( assert ) {
-		this.setProperties({
-			valA: 2,
-			valB: 1
-		});
-		await render( hbs`{{is-gt valA valB}}` );
-
-		assert.strictEqual( this.element.innerText, "true", "2 is greater than 1" );
-
-		this.set( "valA", 0 );
-		assert.strictEqual( this.element.innerText, "false", "0 is not greater than 1" );
 	});
 
 

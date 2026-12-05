@@ -23,7 +23,6 @@ import CheckBoxComponent from "ui/components/form/check-box/component";
 import RadioButtonsComponent from "ui/components/form/radio-buttons/component";
 import RadioButtonsItemComponent from "ui/components/form/radio-buttons-item/component";
 import FlagIconComponent from "ui/components/flag-icon/component";
-import { helper as BoolAndHelper } from "ui/components/helper/bool-and";
 import { helper as BoolOrHelper } from "ui/components/helper/bool-or";
 import { helper as BoolNotHelper } from "ui/components/helper/bool-not";
 import { helper as IsEqualHelper } from "ui/components/helper/is-equal";
@@ -56,7 +55,6 @@ module( "ui/routes/settings/languages", function( hooks ) {
 			}
 		}),
 
-		BoolAndHelper,
 		BoolOrHelper,
 		BoolNotHelper,
 		IsEqualHelper,
