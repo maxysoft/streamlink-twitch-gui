@@ -161,4 +161,31 @@ module( "ui/routes/channel/settings/route", function( hooks ) {
 			"Doesn't unload all channel-settings records when trying to leave route"
 		);
 	});
+
+	test( "Refresh with unsaved changes", async function( assert ) {
+		const openModalSpy = sinon.spy();
+		this.owner.lookup( "service:modal" ).openModal = openModalSpy;
+
+		await visit( "channel/settings" );
+		const controller = this.owner.lookup( "controller:channel.settings" );
+		const { buffer } = controller.model;
+		set( buffer, "foo", true );
+
+		await assert.rejects(
+			this.owner.lookup( "route:channel" ).refresh(),
+			Error,
+			"Aborts automatic refreshes of the parent route"
+		);
+		assert.strictEqual( currentRouteName(), "channel.settings", "Stays on the route" );
+		assert.notOk( openModalSpy.called, "No modal on automatic refreshes" );
+		assert.strictEqual( controller.model.buffer, buffer, "Keeps the model" );
+		assert.ok( buffer.isDirty, "Keeps the unsaved changes" );
+
+		await assert.rejects(
+			this.owner.lookup( "route:channel.settings" ).refresh(),
+			Error,
+			"Aborts user refreshes"
+		);
+		assert.ok( openModalSpy.calledOnceWith( "confirm" ), "Opens modal on user refreshes" );
+	});
 });
