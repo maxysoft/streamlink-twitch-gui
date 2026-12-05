@@ -41,7 +41,8 @@ export default async function( stream, player, playersUserData ) {
 	const playerConfData = playersConfData[ player ];
 	const playerUserData = playersUserData[ player ];
 
-	await logDebug( "Resolving player", { player, playerUserData } );
+	// custom params can contain secrets: spawn.js logs them redacted
+	await logDebug( "Resolving player", { player, exec: playerUserData[ "exec" ] } );
 
 	// custom or default executable
 	const playerConfDataExec = playerConfData[ "exec" ][ platform ];
@@ -67,7 +68,7 @@ export default async function( stream, player, playersUserData ) {
 		throw new PlayerError( "Error while generating player parameters" );
 	}
 
-	await logDebug( "Resolved player", execObj );
+	await logDebug( "Resolved player", { exec: execObj.exec, env: execObj.env } );
 
 	playerCache.set( execObj );
 

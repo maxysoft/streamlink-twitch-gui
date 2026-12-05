@@ -272,8 +272,8 @@ module( "services/streaming/player/resolve", function( hooks ) {
 		assert.propEqual(
 			this.logDebugSpy.getCalls().map( ({ args }) => args ),
 			[
-				[ "Resolving player", { player: "mpv", playerUserData: {} } ],
-				[ "Resolved player", result ]
+				[ "Resolving player", { player: "mpv", exec: undefined } ],
+				[ "Resolved player", { exec: "/usr/bin/mpv", env: null } ]
 			],
 			"Calls logDebug"
 		);
@@ -306,8 +306,8 @@ module( "services/streaming/player/resolve", function( hooks ) {
 		assert.propEqual(
 			this.logDebugSpy.getCalls().map( ({ args }) => args ),
 			[
-				[ "Resolving player", { player: "mpv", playerUserData: { exec: "/usr/bin/mpv" } } ],
-				[ "Resolved player", result ]
+				[ "Resolving player", { player: "mpv", exec: "/usr/bin/mpv" } ],
+				[ "Resolved player", { exec: "/usr/bin/mpv", env: null } ]
 			],
 			"Calls logDebug"
 		);
