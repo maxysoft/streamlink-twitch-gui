@@ -1,6 +1,30 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v2.7.0](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.7.0) (2026-12-05)
+
+- Security: fixed stream titles adding options to the media player. A crafted title could pass options such as mpv's `--input-commands` through the player arguments. Values are now quoted per argument, whatever the template looks like, and a value can no longer start a player option
+- Security: Twitch team descriptions are now cleaned before display. Only basic formatting and http(s) links are kept
+- Security: the app only opens http and https links in the web browser
+- Security: the sign-in server now listens on localhost only, rejects requests from other addresses, starts the browser only after it listens, and ignores token requests with a wrong state instead of cancelling the sign-in
+- Security: the debug log hides tokens, passwords, cookies and proxy credentials of custom streamlink parameters
+- Security: "Launch" on the last page of the Windows installer no longer starts the app with administrator rights. It still does when another account's admin password was entered at the UAC prompt
+- The Twitch login is now checked at startup, after login and every hour, as Twitch requires. When Twitch rejects the login, you are signed out with a notification. Signing out now also revokes the login at Twitch. A manually entered token is checked for the required scopes
+- Fixed a quality change reopening the chat and starting extra stream refreshes, and a double Restart launching two players
+- Fixed lost streamlink output at exit, stream launches failing on extra streamlink output lines and on Python shebangs with arguments, and crashes when file watching or downloads fail
+- Fixed Twitch URLs with a query string or trailing slash not being recognised, and Windows paths with forward slashes not being found
+- Fixed desktop notifications: no repeat notifications after failed polls, no second polling loop after pause, all result pages read, and one failed channel or icon no longer drops all notifications
+- Fixed "Copy selection", infinite scrolling after a refresh or new search, removing erased channel settings, the quick bar close delay, relative times not updating, mouse back and forward buttons, and the channel settings confirm dialog popping up on window focus
+- Fixed window position and size handling when minimizing, restoring and changing displays
+- Invalid internationalized domain names are no longer linked. The punycode dependency was removed
+- Homepage and release links now point to this fork
+- Release builds: releases are created as drafts and published after all uploads, re-runs replace existing assets, the lockfile is enforced, and the CI checkout token is not kept. Version mismatches only warn
+- Removed unused template helpers and dead code
+
+
+[Changelog](https://github.com/maxysoft/streamlink-twitch-gui/compare/v2.6.4...v2.7.0)
+
+
 ## [v2.6.4](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.6.4) (2026-12-01)
 
 - Fixed the Linux AppImage build: the pinned build image was removed upstream. The AppImage is now built on the current AlmaLinux 8 based image with `mksquashfs` and the AppImage type 2 runtime, and is zstd compressed, so AppImage tools that only read gzip images cannot open it

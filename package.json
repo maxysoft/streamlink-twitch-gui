@@ -1,6 +1,6 @@
 {
 	"name": "streamlink-twitch-gui",
-	"version": "2.6.4",
+	"version": "2.7.0",
 	"license": "MIT",
 	"author": "Sebastian Meyer",
 	"homepage": "https://github.com/maxysoft/streamlink-twitch-gui",
