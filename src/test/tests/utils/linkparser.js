@@ -126,6 +126,14 @@ module( "utils/linkparser", function() {
 			"internationalized domains"
 		);
 		assert.propEqual(
+			parseString( "foo.notatld bar.com" ),
+			{
+				texts: [ "foo.notatld ", "" ],
+				links: [ { url: "https://bar.com", text: "bar.com" } ]
+			},
+			"invalid TLD followed by a valid domain"
+		);
+		assert.propEqual(
 			parseString( "foo.xn--zz" ),
 			{
 				texts: [ "foo.xn--zz" ],
