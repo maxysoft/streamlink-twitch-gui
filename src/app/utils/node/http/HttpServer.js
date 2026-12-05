@@ -3,6 +3,7 @@ import { createServer } from "http";
 
 // browsers may resolve the "localhost" host name of the OAuth redirect URI to either address
 const LOOPBACK_HOSTS = [ "127.0.0.1", "::1" ];
+const IPV6_UNAVAILABLE = [ "EADDRNOTAVAIL", "EAFNOSUPPORT" ];
 const reLoopbackAddress = /^(?:(?:::ffff:)?127\.\d+\.\d+\.\d+|::1)$/;
 
 
@@ -53,7 +54,7 @@ export default class HttpServer {
 				server.once( "listening", resolve );
 				server.on( "error", error => {
 					// systems without IPv6 can't listen on ::1, which is fine if the port is free
-					if ( host !== LOOPBACK_HOSTS[0] && error.code !== "EADDRINUSE" ) {
+					if ( host !== LOOPBACK_HOSTS[0] && IPV6_UNAVAILABLE.includes( error.code ) ) {
 						resolve();
 						return;
 					}

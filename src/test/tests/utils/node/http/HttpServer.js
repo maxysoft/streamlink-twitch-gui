@@ -89,6 +89,10 @@ module( "utils/node/http/HttpServer", function() {
 		assert.propEqual( onErrorSpy.args, [[ error( "EADDRINUSE" ) ]], "Port in use on IPv6" );
 		onErrorSpy.resetHistory();
 
+		ipv6.emit( "error", error( "EACCES" ) );
+		assert.propEqual( onErrorSpy.args, [[ error( "EACCES" ) ]], "Other IPv6 errors" );
+		onErrorSpy.resetHistory();
+
 		ipv4.emit( "error", error( "EADDRNOTAVAIL" ) );
 		assert.propEqual( onErrorSpy.args, [[ error( "EADDRNOTAVAIL" ) ]], "IPv4 errors" );
 	});
@@ -105,6 +109,11 @@ module( "utils/node/http/HttpServer", function() {
 		server.servers[0].emit( "listening" );
 		server.servers[1].emit( "error", error( "EADDRNOTAVAIL" ) );
 		assert.strictEqual( await settled( server.listening ), "resolved", "No IPv6" );
+
+		server = new HttpServer( 8000 );
+		server.servers[0].emit( "listening" );
+		server.servers[1].emit( "error", error( "EACCES" ) );
+		assert.strictEqual( await settled( server.listening ), "rejected", "IPv6 EACCES" );
 
 		server = new HttpServer( 8000 );
 		server.servers[0].emit( "listening" );
