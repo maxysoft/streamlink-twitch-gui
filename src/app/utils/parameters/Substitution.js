@@ -1,5 +1,6 @@
 import { makeArray } from "@ember/array";
 import { get } from "@ember/object";
+import { isWin } from "utils/node/platform";
 
 
 const reSubstitution = /(\{)?\{([a-z]+)}(})?/ig;
@@ -9,6 +10,8 @@ const reShlexSpace   = /[ \t\r\n]/;
 const reShlexSafe    = /^[\w@%+=:,./-]+$/;
 const reShlexEscaped = /^["\\]$/;
 const reSingleQuote  = /'/g;
+// Windows players (MPC-HC, PotPlayer) also take /switch options
+const reOptionStart  = isWin ? /^[-/]/ : /^-/;
 
 
 // streamlink splits --player-args with POSIX shlex
@@ -107,7 +110,7 @@ export default class Substitution {
 					}
 					value = value.replace( reCurly, "$&$&" );
 					// a value at the start of an argument must not turn it into an option
-					if ( !arg && value.startsWith( "-" ) ) {
+					if ( !arg && reOptionStart.test( value ) ) {
 						value = ` ${value}`;
 					}
 					// empty values count too: they can join literal text into an option name
@@ -117,10 +120,10 @@ export default class Substitution {
 				arg += text.slice( last );
 				// a value inside an option name must not create an option
 				const eq = arg.indexOf( "=" );
-				const inName = arg.startsWith( "--" )
-					? eq === -1 || valueStart <= eq
-					: valueStart <= 1;
-				if ( arg.startsWith( "-" ) && valueStart !== -1 && inName ) {
+				const inName = arg.startsWith( "-" ) && !arg.startsWith( "--" )
+					? valueStart <= 1
+					: eq === -1 || valueStart <= eq;
+				if ( reOptionStart.test( arg ) && valueStart !== -1 && inName ) {
 					arg = ` ${arg}`;
 				}
 
