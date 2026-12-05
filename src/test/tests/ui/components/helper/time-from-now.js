@@ -263,4 +263,16 @@ module( "ui/components/helper/time-from-now", function( hooks ) {
 		await clearRender();
 		this.fakeTimer.tick( 60000 );
 	});
+
+	test( "Interval with changed parameters", async function( assert ) {
+		this.set( "time", new Date() );
+		await render( hbs`{{time-from-now time interval=60000}}` );
+		assert.strictEqual( this.fakeTimer.countTimers(), 1, "Has one timer" );
+
+		this.set( "time", new Date() );
+		assert.strictEqual( this.fakeTimer.countTimers(), 1, "Replaces the timer on recompute" );
+
+		await clearRender();
+		assert.strictEqual( this.fakeTimer.countTimers(), 0, "Clears the timer on destroy" );
+	});
 });
