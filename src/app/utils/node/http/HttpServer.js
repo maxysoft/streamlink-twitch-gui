@@ -1,6 +1,11 @@
 import { createServer } from "http";
 
 
+// browsers may resolve the "localhost" host name of the OAuth redirect URI to either address
+const LOOPBACK_HOSTS = [ "127.0.0.1", "::1" ];
+const reLoopbackAddress = /^(?:(?:::ffff:)?127\.\d+\.\d+\.\d+|::1)$/;
+
+
 /**
  * @class HttpServerRoute
  */
@@ -30,29 +35,38 @@ class HttpServerRoute {
 /**
  * @class HttpServer
  * @property {HttpServerRoute[]} routes
- * @property {http.Server} server
+ * @property {http.Server[]} servers
  */
 export default class HttpServer {
 	/**
 	 * @param {Number} port
-	 * @param {Number?} timeout
+	 * @param {Function} onError
 	 */
-	constructor( port, timeout ) {
+	constructor( port, onError ) {
 		this.routes = [];
 
-		this.server = createServer();
-		this.server.setTimeout( timeout || 120000 );
-		this.server.listen( port, () => {
-			this.server.on( "request", ( ...args ) => this.handleRequest( ...args ) );
-		});
-		this.server.on( "close", () => {
-			this.routes = null;
-			this.server = null;
+		this.servers = LOOPBACK_HOSTS.map( host => {
+			const server = createServer( ( ...args ) => this.handleRequest( ...args ) );
+			server.setTimeout( 120000 );
+			server.on( "error", error => {
+				// systems without IPv6 can't listen on ::1, which is fine if the port is free
+				if ( host !== LOOPBACK_HOSTS[0] && error.code !== "EADDRINUSE" ) { return; }
+				onError( error );
+			});
+			server.listen( port, host );
+
+			return server;
 		});
 	}
 
 	async handleRequest( request, response ) {
 		let matched = false;
+
+		if ( !reLoopbackAddress.test( request.socket.remoteAddress ) ) {
+			response.statusCode = 403;
+			response.end( "403" );
+			return response;
+		}
 
 		// parse url
 		try {
@@ -98,6 +112,8 @@ export default class HttpServer {
 	}
 
 	close() {
-		this.server.close();
+		for ( const server of this.servers ) {
+			server.close();
+		}
 	}
 }

@@ -3,6 +3,10 @@ import Evented from "@ember/object/evented";
 import { default as Service, inject as service } from "@ember/service";
 import { twitch as twitchConfig } from "config";
 import { randomBytes } from "crypto";
+import { setTimeout, clearTimeout } from "timers";
+import NotificationData from "services/notification/data";
+import { iconGroup } from "services/notification/icons";
+import { showNotification } from "services/notification/provider";
 import HttpServer from "utils/node/http/HttpServer";
 import OAuthResponseRedirect from "./oauth-redirect.html";
 
@@ -17,6 +21,12 @@ const {
 		"server-port": serverport,
 		/** @type {String} */
 		"redirect-uri": redirecturi,
+		/** @type {String} */
+		"validate-uri": validateuri,
+		/** @type {Number} */
+		"validate-interval": validateinterval,
+		/** @type {String} */
+		"revoke-uri": revokeuri,
 		/** @type {String[]} */
 		"scope": expectedScopes
 	}
@@ -31,8 +41,14 @@ const SEP_SCOPES_STORAGE = "+";
 
 
 export default Service.extend( Evented, /** @class AuthService */ {
+	/** @type {IntlService} */
+	intl: service(),
 	/** @type {NwjsService} */
 	nwjs: service(),
+	/** @type {RouterService} */
+	router: service(),
+	/** @type {SettingsService} */
+	settings: service(),
 	/** @type {DS.Store} */
 	store: service(),
 
@@ -40,6 +56,12 @@ export default Service.extend( Evented, /** @class AuthService */ {
 	session: null,
 	/** @type {HttpServer} */
 	server: null,
+	_validateTimer: null,
+
+	willDestroy() {
+		this._super( ...arguments );
+		clearTimeout( this._validateTimer );
+	},
 
 	buildOAuthUrl( state ) {
 		const redirect = redirecturi.replace( "{server-port}", String( serverport ) );
@@ -68,7 +90,7 @@ export default Service.extend( Evented, /** @class AuthService */ {
 
 		// then perform auto-login afterwards
 		await this.login( access_token, true )
-			.catch( new Function() );
+			.catch( () => {} );
 	},
 
 	async _loadSession() {
@@ -79,12 +101,39 @@ export default Service.extend( Evented, /** @class AuthService */ {
 
 
 	/**
-	 * Signout and reset session
+	 * Signout, reset session and revoke the access token
 	 * @returns {Promise}
 	 */
 	async signout() {
+		const { access_token } = this.session;
 		this._updateAdapter( null );
 		await this._sessionReset();
+
+		if ( access_token ) {
+			fetch( revokeuri, {
+				method: "POST",
+				body: new URLSearchParams({ client_id: clientid, token: access_token })
+			})
+				.catch( () => {} );
+		}
+	},
+
+	/**
+	 * Signout after Twitch has rejected the access token, without revoking it
+	 * @returns {Promise}
+	 */
+	async _signoutExpired() {
+		this._updateAdapter( null );
+		await this._sessionReset();
+
+		const data = new NotificationData({
+			title: this.intl.t( "services.auth.expired.title" ).toString(),
+			message: this.intl.t( "services.auth.expired.message" ).toString(),
+			icon: iconGroup,
+			click: () => this.router.transitionTo( "user.auth" )
+		});
+		showNotification( this.settings.content.notification.provider, data, false )
+			.catch( () => {} );
 	},
 
 	/**
@@ -98,8 +147,9 @@ export default Service.extend( Evented, /** @class AuthService */ {
 		const state = randomBytes( 16 ).toString( "hex" );
 
 		return new Promise( ( resolve, reject ) => {
-			const server = new HttpServer( serverport, 1000 );
+			const server = new HttpServer( serverport, reject );
 			set( this, "server", server );
+			let accepted = false;
 
 			server.onRequest( "GET", "/redirect", ( req, res ) => {
 				res.end( OAuthResponseRedirect );
@@ -107,15 +157,23 @@ export default Service.extend( Evented, /** @class AuthService */ {
 			});
 
 			server.onRequest( "GET", "/token", async ( req, res ) => {
-				// validate token and scope and keep the request open
 				const query = Object.fromEntries( req.url.searchParams );
-				await this._validateOAuthResponse( query, state )
+				// any web page can send requests here: only the right state may end the sign-in
+				if ( accepted || query.state !== state ) {
+					res.statusCode = 400;
+					res.end( "400" );
+					return true;
+				}
+				accepted = true;
+
+				// validate token and scope and keep the request open
+				await this._validateOAuthResponse( query )
 					.then( () => {
 						res.end( "OK" );
 						process.nextTick( resolve );
 					}, err => {
 						res.statusCode = 500;
-						res.end( String( err ) );
+						res.end( "500" );
 						process.nextTick( () => reject( err ) );
 					});
 
@@ -150,17 +208,14 @@ export default Service.extend( Evented, /** @class AuthService */ {
 	 * @param {string} query.token_type
 	 * @param {string} query.access_token
 	 * @param {string} query.scope
-	 * @param {string} query.state
-	 * @param {string} expectedState
 	 * @returns {Promise}
 	 */
-	async _validateOAuthResponse( query, expectedState ) {
-		const { token_type, access_token, scope, state } = query;
+	async _validateOAuthResponse( query ) {
+		const { token_type, access_token, scope } = query;
 		if (
 			   token_type !== "bearer"
 			|| !reToken.test( access_token )
 			|| !this._validateScope( String( scope ).split( SEP_SCOPES_OAUTH ) )
-			|| state !== expectedState
 		) {
 			throw new Error( "OAuth token validation error" );
 		}
@@ -187,17 +242,35 @@ export default Service.extend( Evented, /** @class AuthService */ {
 			// tell the twitch adapter to use the token from now on
 			this._updateAdapter( token );
 
+			let scopes;
+			try {
+				scopes = await this._validateToken( token );
+			} catch ( e ) {
+				// keep restored sessions on network errors and validate again later
+				if ( !isAutoLogin ) { throw e; }
+			}
+			if ( scopes === null ) {
+				if ( isAutoLogin ) {
+					await this._signoutExpired();
+				}
+				throw new Error( "Invalid access token" );
+			}
+			if ( scopes && !this._validateScope( scopes ) ) {
+				throw new Error( "Invalid access token scopes" );
+			}
+
 			// validate session
 			const record = await this._validateSession();
 
 			if ( !isAutoLogin ) {
 				// save auth record if this was no auto login
-				await this._sessionSave( token );
+				await this._sessionSave( token, scopes );
 			}
 
 			// also don't forget to set the user_name on the auth record (regular properties)
 			const { id: user_id, login: user_name } = record;
 			setProperties( session, { user_id, user_name } );
+			this._validateSchedule();
 			success = true;
 
 		} catch ( err ) {
@@ -209,6 +282,47 @@ export default Service.extend( Evented, /** @class AuthService */ {
 		} finally {
 			set( session, "isPending", false );
 			this.trigger( "login", success );
+		}
+	},
+
+	/**
+	 * @param {string} token
+	 * @returns {Promise<string[]|null>} null if Twitch has rejected the token
+	 */
+	async _validateToken( token ) {
+		const response = await fetch( validateuri, {
+			headers: { Authorization: `OAuth ${token}` }
+		});
+		if ( response.status === 401 ) {
+			return null;
+		}
+		if ( !response.ok ) {
+			throw new Error( `Token validation failed: HTTP ${response.status}` );
+		}
+		const { scopes } = await response.json();
+
+		return scopes || [];
+	},
+
+	_validateSchedule() {
+		clearTimeout( this._validateTimer );
+		this._validateTimer = setTimeout( () => this._validateCheck(), validateinterval );
+	},
+
+	async _validateCheck() {
+		const { access_token } = this.session;
+		let scopes;
+		try {
+			scopes = await this._validateToken( access_token );
+		} catch ( e ) {}
+
+		// ignore results of tokens which have been replaced in the meantime
+		if ( access_token !== this.session.access_token ) { return; }
+
+		if ( scopes === null ) {
+			await this._signoutExpired();
+		} else {
+			this._validateSchedule();
 		}
 	},
 
@@ -249,11 +363,12 @@ export default Service.extend( Evented, /** @class AuthService */ {
 	/**
 	 * Update the auth record and save it
 	 * @param {string} access_token
+	 * @param {string[]} scopes
 	 * @returns {Promise}
 	 */
-	async _sessionSave( access_token ) {
+	async _sessionSave( access_token, scopes ) {
 		const { session } = this;
-		const scope = expectedScopes.join( SEP_SCOPES_STORAGE );
+		const scope = scopes.join( SEP_SCOPES_STORAGE );
 		const date = new Date();
 		setProperties( session, { access_token, scope, date } );
 
@@ -266,6 +381,7 @@ export default Service.extend( Evented, /** @class AuthService */ {
 	 */
 	async _sessionReset() {
 		const { session } = this;
+		clearTimeout( this._validateTimer );
 		setProperties( session, {
 			access_token: null,
 			scope: null,

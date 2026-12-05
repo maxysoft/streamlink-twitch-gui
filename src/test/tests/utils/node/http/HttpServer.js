@@ -8,25 +8,32 @@ import { Stream, Writable } from "stream";
 
 module( "utils/node/http/HttpServer", function() {
 	class FakeHttpServer extends EventEmitter {
+		constructor( listener ) {
+			super();
+			this.on( "request", listener );
+			this.closed = false;
+		}
+
 		setTimeout( timeout ) {
 			this.timeout = timeout;
 		}
 
-		listen( port, callback ) {
+		listen( port, host ) {
 			this.port = port;
-			callback();
+			this.host = host;
 		}
 
 		close() {
-			this.emit( "close" );
+			this.closed = true;
 		}
 	}
 
 	class FakeIncomingMessage extends Stream {
-		constructor( method, url ) {
+		constructor( method, url, remoteAddress = "127.0.0.1" ) {
 			super();
 			this.method = method;
 			this.url = url;
+			this.socket = { remoteAddress };
 		}
 	}
 
@@ -46,7 +53,7 @@ module( "utils/node/http/HttpServer", function() {
 
 	const { default: HttpServer } = httpServerInjector({
 		http: {
-			createServer: () => new FakeHttpServer()
+			createServer: listener => new FakeHttpServer( listener )
 		}
 	});
 
@@ -54,28 +61,78 @@ module( "utils/node/http/HttpServer", function() {
 	test( "Setup and shutdown", function( assert ) {
 		const server = new HttpServer( 8000 );
 
-		assert.ok( server.server instanceof FakeHttpServer, "Sets up the node http server" );
-		assert.strictEqual( server.server.port, 8000, "Sets the correct server port" );
+		assert.ok(
+			server.servers.every( server => server instanceof FakeHttpServer ),
+			"Sets up the node http servers"
+		);
+		assert.propEqual(
+			server.servers.map( ({ port, host }) => ({ port, host }) ),
+			[ { port: 8000, host: "127.0.0.1" }, { port: 8000, host: "::1" } ],
+			"Only listens on the loopback interfaces"
+		);
 		assert.strictEqual( server.routes.length, 0, "Doesn't have any routes initially" );
 
 		server.close();
-		assert.strictEqual( server.server, null, "Server has been shut down" );
-		assert.strictEqual( server.routes, null, "All routes have been removed from memory" );
+		assert.ok( server.servers.every( server => server.closed ), "Servers have been shut down" );
+	});
+
+	test( "Server errors", function( assert ) {
+		const onErrorSpy = sinon.spy();
+		const server = new HttpServer( 8000, onErrorSpy );
+		const [ ipv4, ipv6 ] = server.servers;
+		const error = code => Object.assign( new Error( code ), { code } );
+
+		ipv6.emit( "error", error( "EADDRNOTAVAIL" ) );
+		assert.notOk( onErrorSpy.called, "Ignores unavailable IPv6" );
+
+		ipv6.emit( "error", error( "EADDRINUSE" ) );
+		assert.propEqual( onErrorSpy.args, [[ error( "EADDRINUSE" ) ]], "Port in use on IPv6" );
+		onErrorSpy.resetHistory();
+
+		ipv4.emit( "error", error( "EADDRNOTAVAIL" ) );
+		assert.propEqual( onErrorSpy.args, [[ error( "EADDRNOTAVAIL" ) ]], "IPv4 errors" );
 	});
 
 	test( "Request event", async function( assert ) {
 		const server = new HttpServer( 8000 );
 		const handleRequestSpy = sinon.spy( server, "handleRequest" );
 
-		const request = new FakeIncomingMessage( "GET", "/foo" );
-		const response = new FakeServerResponse();
-		server.server.emit( "request", request, response );
+		for ( const fakeServer of server.servers ) {
+			const request = new FakeIncomingMessage( "GET", "/foo" );
+			const response = new FakeServerResponse();
+			fakeServer.emit( "request", request, response );
 
-		assert.strictEqual(
-			await handleRequestSpy.returnValues[0],
-			response,
-			"Properly handles requests"
-		);
+			assert.strictEqual(
+				await handleRequestSpy.lastCall.returnValue,
+				response,
+				"Properly handles requests"
+			);
+		}
+	});
+
+	test( "Remote address", async function( assert ) {
+		const server = new HttpServer( 8000 );
+		const routeSpy = sinon.spy();
+		server.onRequest( "GET", "/foo", routeSpy );
+
+		for ( const address of [ "127.0.0.1", "127.1.2.3", "::1", "::ffff:127.0.0.1" ] ) {
+			const request = new FakeIncomingMessage( "GET", "/foo", address );
+			const response = new FakeServerResponse();
+			await server.handleRequest( request, response );
+			assert.strictEqual( response.statusCode, 200, `Accepts ${address}` );
+		}
+		assert.strictEqual( routeSpy.callCount, 4, "Calls the route callback" );
+		routeSpy.resetHistory();
+
+		for ( const address of [ "192.168.0.2", "::ffff:192.168.0.2", "fe80::1", "::", null ] ) {
+			const request = new FakeIncomingMessage( "GET", "/foo", address );
+			const response = new FakeServerResponse();
+			await server.handleRequest( request, response );
+			await new Promise( resolve => process.nextTick( resolve ) );
+			assert.strictEqual( response.statusCode, 403, `Rejects ${address}` );
+			assert.notOk( response.writable, "Response stream has ended" );
+		}
+		assert.notOk( routeSpy.called, "Doesn't call the route callback" );
 	});
 
 	test( "Route matching", async function( assert ) {

@@ -1,3 +1,7 @@
+auth:
+    expired:
+        title: "Signed out"
+        message: "Your Twitch login is no longer valid. Please sign in again."
 notification:
     dispatch:
         single: "{name} is now live"
