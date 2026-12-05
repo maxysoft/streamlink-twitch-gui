@@ -84,8 +84,8 @@ test( "Substitutions", assert => {
 
 	assert.equal(
 		substitute( { foo: '";rm -rf / --no-preserve-root'  }, foo, '"{foo}"', true ),
-		'"\\";rm -rf / --no-preserve-root"',
-		"Escape double-quotes inside a double-quotes string"
+		"'\";rm -rf / --no-preserve-root'",
+		"Quote double-quoted arguments with single quotes"
 	);
 
 	assert.equal(
@@ -96,20 +96,32 @@ test( "Substitutions", assert => {
 
 	assert.equal(
 		substitute( { foo: ";rm -rf / --no-preserve-root"  }, foo, '{foo}', true ),
-		';rm\\ -rf\\ /\\ --no-preserve-root',
-		"Escape whitespace, quotes and backslashes everywhere else"
+		"';rm -rf / --no-preserve-root'",
+		"Quote unquoted arguments with single quotes"
 	);
 
 	assert.equal(
 		substitute( { foo: "\\" }, foo, '"{foo}"', true ),
-		'"\\\\"',
+		"'\\'",
 		"Don't break strings with tailing escape characters"
 	);
 
 	assert.equal(
 		substitute( { foo: "a 😀 b" }, foo, "{foo}", true ),
-		"a\\ 😀\\ b",
+		"'a 😀 b'",
 		"Doesn't split surrogate pairs"
+	);
+
+	assert.equal(
+		substitute( { foo: "foo" }, foo, "--a=b \"\" {bar} '' c", true ),
+		"--a=b '' '{bar}' '' c",
+		"Keeps safe and empty arguments"
+	);
+
+	assert.equal(
+		substitute( { foo: "" }, foo, "a {foo} b", true ),
+		"a b",
+		"Drops unquoted arguments without content"
 	);
 
 });
@@ -174,24 +186,64 @@ test( "Escaped values can't inject player arguments", assert => {
 		"x' --input-commands='run touch /tmp/pwned' --title='",
 		"x --input-commands=run\\ touch\\ /tmp/pwned --title=",
 		"\\' \\\" \\\\ \\",
-		"\"' {} {{}} \\'\""
+		"\"' {} {{}} \\'\"",
+		"\\ --input-commands=run",
+		"\\\\ --input-commands=run",
+		"x\n--input-commands=run\t\"y'\\",
+		"\\"
 	];
+	/* eslint-disable max-len */
 	const templates = [
-		[ "--title=\"{title}\" --foo", "--title=", "Double quotes" ],
-		[ "--title='{title}' --foo", "--title=", "Single quotes" ],
-		[ "--title={title} --foo", "--title=", "No quotes" ],
-		[ "--title='a\\'{title} --foo", "--title=a\\", "Backslash before a closing single quote" ]
+		[ "--title=\"{title}\" --foo", v => [ `--title=${v}`, "--foo" ], "Double quotes" ],
+		[ "--title='{title}' --foo", v => [ `--title=${v}`, "--foo" ], "Single quotes" ],
+		[ "--title={title} --foo", v => [ `--title=${v}`, "--foo" ], "No quotes" ],
+		[ "--title='a\\'{title} --foo", v => [ `--title=a\\${v}`, "--foo" ], "Backslash before a closing single quote" ],
+		[ "C:\\\\Videos\\{title} --foo", v => [ `C:\\Videos${v}`, "--foo" ], "No quotes, one backslash before a placeholder" ],
+		[ "C:\\\\Videos\\\\{title} --foo", v => [ `C:\\Videos\\${v}`, "--foo" ], "No quotes, two backslashes before a placeholder" ],
+		[ "C:\\\\Videos\\\\\\{title} --foo", v => [ `C:\\Videos\\${v}`, "--foo" ], "No quotes, three backslashes before a placeholder" ],
+		[ "\"C:\\Videos\\{title}\" --foo", v => [ `C:\\Videos\\${v}`, "--foo" ], "Double quotes, one backslash before a placeholder" ],
+		[ "\"C:\\\\Videos\\\\{title}\" --foo", v => [ `C:\\Videos\\${v}`, "--foo" ], "Double quotes, two backslashes before a placeholder" ],
+		[ "\"C:\\\\\\{title}\" --foo", v => [ `C:\\\\${v}`, "--foo" ], "Double quotes, three backslashes before a placeholder" ],
+		[ "'C:\\Videos\\{title}' --foo", v => [ `C:\\Videos\\${v}`, "--foo" ], "Single quotes, one backslash before a placeholder" ],
+		[ "'C:\\\\{title}' --foo", v => [ `C:\\\\${v}`, "--foo" ], "Single quotes, two backslashes before a placeholder" ],
+		[ "\"--title=$>{title}\" --foo", v => [ `--title=$>${v}`, "--foo" ], "Default mpv title" ],
+		[ "--input-title-format \"{{x}} - {title}\" --foo", v => [ "--input-title-format", `{x} - ${v}`, "--foo" ], "Default VLC title and literal braces" ],
+		[ "--a \"C:\\Program Files\\b\" --title={title} --foo", v => [ "--a", "C:\\Program Files\\b", `--title=${v}`, "--foo" ], "Windows path" ]
 	];
+	/* eslint-enable max-len */
 
-	for ( const [ template, prefix, message ] of templates ) {
+	for ( const [ template, expected, message ] of templates ) {
 		for ( const value of titles ) {
 			const args = substitute( { title: value }, title, template, true );
 			assert.deepEqual(
 				shlexSplit( args.replace( /([{}])\1/g, "$1" ) ),
-				[ `${prefix}${value}`, "--foo" ],
+				expected( value.trim().replace( /\s+/g, " " ) ),
 				`${message}: ${value}`
 			);
 		}
 	}
+
+});
+
+
+test( "Values can't add player options", assert => {
+
+	const title = new Substitution( "title", "title" );
+	const game = new Substitution( "game", "game" );
+	const context = { title: "--input-commands=run", game: "" };
+
+	for ( const template of [ "{title} --foo", "\"{title}\" --foo", "{game}'{title}' --foo" ] ) {
+		assert.deepEqual(
+			shlexSplit( substitute( context, [ title, game ], template, true ) ),
+			[ " --input-commands=run", "--foo" ],
+			template
+		);
+	}
+
+	assert.deepEqual(
+		shlexSplit( substitute( context, [ title, game ], "--title={title} -{game}x", true ) ),
+		[ "--title=--input-commands=run", "-x" ],
+		"Keeps values after other text and options of the template"
+	);
 
 });
