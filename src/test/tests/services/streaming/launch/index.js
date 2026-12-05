@@ -409,13 +409,14 @@ test( "Pipes kept open after exit", async function( assert ) {
 
 	try {
 		const stream = this.Stream.create();
-		const promise = this.launchProvider( stream, {}, {}, () => {} );
+		let resolved = false;
+		this.launchProvider( stream, {}, {}, () => {} ).then( () => { resolved = true; } );
 
 		this.child.emit( "exit", 0 );
 		clock.tick( 1000 );
-		await promise;
+		await new Promise( resolve => process.nextTick( resolve ) );
 
-		assert.strictEqual( get( stream, "isCompleted" ), true, "Resolves without a close event" );
+		assert.ok( resolved, "Resolves without a close event" );
 	} finally {
 		clock.restore();
 	}

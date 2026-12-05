@@ -122,15 +122,38 @@ module( "services/streaming/service", function( hooks ) {
 		assert.strictEqual( this.reloadStub.callCount, 1, "Doesn't start another refresh chain" );
 		assert.strictEqual( this.openChatStub.callCount, 1, "Doesn't open the chat again" );
 
-		this.clock.tick( 60000 );
-		await flush();
-		assert.strictEqual( this.reloadStub.callCount, 2, "Refreshes once per interval" );
-
 		end();
 		await promise;
+	});
+
+
+	test( "Refresh interval", async function( assert ) {
+		const launched = this.nextLaunch();
+		const promise = this.service.launchStream( this.stream );
+		const { onSuccess, end } = await launched;
+		onSuccess();
+		await flush();
+		end();
+		await promise;
+		assert.strictEqual( this.reloadStub.callCount, 1, "Refreshes the stream" );
+
+		set( this.stream, "isWatching", false );
+		const relaunched = this.nextLaunch();
+		const promiseTwo = this.service.launchStream( this.stream );
+		const { onSuccess: onSuccessTwo, end: endTwo } = await relaunched;
+		onSuccessTwo();
+		await flush();
+		assert.strictEqual( this.reloadStub.callCount, 2, "Refreshes the restarted stream" );
+
+		this.clock.tick( 60000 );
+		await flush();
+		assert.strictEqual( this.reloadStub.callCount, 3, "Refreshes once per interval" );
+
+		endTwo();
+		await promiseTwo;
 		this.clock.tick( 180000 );
 		await flush();
-		assert.strictEqual( this.reloadStub.callCount, 2, "Stops refreshing after the end" );
+		assert.strictEqual( this.reloadStub.callCount, 3, "Stops refreshing after the end" );
 	});
 
 
