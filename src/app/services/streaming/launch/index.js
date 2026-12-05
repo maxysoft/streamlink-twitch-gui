@@ -45,17 +45,26 @@ export default async function( stream, provider, player, onSuccess ) {
 
 				// spawn the process
 				child = spawn( provider, params, { detached: true } );
+				const proc = child;
+				const onEnd = ( code, signal ) => onExit( proc, spawnQuality, code, signal );
 
-				child.once( "error", reject );
-				child.once( "exit", ( ...args ) => onExit( spawnQuality, ...args ) );
+				proc.once( "error", reject );
+				proc.once( "close", onEnd );
+				// a player launched with --verbose-player inherits the pipes and keeps them open
+				proc.once( "exit", ( code, signal ) => {
+					setTimeout( () => onEnd( code, signal ), 1000 );
+				});
 
-				child.stdout.on( "data", new StreamOutputBuffer( onStdOut ) );
-				child.stderr.on( "data", new StreamOutputBuffer( onStdErr ) );
+				proc.stdout.on( "data", new StreamOutputBuffer( onStdOut ) );
+				proc.stderr.on( "data", new StreamOutputBuffer( onStdErr ) );
 
-				stream.spawn = child;
+				stream.spawn = proc;
 			}
 
-			function onExit( spawnQuality, code, signal ) {
+			function onExit( proc, spawnQuality, code, signal ) {
+				// the child process has already been handled or replaced
+				if ( proc !== child ) { return; }
+
 				// clear up some memory
 				stream.spawn = child = null;
 
