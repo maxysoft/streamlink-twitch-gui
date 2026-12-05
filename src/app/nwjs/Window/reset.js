@@ -10,11 +10,10 @@ const {
 		height: defaultWindowHeight
 	}
 } = manifest;
-const { screens } = nwScreen;
 
 
 export default async function( unmaximize ) {
-	const { bounds: { x, y, width, height } } = screens[ 0 ];
+	const { bounds: { x, y, width, height } } = nwScreen.screens[ 0 ];
 
 	// unmaximize before resetting the window size and position
 	if ( unmaximize ) {

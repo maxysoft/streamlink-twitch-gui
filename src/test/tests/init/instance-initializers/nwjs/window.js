@@ -760,8 +760,8 @@ module( "init/instance-initializers/nwjs/window", function( hooks ) {
 		await displayBoundsChanged({ x: 2000, y: 100, width: 960, height: 540 });
 		assert.propEqual(
 			getBounds(),
-			{ x: 480, y: 270, width: 960, height: 540 },
-			"Resets windows on removed screens"
+			{ x: 160, y: 90, width: 960, height: 540 },
+			"Resets windows on removed screens onto the current main screen"
 		);
 	});
 });
