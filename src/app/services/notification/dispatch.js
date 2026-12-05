@@ -35,11 +35,12 @@ export default Mixin.create( Evented, {
 		 */
 		async function( streams ) {
 			if ( !streams ) { return; }
-			const { length } = streams;
 
 			// load TwitchUser relationships first and work around the missing user_name attribute
 			// https://github.com/twitchdev/issues/issues/500
-			await Promise.all( streams.map( stream => stream.user.promise ) );
+			const users = await Promise.allSettled( streams.map( stream => stream.user.promise ) );
+			streams = streams.filter( ( _, index ) => users[ index ].status === "fulfilled" );
+			const { length } = streams;
 
 			if ( length > 1 && this.settings.content.notification.grouping ) {
 				// merge multiple notifications and show a single one
@@ -49,7 +50,7 @@ export default Mixin.create( Evented, {
 			} else if ( length > 0 ) {
 				await Promise.all( streams.map( async stream => {
 					// download channel icon first and save it into a local temp dir...
-					const icon = await iconDownload( stream.user.content );
+					const icon = await iconDownload( stream.user.content ).catch( () => null );
 					// show notification
 					const data = this._getNotificationDataSingle( stream, icon );
 					await this._showNotification( data );

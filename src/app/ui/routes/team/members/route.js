@@ -14,7 +14,7 @@ export default UserIndexRoute.extend( InfiniteScrollMixin, {
 
 		const options = { reload: true };
 		/** @type {TwitchUser[]} */
-		const twitchUsers = await Promise.all( user_ids
+		const twitchUsers = ( await Promise.all( user_ids
 			.slice( offset, offset + limit )
 			.map( async user_id => {
 				try {
@@ -27,8 +27,7 @@ export default UserIndexRoute.extend( InfiniteScrollMixin, {
 					return false;
 				}
 			} )
-			.filter( Boolean )
-		);
+		) ).filter( Boolean );
 
 		// load TwitchStream relationships after loading TwitchUser records (coalesced queries)
 		await Promise.all(

@@ -1,3 +1,7 @@
+auth:
+    expired:
+        title: "已登出"
+        message: "你的 Twitch 登入已失效，請重新登入。"
 notification:
     dispatch:
         single: "{name} 已開始實況"

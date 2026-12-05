@@ -1,3 +1,7 @@
+auth:
+    expired:
+        title: "Sesión cerrada"
+        message: "Tu sesión de Twitch ya no es válida. Vuelve a iniciar sesión."
 notification:
     dispatch:
         single: "{name} ha empezado streaming"

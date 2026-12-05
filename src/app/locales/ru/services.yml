@@ -1,3 +1,7 @@
+auth:
+    expired:
+        title: "Выполнен выход"
+        message: "Ваш вход в Twitch больше не действителен. Войдите снова."
 notification:
     dispatch:
         single: "{name} запустил стрим"

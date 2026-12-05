@@ -1,3 +1,7 @@
+auth:
+    expired:
+        title: "Déconnecté"
+        message: "Votre connexion Twitch n'est plus valide. Veuillez vous reconnecter."
 notification:
     dispatch:
         single: "{name} a commencé un stream"

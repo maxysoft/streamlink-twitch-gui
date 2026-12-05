@@ -5,10 +5,8 @@ import { quit } from "nwjs/App";
 import { Clipboard, Shell } from "nwjs/nwGui";
 import {
 	default as nwWindow,
-	toggleVisibility,
 	toggleMaximized,
 	toggleMinimized,
-	toggleShowInTaskbar,
 	setFocused,
 	setVisibility,
 	setShowInTaskbar
@@ -64,7 +62,13 @@ export default Service.extend( /** @class NwjsService */ {
 			return vars[ name ];
 		});
 
-		Shell.openExternal( url );
+		let parsed;
+		try {
+			parsed = new URL( url );
+		} catch ( e ) {}
+		if ( !parsed || parsed.protocol !== "http:" && parsed.protocol !== "https:" ) { return; }
+
+		Shell.openExternal( parsed.href );
 	},
 
 	minimize() {
@@ -76,8 +80,8 @@ export default Service.extend( /** @class NwjsService */ {
 			|| ( integration & ATTR_GUI_INTEGRATION_TRAY ) > 0
 			&& minimizetotray
 		) {
-			toggleShowInTaskbar();
-			toggleVisibility();
+			setShowInTaskbar( false );
+			setVisibility( false );
 		} else {
 			toggleMinimized();
 		}

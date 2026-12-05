@@ -1,8 +1,9 @@
 import { isTld } from "global-tld-list";
-import { toUnicode as punycodeToUnicode } from "punycode/";
+import { domainToUnicode } from "url";
 
 
 const reHostname = "[a-z0-9\u00C0-\uFFFF-]";
+const rePunycodeLabel = /^xn--/i;
 const reHost = `${reHostname}+(?:\\.${reHostname}+)*`;
 
 const reURL = new RegExp([
@@ -18,13 +19,23 @@ const reURL = new RegExp([
 	"(\\W|\\s|$)"
 ].join( "" ), "igm" );
 
+function labelToUnicode( label ) {
+	if ( !rePunycodeLabel.test( label ) ) { return label; }
+	const decoded = domainToUnicode( label );
+	// domainToUnicode returns invalid labels unchanged
+	if ( !decoded || rePunycodeLabel.test( decoded ) ) {
+		throw new Error( "Invalid punycode label" );
+	}
+
+	return decoded;
+}
+
 function fnURL( _, __, scheme, netloc, tld, path ) {
 	if ( !isTld( tld ) ) { return; }
 
 	let textNetloc;
 	try {
-		// noinspection JSDeprecatedSymbols
-		textNetloc = punycodeToUnicode( netloc );
+		textNetloc = netloc.split( "." ).map( labelToUnicode ).join( "." );
 	} catch ( e ) {
 		return;
 	}
@@ -146,15 +157,12 @@ export function parseString( string ) {
 			// reset the lastIndex of the regexp, so it can match multiple times on new strings
 			re.lastIndex = 0;
 
-			// did it match?
-			if ( !( match = re.exec( current ) ) ) {
-				continue;
+			// find the first match which the parser function accepts
+			while ( ( match = re.exec( current ) ) && !( linkObj = fn( ...match ) ) ) {
+				// the next match may need the trailing boundary of the rejected one
+				re.lastIndex -= match[ match.length - 1 ].length;
 			}
-
-			// create the linkObj from the parser function
-			linkObj = fn( ...match );
-			// was parsing successful?
-			if ( !linkObj ) {
+			if ( !match ) {
 				continue;
 			}
 

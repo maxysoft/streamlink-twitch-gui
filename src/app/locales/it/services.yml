@@ -1,3 +1,7 @@
+auth:
+    expired:
+        title: "Disconnesso"
+        message: "Il tuo accesso a Twitch non è più valido. Accedi di nuovo."
 notification:
     dispatch:
         single: "{name} ha iniziato lo streaming"

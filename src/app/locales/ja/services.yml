@@ -1,3 +1,7 @@
+auth:
+    expired:
+        title: "ログアウトしました"
+        message: "Twitch のログインが無効になりました。もう一度ログインしてください。"
 notification:
     dispatch:
         single: "{name} がライブを開始しました"
