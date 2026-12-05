@@ -249,9 +249,8 @@ test( "Timeout", async function( assert ) {
 });
 
 
-test( "Unpipe", async function( assert ) {
+test( "Generated file name", async function( assert ) {
 
-	const error = new Error( "I/O error" );
 	const expectedDest = /^\/foo\/bar\/\d+\.download$/;
 
 	const download = this.subject();
@@ -274,12 +273,9 @@ test( "Unpipe", async function( assert ) {
 	assert.notOk( this.setTimeoutStub.called, "Doesn't set a timeout callback if time is not set" );
 	assert.notOk( this.readableDestroySpy.called, "Hasn't called readable.destory yet" );
 
-	this.readable.emit( "unpipe" );
+	this.readable.emit( "end" );
 
-	await assert.rejects( promise, error, "Rejects on stream unpiping" );
-
-	assert.notOk( this.writableWriteSpy.called, "Doesn't write on error" );
-	assert.notOk( this.clearTimeoutSpy.called, "Doesn't call clearTimeout" );
+	assert.ok( expectedDest.test( await promise ), "Resolves with the generated file path" );
 	assert.ok( this.readableDestroySpy.calledOnce, "Has called readable.destory" );
 
 });

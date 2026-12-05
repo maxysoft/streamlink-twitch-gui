@@ -1,5 +1,5 @@
 import { get, set, setProperties } from "@ember/object";
-import { ExitCodeError, ExitSignalError, Warning } from "../errors";
+import { ExitCodeError, ExitSignalError } from "../errors";
 import isAborted from "../is-aborted";
 import spawn from "../spawn";
 import { parameters } from "../provider/parameters";
@@ -35,7 +35,6 @@ export default async function( stream, provider, player, onSuccess ) {
 				setProperties( stream, {
 					isLaunching: true,
 					error: null,
-					warning: false,
 					log: []
 				});
 
@@ -85,14 +84,9 @@ export default async function( stream, provider, player, onSuccess ) {
 				}
 			}
 
-			function warnOrReject( line, error ) {
+			function logAndReject( line, error ) {
 				stream.pushLog( "stdErr", line );
-
-				if ( error instanceof Warning ) {
-					set( stream, "warning", true );
-				} else {
-					reject( error || new Error( line ) );
-				}
+				reject( error || new Error( line ) );
 			}
 
 			// reject promise on any error output
@@ -100,7 +94,7 @@ export default async function( stream, provider, player, onSuccess ) {
 				line = line.replace( reReplace, "" );
 
 				const error = parseError( line );
-				warnOrReject( line, error );
+				logAndReject( line, error );
 			}
 
 			// fulfill promise as soon as the player has been launched
@@ -109,7 +103,7 @@ export default async function( stream, provider, player, onSuccess ) {
 
 				const error = parseError( line );
 				if ( error ) {
-					return warnOrReject( line, error );
+					return logAndReject( line, error );
 				}
 
 				stream.pushLog( "stdOut", line );

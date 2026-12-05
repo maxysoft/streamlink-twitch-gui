@@ -25,7 +25,6 @@ async function downloadPromise( url, path, time ) {
 			writeStream.once( "finish", resolve );
 
 			incomingMessage.once( "error", reject );
-			incomingMessage.once( "unpipe", () => reject( new Error( "I/O error" ) ) );
 
 			// link readStream and writeStream
 			incomingMessage.pipe( writeStream, { end: true } );

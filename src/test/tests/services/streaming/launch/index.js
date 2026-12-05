@@ -8,8 +8,7 @@ import launchProviderInjector
 	from "inject-loader?../is-aborted&../spawn&../provider/parameters&./parse-error&utils/parameters/Parameter!services/streaming/launch";
 import {
 	ExitCodeError,
-	ExitSignalError,
-	Warning
+	ExitSignalError
 } from "services/streaming/errors";
 
 
@@ -46,8 +45,7 @@ module( "services/streaming/launch/index", {
 			"./parse-error": this.parseErrorStub,
 			"../errors": {
 				ExitCodeError,
-				ExitSignalError,
-				Warning
+				ExitSignalError
 			},
 			"../provider/parameters": {
 				parameters: this.parameters
@@ -68,18 +66,16 @@ test( "Reset stream record", async function( assert ) {
 	const stream = this.Stream.create({
 		isLaunching: false,
 		error: true,
-		warning: true,
 		log: [ 123 ]
 	});
 	const promise = this.launchProvider( stream, {}, {}, () => {} );
 
 	assert.ok( this.isAbortedSpy.calledOnce, "Checks if user aborted launch earlier" );
 	assert.propEqual(
-		getProperties( stream, "isLaunching", "error", "warning", "log" ),
+		getProperties( stream, "isLaunching", "error", "log" ),
 		{
 			isLaunching: true,
 			error: null,
-			warning: false,
 			log: []
 		},
 		"Resets state of the stream record"
@@ -288,37 +284,6 @@ test( "Stderr message", async function( assert ) {
 
 	assert.ok( this.killChildSpy.calledOnce, "Calls child.kill" );
 	assert.strictEqual( stream.spawn, null, "stream.spawn is null once rejected" );
-
-});
-
-
-test( "Warnings", async function( assert ) {
-
-	this.parseErrorStub.callsFake( () => new Warning() );
-
-	const stream = this.Stream.create({
-		warning: false
-	});
-	const promise = this.launchProvider( stream, {}, {}, () => {} );
-
-	this.child.stdout.emit( "data", "foo\n" );
-
-	assert.strictEqual(
-		get( stream, "warning" ),
-		true,
-		"stream.warning is true on parsed warnings"
-	);
-	assert.propEqual(
-		this.pushLogSpy.args,
-		[[
-			"stdErr",
-			"foo"
-		]],
-		"Adds warning to error log"
-	);
-
-	this.child.emit( "close", 0 );
-	await promise;
 
 });
 
