@@ -63,7 +63,12 @@ test( "Redact secrets in the debug log", assert => {
 		"--http-proxy=socks5h://secret7@host",
 		"--twitch-proxy-playlist=https://host/live?key=secret8",
 		"https://www.twitch.tv/foo?secret9",
-		"twitch.tv/foo"
+		"twitch.tv/foo",
+		"--http-query-param",
+		"sig=secret11",
+		"--http-query-param=sig=secret12",
+		"--api-key=secret13",
+		"--player-passthrough=hls"
 	];
 
 	const spawn = spawnInjector({
@@ -87,14 +92,19 @@ test( "Redact secrets in the debug log", assert => {
 			"--webbrowser-headless",
 			"true",
 			"--http-query-param",
-			"oauth_token=<redacted>",
-			"--http-query-param=client_token=<redacted>",
+			"<redacted>",
+			"--http-query-param=<redacted>",
 			"--http-proxy",
 			"http://***@host:8080",
 			"--http-proxy=socks5h://***@host",
 			"--twitch-proxy-playlist=https://host/live?<redacted>",
 			"https://www.twitch.tv/foo?<redacted>",
-			"twitch.tv/foo"
+			"twitch.tv/foo",
+			"--http-query-param",
+			"<redacted>",
+			"--http-query-param=<redacted>",
+			"--api-key=<redacted>",
+			"--player-passthrough=hls"
 		],
 		"Logs redacted parameters"
 	);

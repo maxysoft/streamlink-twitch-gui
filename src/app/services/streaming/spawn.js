@@ -4,8 +4,9 @@ import spawn from "utils/node/child_process/spawn";
 
 const { assign } = Object;
 
-const reSecretParam = /^--?[\w-]*(?:header|token|auth|cookie|password)[\w-]*$/i;
-const reSecretValue = /([^=]*(?:header|token|auth|cookie|password)[^=]*=)[\s\S]*/i;
+const secretWords = "header|token|auth|cookie|password|secret|query-param|api-?key";
+const reSecretParam = new RegExp( `^--?[\\w-]*(?:${secretWords})[\\w-]*$`, "i" );
+const reSecretValue = new RegExp( `([^=]*(?:${secretWords})[^=]*=)[\\s\\S]*`, "i" );
 const reUserInfo    = /\/\/[^/@\s]*@/g;
 const reUrlQuery    = /(\bhttps?:\/\/[^?\s]*)\?\S*/gi;
 
