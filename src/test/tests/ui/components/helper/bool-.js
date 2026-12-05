@@ -5,7 +5,6 @@ import { render } from "@ember/test-helpers";
 import hbs from "htmlbars-inline-precompile";
 
 import { helper as BoolNotHelper } from "ui/components/helper/bool-not";
-import { helper as BoolAndHelper } from "ui/components/helper/bool-and";
 import { helper as BoolOrHelper } from "ui/components/helper/bool-or";
 
 
@@ -13,7 +12,6 @@ module( "ui/components/helper/bool-", function( hooks ) {
 	setupRenderingTest( hooks, {
 		resolver: buildResolver({
 			BoolNotHelper,
-			BoolAndHelper,
 			BoolOrHelper
 		})
 	});
@@ -32,27 +30,6 @@ module( "ui/components/helper/bool-", function( hooks ) {
 
 		this.set( "valA", true );
 		assert.equal( this.element.innerText, "false", "Not all values are falsey" );
-	});
-
-
-	test( "Bool and", async function( assert ) {
-		this.setProperties({
-			valA: false,
-			valB: false,
-			valC: false
-		});
-		await render( hbs`{{bool-and valA valB valC}}` );
-
-		assert.strictEqual( this.element.innerText, "false", "not A and not B and not C" );
-
-		this.set( "valA", true );
-		assert.strictEqual( this.element.innerText, "false", "A and not B and not C" );
-
-		this.set( "valB", true );
-		assert.strictEqual( this.element.innerText, "false", "A and B and not C" );
-
-		this.set( "valC", true );
-		assert.strictEqual( this.element.innerText, "true", "A and B and C" );
 	});
 
 

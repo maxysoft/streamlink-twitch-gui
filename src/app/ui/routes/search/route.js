@@ -88,10 +88,11 @@ export default UserIndexRoute.extend( PaginationMixin, RefreshRouteMixin, {
 			}
 		}
 
+		const { fetchGeneration } = this;
 		/** @type {TwitchSearchGame[]} */
 		const records = await this.store.query( "twitch-search-game", queryData );
 
-		if ( filter === "games" ) {
+		if ( filter === "games" && fetchGeneration === this.fetchGeneration ) {
 			this.paginationCursor = get( records, "meta.pagination.cursor" );
 		}
 
@@ -111,9 +112,12 @@ export default UserIndexRoute.extend( PaginationMixin, RefreshRouteMixin, {
 			queryData[ this.paginationMethod ] = this.paginationCursor;
 		}
 
+		const { fetchGeneration } = this;
 		/** @type {TwitchSearchChannel[]} */
 		const twitchSearchChannels = await this.store.query( "twitch-search-channel", queryData );
-		this.paginationCursor = get( twitchSearchChannels, "meta.pagination.cursor" );
+		if ( fetchGeneration === this.fetchGeneration ) {
+			this.paginationCursor = get( twitchSearchChannels, "meta.pagination.cursor" );
+		}
 
 		/** @type {TwitchUser[]} */
 		const twitchUsers = await map( twitchSearchChannels, async record => {

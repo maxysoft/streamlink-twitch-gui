@@ -28,10 +28,10 @@ export default {
 			RouterService.history( go );
 		}
 		rootElement.addEventListener( "mouseup", e => {
-			if ( e.buttons & 0b01000 ) {
+			if ( e.button === 3 ) {
 				return history( e, -1 );
 			}
-			if ( e.buttons & 0b10000 ) {
+			if ( e.button === 4 ) {
 				return history( e, +1 );
 			}
 		});

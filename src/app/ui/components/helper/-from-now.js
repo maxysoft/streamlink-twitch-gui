@@ -4,6 +4,7 @@ import { run } from "@ember/runloop";
 
 export const helper = Helper.extend({
 	compute( params, hash ) {
+		clearTimeout( this._interval );
 		if ( hash.interval ) {
 			this._interval = setTimeout( () => run( () => this.recompute() ), hash.interval );
 		}

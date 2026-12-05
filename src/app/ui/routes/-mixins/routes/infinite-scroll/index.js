@@ -43,6 +43,8 @@ export default Mixin.create({
 	 */
 	maxLimit: 100,
 
+	fetchGeneration: 0,
+
 
 	/**
 	 * Calculate how many items are needed to completely fill the container
@@ -64,6 +66,7 @@ export default Mixin.create({
 
 
 	async beforeModel() {
+		this.fetchGeneration++;
 		await this._super( ...arguments );
 
 		// reset offset value
@@ -139,11 +142,12 @@ export default Mixin.create({
 		this.setFetchSize();
 
 		const content = get( this, this.contentPath );
-		const { offset, limit } = this;
+		const { offset, limit, fetchGeneration } = this;
 
 		// don't fetch infinitely
 		if ( !force && ( offset / limit ) > this.maxAutoFetches ) { return; }
 
+		this._fetchingGeneration = fetchGeneration;
 		setProperties( controller, {
 			isFetching: true,
 			fetchError: false
@@ -152,6 +156,12 @@ export default Mixin.create({
 		try {
 			// fetch content
 			const data = await this.fetchContent();
+			if ( fetchGeneration !== this.fetchGeneration ) {
+				if ( this._fetchingGeneration === fetchGeneration ) {
+					set( controller, "isFetching", false );
+				}
+				return;
+			}
 
 			this.calcHasFetchedAll( data, offset );
 
@@ -159,14 +169,21 @@ export default Mixin.create({
 				content.pushObjects( data );
 			}
 
+			set( controller, "isFetching", false );
+
 		} catch ( e ) {
+			if ( fetchGeneration !== this.fetchGeneration ) {
+				if ( this._fetchingGeneration === fetchGeneration ) {
+					set( controller, "isFetching", false );
+				}
+				return;
+			}
+
 			setProperties( controller, {
+				isFetching: false,
 				fetchError: true,
 				hasFetchedAll: false
 			});
-
-		} finally {
-			set( controller, "isFetching", false );
 		}
 	},
 

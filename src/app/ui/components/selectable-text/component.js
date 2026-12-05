@@ -26,9 +26,7 @@ export default Component.extend({
 		this.nwjs.contextMenu( event, [{
 			label: [ t`contextmenu.copy-selection` ],
 			enabled: selected.length,
-			click() {
-				this.nwjs.clipboard.set( selected );
-			}
+			click: () => this.nwjs.clipboard.set( selected )
 		}] );
 	}
 });

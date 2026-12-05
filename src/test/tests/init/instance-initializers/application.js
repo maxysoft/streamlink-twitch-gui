@@ -92,7 +92,7 @@ module( "init/instance-initializers/application", function( hooks ) {
 		const rootElement = document.querySelector( this.owner.rootElement );
 
 		// mouse button 1
-		event = await triggerEvent( rootElement, "mouseup", { buttons: 0b00001 } );
+		event = await triggerEvent( rootElement, "mouseup", { button: 0 } );
 		assert.notOk( this.routerHistorySpy.called, "Doesn't navigate history on left click" );
 		assert.notOk( isDefaultPrevented( event ), "Doesn't prevent default action on left click" );
 		assert.notOk(
@@ -101,7 +101,7 @@ module( "init/instance-initializers/application", function( hooks ) {
 		);
 
 		// mouse button 4
-		event = await triggerEvent( rootElement, "mouseup", { buttons: 0b01000 } );
+		event = await triggerEvent( rootElement, "mouseup", { button: 3 } );
 		assert.ok( this.routerHistorySpy.calledOnceWithExactly( -1 ), "History -1" );
 		assert.ok( isDefaultPrevented( event ), "Prevents default action on mouse 4" );
 		assert.ok(
@@ -111,7 +111,7 @@ module( "init/instance-initializers/application", function( hooks ) {
 		this.routerHistorySpy.resetHistory();
 
 		// mouse button 5
-		event = await triggerEvent( rootElement, "mouseup", { buttons: 0b10000 } );
+		event = await triggerEvent( rootElement, "mouseup", { button: 4 } );
 		assert.ok( this.routerHistorySpy.calledOnceWithExactly( +1 ), "History +1" );
 		assert.ok( isDefaultPrevented( event ), "Prevents default action on mouse 5" );
 		assert.ok(

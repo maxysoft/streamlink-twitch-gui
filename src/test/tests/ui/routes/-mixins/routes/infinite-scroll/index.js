@@ -533,4 +533,94 @@ module( "ui/routes/-mixins/routes/infinite-scroll/index", function( hooks ) {
 			"Three items are added to the model"
 		);
 	});
+
+	/** @this TestContextInfiniteScrollMixin */
+	test( "willFetchContent - stale response after refresh", async function( assert ) {
+		const model = A([ { value: 1 }, { value: 2 } ]);
+		const newModel = A([ { value: 3 }, { value: 4 } ]);
+		const controller = EmberObject.create();
+
+		const fetches = [];
+		const calcFetchSizeStub = sinon.stub().returns( 2 );
+		const fetchContentStub = sinon.stub().callsFake( () => new Promise( ( resolve, reject ) =>
+			fetches.push({ resolve, reject })
+		) );
+
+		const route = this.baseRoute.extend({
+			calcFetchSize: calcFetchSizeStub,
+			fetchContent: fetchContentStub
+		}).create();
+
+		await route.beforeModel();
+		route.setupController( controller, model );
+		const staleSuccess = route.send( "willFetchContent", true );
+		set( controller, "isFetching", false );
+		const staleError = route.send( "willFetchContent", true );
+
+		// refresh
+		await route.beforeModel();
+		route.setupController( controller, newModel );
+		const current = route.send( "willFetchContent", true );
+
+		fetches[0].resolve([ { value: 5 } ]);
+		fetches[1].reject( new Error() );
+		await staleSuccess;
+		await staleError;
+		assert.propEqual(
+			getProperties( controller, "fetchError", "hasFetchedAll", "isFetching" ),
+			{
+				fetchError: false,
+				hasFetchedAll: false,
+				isFetching: true
+			},
+			"Stale responses don't change the controller properties"
+		);
+		assert.propEqual( model.mapBy( "value" ), [ 1, 2 ], "Doesn't add items to the old model" );
+
+		fetches[2].resolve([ { value: 6 }, { value: 7 } ]);
+		await current;
+		assert.propEqual(
+			getProperties( controller, "fetchError", "hasFetchedAll", "isFetching" ),
+			{
+				fetchError: false,
+				hasFetchedAll: false,
+				isFetching: false
+			},
+			"Current response updates the controller properties"
+		);
+		assert.propEqual( newModel.mapBy( "value" ), [ 3, 4, 6, 7 ], "Adds items to new model" );
+	});
+
+	/** @this TestContextInfiniteScrollMixin */
+	test( "willFetchContent - stale response on aborted refresh", async function( assert ) {
+		const model = A([ { value: 1 }, { value: 2 } ]);
+		const controller = EmberObject.create();
+
+		const fetches = [];
+		const fetchContentStub = sinon.stub().callsFake( () => new Promise( ( resolve, reject ) =>
+			fetches.push({ resolve, reject })
+		) );
+
+		const route = this.baseRoute.extend({
+			calcFetchSize: sinon.stub().returns( 2 ),
+			fetchContent: fetchContentStub
+		}).create();
+
+		await route.beforeModel();
+		route.setupController( controller, model );
+		const first = route.send( "willFetchContent", true );
+		assert.ok( controller.isFetching, "Is fetching" );
+
+		// transition replaced: new generation, but same controller stays active
+		await route.beforeModel();
+		fetches[0].resolve([ { value: 5 } ]);
+		await first;
+		assert.notOk( controller.isFetching, "Stale response unlocks isFetching" );
+
+		const second = route.send( "willFetchContent", true );
+		await route.beforeModel();
+		fetches[1].reject( new Error() );
+		await second;
+		assert.notOk( controller.isFetching, "Stale error unlocks isFetching" );
+	});
 });

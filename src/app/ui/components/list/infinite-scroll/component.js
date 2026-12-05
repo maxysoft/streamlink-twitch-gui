@@ -40,8 +40,9 @@ export default Component.extend({
 	// check for available space if items were removed from the content array
 	_contentObserver: observer( "content.length", function() {
 		const length = get( this, "content.length" );
-		if ( length >= this._contentLength ) { return; }
+		const decreased = length < this._contentLength;
 		this._contentLength = length;
+		if ( !decreased ) { return; }
 
 		const listener = get( this, "_listener" );
 		if ( !listener ) { return; }

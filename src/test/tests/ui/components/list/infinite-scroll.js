@@ -267,6 +267,13 @@ module( "ui/components/list/infinite-scroll", function( hooks ) {
 
 		run( () => content.removeAt( 0 ) );
 		assert.strictEqual( called, true, "Trigger the listener after elements have been removed" );
+
+		called = false;
+		run( () => content.pushObjects([ 4, 5, 6 ]) );
+		assert.strictEqual( called, false, "Don't trigger the listener on additions" );
+
+		run( () => content.removeAt( 0 ) );
+		assert.strictEqual( called, true, "Trigger the listener after removing added elements" );
 	});
 
 });

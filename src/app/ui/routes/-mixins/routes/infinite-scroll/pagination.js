@@ -28,8 +28,11 @@ export default Mixin.create( InfiniteScrollCommonMixin, {
 	},
 
 	async model() {
+		const { fetchGeneration } = this;
 		const records = await this._super( ...arguments );
-		this.paginationCursor = get( records, "meta.pagination.cursor" );
+		if ( fetchGeneration === this.fetchGeneration ) {
+			this.paginationCursor = get( records, "meta.pagination.cursor" );
+		}
 
 		return records;
 	}

@@ -30,7 +30,12 @@ export default UserIndexRoute.extend({
 	},
 
 	refresh() {
-		return getOwner( this ).lookup( "route:channel" ).refresh();
+		this._isUserRefresh = true;
+		try {
+			return getOwner( this ).lookup( "route:channel" ).refresh();
+		} finally {
+			this._isUserRefresh = false;
+		}
 	},
 
 	actions: {
@@ -45,6 +50,16 @@ export default UserIndexRoute.extend({
 
 			// stay here...
 			previousTransition.abort();
+
+			// keep the unsaved changes on automatic refreshes, eg. by regaining window focus
+			const { from, to } = previousTransition;
+			if (
+				   !this._isUserRefresh
+				&& from.name === to.name
+				&& from.parent.params.user_id === to.parent.params.user_id
+			) {
+				return;
+			}
 
 			// and let the user decide
 			get( this, "modal" ).openModal( "confirm", controller, {
