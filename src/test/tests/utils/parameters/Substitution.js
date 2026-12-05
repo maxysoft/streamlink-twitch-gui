@@ -1,5 +1,6 @@
 /* eslint-disable quotes */
 import { module, test } from "qunit";
+import { players as playersConfig } from "config";
 
 import Substitution from "utils/parameters/Substitution";
 
@@ -241,7 +242,7 @@ test( "Values can't add player options", assert => {
 	}
 
 	assert.deepEqual(
-		shlexSplit( substitute( context, [ title, game ], "--title={title} -{game}x", true ) ),
+		shlexSplit( substitute( context, [ title, game ], "--title={title} -x{game}", true ) ),
 		[ "--title=--input-commands=run", "-x" ],
 		"Keeps values after other text and options of the template"
 	);
@@ -251,6 +252,33 @@ test( "Values can't add player options", assert => {
 			const [ arg ] = shlexSplit( substitute( { title: value }, title, template, true ) );
 			assert.ok( !arg.startsWith( "-" ), `Placeholder in option name: ${template} ${value}` );
 		}
+	}
+
+	const emptyTemplates = [
+		"--{title}",
+		"-{title}-version",
+		"{title}--version",
+		"-{title}x",
+		"{title}-x"
+	];
+	for ( const template of emptyTemplates ) {
+		const [ arg ] = shlexSplit( substitute( { title: "" }, title, template, true ) );
+		assert.ok( !arg.startsWith( "-" ), `Empty value in option name: ${template}` );
+	}
+
+	for ( const value of [ "x", "-version", "x=1", "-x=1" ] ) {
+		const [ arg ] = shlexSplit( substitute( { title: value }, title, "-{title} --foo", true ) );
+		assert.ok( !arg.startsWith( "-" ), `Value after a single dash: ${value}` );
+	}
+
+	for ( const value of [ "x", "" ] ) {
+		assert.deepEqual(
+			shlexSplit(
+				substitute( { title: value }, title, "-T{title} --meta-title={title}", true )
+			),
+			[ `-T${value}`, `--meta-title=${value}` ],
+			`Keeps values after a short option and after the equals sign: "${value}"`
+		);
 	}
 
 });
@@ -287,5 +315,36 @@ test( "Placeholders in option values keep options intact", assert => {
 		[ "--input-title-format", "a - version=1" ],
 		"Separate value"
 	);
+
+});
+
+
+test( "Default player templates pass the option name guard", assert => {
+
+	const substitutions = [ "name", "game", "status" ]
+		.map( name => new Substitution( name, name ) );
+	const templates = [];
+	for ( const { params } of Object.values( playersConfig ) ) {
+		for ( const { args } of params ) {
+			const platformArgs = typeof args === "string" ? [ args ] : Object.values( args || {} );
+			for ( const template of platformArgs ) {
+				if ( typeof template === "string" && template.includes( "{" ) ) {
+					templates.push( template );
+				}
+			}
+		}
+	}
+	assert.ok( templates.length >= 3, "Finds the default templates with placeholders" );
+
+	for ( const template of templates ) {
+		for ( const value of [ "a", "" ] ) {
+			const context = { name: value, game: value, status: value };
+			assert.deepEqual(
+				shlexSplit( substitute( context, substitutions, template, true ) ),
+				shlexSplit( substitute( context, substitutions, template ) ),
+				`${template}: "${value}"`
+			);
+		}
+	}
 
 });

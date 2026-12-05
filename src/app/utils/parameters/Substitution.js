@@ -110,14 +110,17 @@ export default class Substitution {
 					if ( !arg && value.startsWith( "-" ) ) {
 						value = ` ${value}`;
 					}
-					if ( valueStart === -1 && value ) { valueStart = arg.length; }
+					// empty values count too: they can join literal text into an option name
+					if ( valueStart === -1 ) { valueStart = arg.length; }
 					arg += `${value}${right || ""}`;
 				}
 				arg += text.slice( last );
-				// a value inside a long option name must not create an option
+				// a value inside an option name must not create an option
 				const eq = arg.indexOf( "=" );
-				const inName = eq === -1 || valueStart <= eq;
-				if ( arg.startsWith( "--" ) && valueStart !== -1 && inName ) {
+				const inName = arg.startsWith( "--" )
+					? eq === -1 || valueStart <= eq
+					: valueStart <= 1;
+				if ( arg.startsWith( "-" ) && valueStart !== -1 && inName ) {
 					arg = ` ${arg}`;
 				}
 
