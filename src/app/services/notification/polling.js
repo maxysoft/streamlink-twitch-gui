@@ -44,6 +44,7 @@ export default Mixin.create( Evented, /** @class NotificatonServicePollingMixin 
 	_pollTries: 0,
 	_pollInitialized: false,
 	_pollPromise: null,
+	_pollId: 0,
 
 
 	_pollObserver: observer( "running", function() {
@@ -68,12 +69,15 @@ export default Mixin.create( Evented, /** @class NotificatonServicePollingMixin 
 			_pollNext: null,
 			_pollTries: 0
 		});
+		// invalidate requests of the previous polling loop
+		this._pollId++;
 	},
 
 	async start() {
 		try {
 			// reset before starting (again)
 			this.reset();
+			const id = this._pollId;
 
 			// wait for initialization to complete
 			if ( !this._pollInitialized ) {
@@ -81,6 +85,7 @@ export default Mixin.create( Evented, /** @class NotificatonServicePollingMixin 
 				await iconDirClear();
 				this._pollInitialized = true;
 			}
+			if ( id !== this._pollId ) { return; }
 
 			// start polling
 			await this._poll( true );
@@ -95,7 +100,9 @@ export default Mixin.create( Evented, /** @class NotificatonServicePollingMixin 
 	 * @returns {Promise}
 	 */
 	async _poll( firstRun ) {
-		if ( !this.running ) { return; }
+		const id = this._pollId;
+		const isCurrent = () => this.running && id === this._pollId;
+		if ( !isCurrent() ) { return; }
 
 		let streams;
 		try {
@@ -103,13 +110,14 @@ export default Mixin.create( Evented, /** @class NotificatonServicePollingMixin 
 			streams = await this._pollQuery();
 		} catch ( e ) {
 			// requeue on query failures
-			return this._pollFailure();
+			return isCurrent() && this._pollFailure();
 		}
 
-		if ( !this.running ) { return; }
+		if ( !isCurrent() ) { return; }
 		await this._pollResult( streams, firstRun );
 
 		// requeue
+		if ( !isCurrent() ) { return; }
 		this._pollSuccess();
 	},
 
@@ -126,10 +134,11 @@ export default Mixin.create( Evented, /** @class NotificatonServicePollingMixin 
 
 		// did we reach the retry limit yet?
 		if ( ++tries > failsRequests ) {
-			// reset state
-			this.reset();
-			// let the user know that there was an error...
-			set( this, "error", true );
+			// let the user know that there was an error, but keep the notification cache...
+			setProperties( this, {
+				error: true,
+				_pollTries: 0
+			});
 			// ...but keep going
 			this._pollRequeue( intervalError );
 
@@ -169,13 +178,14 @@ export default Mixin.create( Evented, /** @class NotificatonServicePollingMixin 
 			// add new streams to the overall streams list
 			allStreams.push( ...streams.mapBy( "stream" ) );
 
-			// stop querying as soon as a request doesn't have enough items
-			// otherwise query again with an increased offset
-			if ( streams.length < first || !streams.meta.pagination ) {
+			// stop querying as soon as a response doesn't have a pagination cursor
+			// Helix can return fewer items than requested on pages which are not the last one
+			const { cursor } = streams.meta.pagination || {};
+			if ( !cursor ) {
 				break;
 			}
 
-			params.after = streams.meta.pagination.cursor;
+			params.after = cursor;
 		}
 
 		// remove any potential duplicates that may have occured between multiple requests
@@ -218,7 +228,8 @@ export default Mixin.create( Evented, /** @class NotificatonServicePollingMixin 
 
 		// get a list of all streams and their channel's individual settings
 		const streamSettingsObjects = await Promise.all( streams.map( async stream => {
-			const { notification_enabled } = await stream.getChannelSettings();
+			const { notification_enabled } = await stream.getChannelSettings()
+				.catch( () => ({ notification_enabled: false }) );
 
 			return { stream, notification_enabled };
 		}) );

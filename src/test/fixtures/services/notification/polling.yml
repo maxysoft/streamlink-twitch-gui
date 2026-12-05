@@ -20,7 +20,6 @@
     response:
         data:
             -   user_id: "3"
-            -   user_id: "4"
         pagination:
             cursor: "cursor2"
 -   request:
@@ -32,5 +31,6 @@
             after: "cursor2"
     response:
         data:
+            -   user_id: "3"
             -   user_id: "4"
             -   user_id: "5"

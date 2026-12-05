@@ -198,19 +198,37 @@ module( "services/notification/dispatch", function( hooks ) {
 		iconStub.onFirstCall().rejects( new Error( "fail" ) );
 		singleStub.withArgs( streamA ).returns({ five: 5 });
 		singleStub.withArgs( streamB ).returns({ six: 6 });
-		await assert.rejects(
-			this.subject.dispatchNotifications([ streamA, streamB ]),
-			new Error( "fail" ),
-			"Rejects on download error, but tries to show all notifications"
-		);
+		await this.subject.dispatchNotifications([ streamA, streamB ]);
 		assert.notOk( groupStub.called, "Does not create group notification" );
 		assert.propEqual( iconStub.args, [ [ userA ], [ userB ] ], "Downloads all icons" );
 		assert.propEqual(
 			singleStub.args,
-			[ [ streamB, "iconB" ] ],
-			"Creates second single notification"
+			[ [ streamA, null ], [ streamB, "iconB" ] ],
+			"Creates both notifications without failed icons"
 		);
-		assert.propEqual( showSpy.args, [ [{ six: 6 }] ], "Shows second notification" );
+		assert.propEqual(
+			showSpy.args,
+			[ [{ five: 5 }], [{ six: 6 }] ],
+			"Shows both notifications"
+		);
+		reset();
+
+		// fail user load
+		iconStub.reset();
+		iconStub.callsFake( async user => user.profile_image_url );
+		const streamC = new FakeTwitchStream( { id: "3", title: "456" } );
+		streamC.user = PromiseObject.create({
+			promise: Promise.reject( new Error( "fail" ) )
+		});
+		singleStub.returns({ seven: 7 });
+		await this.subject.dispatchNotifications([ streamC, streamB ]);
+		assert.propEqual( iconStub.args, [ [ userB ] ], "Only downloads icons of loaded users" );
+		assert.propEqual(
+			singleStub.args,
+			[ [ streamB, "iconB" ] ],
+			"Only creates notifications of loaded users"
+		);
+		assert.propEqual( showSpy.args, [ [{ seven: 7 }] ], "Shows notification of loaded users" );
 	});
 
 	/** @this {TestContextNotificationServiceDispatchMixin} */

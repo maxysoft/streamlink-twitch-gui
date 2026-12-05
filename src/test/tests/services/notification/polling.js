@@ -267,14 +267,53 @@ module( "services/notification/polling", function( hooks ) {
 		assert.propEqual( pollSpy.args, [[ false ]], "Third poll attempt" );
 		assert.strictEqual( service._pollTries, 0, "Resets tries count on last failure" );
 		assert.strictEqual( service.error, true, "Reports an error now" );
+		assert.notOk( resetSpy.called, "Doesn't reset" );
+		assert.notOk( this.cacheClearStub.called, "Keeps the notification cache" );
 		sinon.assert.callOrder(
-			pollQueryStub, pollFailureSpy, resetSpy, pollRequeueStub
+			pollQueryStub, pollFailureSpy, pollRequeueStub
 		);
 		sinon.resetHistory();
 		assert.ok( service._pollNext, "Keeps polling" );
 
 		service.reset();
 		assert.notOk( service._pollNext, "Clears poll queue" );
+	});
+
+	/** @this {TestContextNotificationServicePollingMixin} */
+	test( "Pause and unpause while querying", async function( assert ) {
+		const tick = () => new Promise( resolve => setTimeout( resolve, 0 ) );
+		const deferred = [];
+		const service = this.owner.lookup( "service:notification" );
+		const pollQueryStub = sinon.stub( service, "_pollQuery" ).callsFake( () =>
+			new Promise( ( resolve, reject ) => deferred.push({ resolve, reject }) )
+		);
+		const pollResultStub = sinon.stub( service, "_pollResult" );
+		const pollFailureStub = sinon.stub( service, "_pollFailure" );
+		const pollSuccessStub = sinon.stub( service, "_pollSuccess" );
+
+		set( service, "running", true );
+		await tick();
+		set( service, "running", false );
+		set( service, "running", true );
+		await tick();
+		set( service, "running", false );
+		set( service, "running", true );
+		await tick();
+		assert.strictEqual( pollQueryStub.callCount, 3, "Queries streams on each start" );
+
+		deferred[0].resolve( [] );
+		deferred[1].reject( new Error( "fail" ) );
+		await tick();
+		assert.notOk( pollResultStub.called, "Ignores results of previous polling loops" );
+		assert.notOk( pollSuccessStub.called, "Doesn't requeue previous polling loops" );
+		assert.notOk( pollFailureStub.called, "Ignores failures of previous polling loops" );
+
+		deferred[2].resolve( [] );
+		await tick();
+		assert.ok( pollResultStub.calledOnce, "Handles results of the current polling loop" );
+		assert.ok( pollSuccessStub.calledOnce, "Requeues the current polling loop" );
+
+		set( service, "running", false );
 	});
 
 	/** @this {TestContextNotificationServicePollingMixin} */
@@ -373,6 +412,24 @@ module( "services/notification/polling", function( hooks ) {
 			"Returns all streams without duplicates"
 		);
 		assert.strictEqual( responseStub.callCount, 3, "Queries API 3 times" );
+	});
+
+	/** @this {TestContextNotificationServicePollingMixin} */
+	test( "Filter streams with channel settings failures", async function( assert ) {
+		const twitchStreams = [
+			{ id: 1, getChannelSettings: async () => ({ notification_enabled: true }) },
+			{ id: 2, getChannelSettings: async () => { throw new Error( "fail" ); } },
+			{ id: 3, getChannelSettings: async () => ({ notification_enabled: null }) }
+		];
+
+		const service = this.owner.lookup( "service:notification" );
+		set( service, "settings.content.notification.filter", true );
+		const streams = await service._filterStreams( twitchStreams );
+		assert.propEqual(
+			streams.map( stream => stream.id ),
+			[ 1, 3 ],
+			"Skips streams with channel settings failures"
+		);
 	});
 
 	/** @this {TestContextNotificationServicePollingMixin} */
