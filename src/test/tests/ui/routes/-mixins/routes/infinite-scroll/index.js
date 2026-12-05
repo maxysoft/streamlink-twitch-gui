@@ -590,4 +590,37 @@ module( "ui/routes/-mixins/routes/infinite-scroll/index", function( hooks ) {
 		);
 		assert.propEqual( newModel.mapBy( "value" ), [ 3, 4, 6, 7 ], "Adds items to new model" );
 	});
+
+	/** @this TestContextInfiniteScrollMixin */
+	test( "willFetchContent - stale response on aborted refresh", async function( assert ) {
+		const model = A([ { value: 1 }, { value: 2 } ]);
+		const controller = EmberObject.create();
+
+		const fetches = [];
+		const fetchContentStub = sinon.stub().callsFake( () => new Promise( ( resolve, reject ) =>
+			fetches.push({ resolve, reject })
+		) );
+
+		const route = this.baseRoute.extend({
+			calcFetchSize: sinon.stub().returns( 2 ),
+			fetchContent: fetchContentStub
+		}).create();
+
+		await route.beforeModel();
+		route.setupController( controller, model );
+		const first = route.send( "willFetchContent", true );
+		assert.ok( controller.isFetching, "Is fetching" );
+
+		// transition replaced: new generation, but same controller stays active
+		await route.beforeModel();
+		fetches[0].resolve([ { value: 5 } ]);
+		await first;
+		assert.notOk( controller.isFetching, "Stale response unlocks isFetching" );
+
+		const second = route.send( "willFetchContent", true );
+		await route.beforeModel();
+		fetches[1].reject( new Error() );
+		await second;
+		assert.notOk( controller.isFetching, "Stale error unlocks isFetching" );
+	});
 });

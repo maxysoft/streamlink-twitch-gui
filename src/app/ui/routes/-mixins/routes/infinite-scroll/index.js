@@ -147,6 +147,7 @@ export default Mixin.create({
 		// don't fetch infinitely
 		if ( !force && ( offset / limit ) > this.maxAutoFetches ) { return; }
 
+		this._fetchingGeneration = fetchGeneration;
 		setProperties( controller, {
 			isFetching: true,
 			fetchError: false
@@ -155,7 +156,12 @@ export default Mixin.create({
 		try {
 			// fetch content
 			const data = await this.fetchContent();
-			if ( fetchGeneration !== this.fetchGeneration ) { return; }
+			if ( fetchGeneration !== this.fetchGeneration ) {
+				if ( this._fetchingGeneration === fetchGeneration ) {
+					set( controller, "isFetching", false );
+				}
+				return;
+			}
 
 			this.calcHasFetchedAll( data, offset );
 
@@ -166,7 +172,12 @@ export default Mixin.create({
 			set( controller, "isFetching", false );
 
 		} catch ( e ) {
-			if ( fetchGeneration !== this.fetchGeneration ) { return; }
+			if ( fetchGeneration !== this.fetchGeneration ) {
+				if ( this._fetchingGeneration === fetchGeneration ) {
+					set( controller, "isFetching", false );
+				}
+				return;
+			}
 
 			setProperties( controller, {
 				isFetching: false,
