@@ -10,6 +10,7 @@ lockdir=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/de
 if (( $# == 0 )); then
 	set -- sh -c '
 		yarn install --frozen-lockfile --no-progress --non-interactive \
+		&& yarn run eslint Gruntfile.js eslint.config.js build/tasks \
 		&& xvfb-run --auto-servernum yarn run grunt test:coverage \
 		&& yarn run grunt webpack:i18n \
 		&& yarn run grunt clean:tmp_prod webpack:prod

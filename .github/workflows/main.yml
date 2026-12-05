@@ -49,6 +49,9 @@ jobs:
       - name: Install dependencies
         shell: bash
         run: yarn install --frozen-lockfile --no-progress --non-interactive
+      - name: Lint (build scripts)
+        if: startsWith(matrix.os, 'ubuntu')
+        run: yarn run eslint Gruntfile.js eslint.config.js build/tasks
       - name: Test
         shell: bash
         run: |
