@@ -26,10 +26,8 @@ module( "services/nwjs", function( hooks ) {
 
 		this.quitSpy = sinon.spy();
 		this.openExternalSpy = sinon.spy();
-		this.toggleVisibilitySpy = sinon.spy();
 		this.toggleMinimizedSpy = sinon.spy();
 		this.toggleMaximizedSpy = sinon.spy();
-		this.toggleShowInTaskbarSpy = sinon.spy();
 		this.setFocusedSpy = sinon.spy();
 		this.setVisibilitySpy = sinon.spy();
 		this.setShowInTaskbarSpy = sinon.spy();
@@ -87,10 +85,8 @@ module( "services/nwjs", function( hooks ) {
 				}
 			},
 			"nwjs/Window": {
-				toggleVisibility: this.toggleVisibilitySpy,
 				toggleMinimized: this.toggleMinimizedSpy,
 				toggleMaximized: this.toggleMaximizedSpy,
-				toggleShowInTaskbar: this.toggleShowInTaskbarSpy,
 				setFocused: this.setFocusedSpy,
 				setVisibility: this.setVisibilitySpy,
 				setShowInTaskbar: this.setShowInTaskbarSpy
@@ -103,43 +99,40 @@ module( "services/nwjs", function( hooks ) {
 		/** @this {TestContextServicesNwjs} */
 		/** @type {NwjsService} */
 		const NwjsService = this.owner.lookup( "service:nwjs" );
+		const assertTray = message => {
+			assert.notOk( this.toggleMinimizedSpy.called, message );
+			assert.propEqual( this.setVisibilitySpy.args, [[ false ]], message );
+			assert.propEqual( this.setShowInTaskbarSpy.args, [[ false ]], message );
+			this.setVisibilitySpy.resetHistory();
+			this.setShowInTaskbarSpy.resetHistory();
+		};
+		const assertMinimize = message => {
+			assert.ok( this.toggleMinimizedSpy.calledOnce, message );
+			assert.notOk( this.setVisibilitySpy.called, message );
+			assert.notOk( this.setShowInTaskbarSpy.called, message );
+			this.toggleMinimizedSpy.resetHistory();
+		};
 
 		NwjsService.minimize();
-		assert.ok( this.toggleMinimizedSpy.calledOnce, "Minimizes if int==both && !tray" );
-		assert.notOk( this.toggleVisibilitySpy.called, "Minimizes if int==both && !tray" );
-		assert.notOk( this.toggleShowInTaskbarSpy.called, "Minimizes if int==both && !tray" );
-		this.toggleMinimizedSpy.resetHistory();
+		assertMinimize( "Minimizes if int==both && !tray" );
 
 		this.guiSettings.minimizetotray = true;
 		NwjsService.minimize();
-		assert.notOk( this.toggleMinimizedSpy.called, "Moves to tray if int==both && tray" );
-		assert.ok( this.toggleVisibilitySpy.calledOnce, "Moves to tray if int==both && tray" );
-		assert.ok( this.toggleShowInTaskbarSpy.calledOnce, "Moves to tray if int==both && tray" );
-		this.toggleVisibilitySpy.resetHistory();
-		this.toggleShowInTaskbarSpy.resetHistory();
+		assertTray( "Moves to tray if int==both && tray" );
 
 		this.guiSettings.integration = ATTR_GUI_INTEGRATION_TASKBAR;
 		NwjsService.minimize();
-		assert.ok( this.toggleMinimizedSpy.calledOnce, "Minimizes if int==taskbar && tray" );
-		assert.notOk( this.toggleVisibilitySpy.called, "Minimizes if int==taskbar && tray" );
-		assert.notOk( this.toggleShowInTaskbarSpy.called, "Minimizes if int==taskbar && tray" );
-		this.toggleMinimizedSpy.resetHistory();
+		assertMinimize( "Minimizes if int==taskbar && tray" );
 
 		this.guiSettings.integration = ATTR_GUI_INTEGRATION_TRAY;
 		NwjsService.minimize();
-		assert.notOk( this.toggleMinimizedSpy.called, "Moves to tray if int==tray && tray" );
-		assert.ok( this.toggleVisibilitySpy.calledOnce, "Moves to tray if int==tray && tray" );
-		assert.ok( this.toggleShowInTaskbarSpy.calledOnce, "Moves to tray if int==tray && tray" );
-		this.toggleVisibilitySpy.resetHistory();
-		this.toggleShowInTaskbarSpy.resetHistory();
+		assertTray( "Moves to tray if int==tray && tray" );
+		NwjsService.minimize();
+		assertTray( "Hides from taskbar again instead of toggling it" );
 
 		this.guiSettings.minimizetotray = false;
 		NwjsService.minimize();
-		assert.notOk( this.toggleMinimizedSpy.called, "Moves to tray if int==tray && !tray" );
-		assert.ok( this.toggleVisibilitySpy.calledOnce, "Moves to tray if int==tray && !tray" );
-		assert.ok( this.toggleShowInTaskbarSpy.calledOnce, "Moves to tray if int==tray && !tray" );
-		this.toggleVisibilitySpy.resetHistory();
-		this.toggleShowInTaskbarSpy.resetHistory();
+		assertTray( "Moves to tray if int==tray && !tray" );
 	});
 
 
@@ -292,6 +285,26 @@ module( "services/nwjs", function( hooks ) {
 			this.openExternalSpy.calledOnceWithExactly( "https://foo.bar/foo/bar" ),
 			"Opens browser with substituted URL"
 		);
+		this.openExternalSpy.resetHistory();
+
+		NwjsService.openBrowser( "HTTP://foo.bar/" );
+		assert.ok( this.openExternalSpy.calledOnce, "Opens http URLs case-insensitively" );
+		this.openExternalSpy.resetHistory();
+
+		for ( const url of [
+			"file:///etc/passwd",
+			"javascript:alert(1)",
+			"JaVaScRiPt:alert(1)",
+			"smb://foo/bar",
+			"mailto:foo@bar",
+			"foo.bar",
+			"/foo"
+		] ) {
+			NwjsService.openBrowser( url );
+			assert.notOk( this.openExternalSpy.called, `Doesn't open ${url}` );
+		}
+		NwjsService.openBrowser( "{scheme}://foo.bar/", { scheme: "file" } );
+		assert.notOk( this.openExternalSpy.called, "Checks the substituted URL" );
 	});
 
 
