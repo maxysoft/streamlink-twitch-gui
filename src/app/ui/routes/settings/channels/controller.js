@@ -1,6 +1,10 @@
 import Controller from "@ember/controller";
 import { computed } from "@ember/object";
 import { run } from "@ember/runloop";
+import Logger from "utils/Logger";
+
+
+const { logError } = new Logger( "SettingsChannels" );
 
 
 const reFilter = /^\w+$/;
@@ -9,7 +13,7 @@ const reFilter = /^\w+$/;
 export default Controller.extend({
 	filter: "",
 
-	modelFiltered: computed( "model.[]", "all", "filter", function() {
+	modelFiltered: computed( "model.[]", "all.[]", "filter", function() {
 		const filter = this.filter.toLowerCase();
 		if ( !reFilter.test( filter ) ) {
 			return this.model;
@@ -27,10 +31,14 @@ export default Controller.extend({
 			const { settings: settingsRecord } = modelItem;
 			if ( settingsRecord.isDeleted ) { return; }
 
-			const { model } = this;
+			const { model, all } = this;
 			run( () => settingsRecord.destroyRecord() )
 				.then( () => {
 					model.removeObject( modelItem );
+					all.removeObject( modelItem );
+				}, error => {
+					settingsRecord.rollbackAttributes();
+					return logError( error );
 				});
 		}
 	}
