@@ -56,6 +56,8 @@ module( "utils/node/fs/download", {
 			this.writable = new WriteStream( ...args )
 		);
 		this.writableWriteSpy = sinon.spy( WriteStream.prototype, "_write" );
+		this.writableDestroySpy = sinon.spy( WriteStream.prototype, "_destroy" );
+		this.unlinkStub = sinon.stub().resolves();
 		this.writeFinishSpy = sinon.spy();
 
 		this.subject = () => downloadInjector({
@@ -63,7 +65,10 @@ module( "utils/node/fs/download", {
 			"utils/node/fs/mkdirp": this.mkdirpStub,
 			"utils/node/http/getRedirected": this.readableStub,
 			"fs": {
-				WriteStream: this.writableStub
+				WriteStream: this.writableStub,
+				promises: {
+					unlink: this.unlinkStub
+				}
 			},
 			"timers": {
 				setTimeout: this.setTimeoutStub,
@@ -152,6 +157,12 @@ test( "Write error", async function( assert ) {
 	assert.notOk( this.writableWriteSpy.called, "Doesn't write on error" );
 	assert.notOk( this.clearTimeoutSpy.called, "Doesn't call clearTimeout" );
 	assert.ok( this.readableDestroySpy.calledOnce, "Has called readable.destory" );
+	assert.ok( this.writableDestroySpy.calledOnce, "Has called writable.destroy" );
+	assert.propEqual( this.unlinkStub.args, [[ "/foo/bar/name" ]], "Removes the partial file" );
+	assert.ok(
+		this.writableDestroySpy.calledBefore( this.unlinkStub ),
+		"Closes the WriteStream before removing the file"
+	);
 
 });
 
@@ -186,6 +197,8 @@ test( "Read error", async function( assert ) {
 	assert.notOk( this.writableWriteSpy.called, "Doesn't write on error" );
 	assert.notOk( this.clearTimeoutSpy.called, "Doesn't call clearTimeout" );
 	assert.ok( this.readableDestroySpy.calledOnce, "Has called readable.destory" );
+	assert.ok( this.writableDestroySpy.calledOnce, "Has called writable.destroy" );
+	assert.propEqual( this.unlinkStub.args, [[ "/foo/bar/file" ]], "Removes the partial file" );
 
 });
 
@@ -202,6 +215,8 @@ test( "Request error", async function( assert ) {
 		"Rejects with the request error"
 	);
 	assert.notOk( this.readableDestroySpy.called, "Doesn't have a ReadStream to destroy" );
+	assert.ok( this.writableDestroySpy.calledOnce, "Has called writable.destroy" );
+	assert.propEqual( this.unlinkStub.args, [[ "/foo/bar/file" ]], "Removes the empty file" );
 
 });
 
@@ -245,6 +260,7 @@ test( "Timeout", async function( assert ) {
 		this.clearTimeoutSpy.calledBefore( this.readableDestroySpy ),
 		"Clears timeout before destroying ReadStream"
 	);
+	assert.propEqual( this.unlinkStub.args, [[ "/foo/bar/file" ]], "Removes the partial file" );
 
 });
 
@@ -324,5 +340,6 @@ test( "Download", async function( assert ) {
 		this.writableWriteSpy.calledBefore( this.readableDestroySpy ),
 		"Writes all stream chunks before destroying the ReadStream"
 	);
+	assert.notOk( this.unlinkStub.called, "Keeps the file" );
 
 });
