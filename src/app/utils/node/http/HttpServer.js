@@ -45,18 +45,28 @@ export default class HttpServer {
 	constructor( port, onError ) {
 		this.routes = [];
 
+		const ready = [];
 		this.servers = LOOPBACK_HOSTS.map( host => {
 			const server = createServer( ( ...args ) => this.handleRequest( ...args ) );
 			server.setTimeout( 120000 );
-			server.on( "error", error => {
-				// systems without IPv6 can't listen on ::1, which is fine if the port is free
-				if ( host !== LOOPBACK_HOSTS[0] && error.code !== "EADDRINUSE" ) { return; }
-				onError( error );
-			});
+			ready.push( new Promise( ( resolve, reject ) => {
+				server.once( "listening", resolve );
+				server.on( "error", error => {
+					// systems without IPv6 can't listen on ::1, which is fine if the port is free
+					if ( host !== LOOPBACK_HOSTS[0] && error.code !== "EADDRINUSE" ) {
+						resolve();
+						return;
+					}
+					reject( error );
+					onError?.( error );
+				});
+			}) );
 			server.listen( port, host );
 
 			return server;
 		});
+		this.listening = Promise.all( ready ).then( () => {} );
+		this.listening.catch( () => {} );
 	}
 
 	async handleRequest( request, response ) {

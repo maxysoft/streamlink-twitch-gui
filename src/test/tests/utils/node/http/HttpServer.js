@@ -93,6 +93,30 @@ module( "utils/node/http/HttpServer", function() {
 		assert.propEqual( onErrorSpy.args, [[ error( "EADDRNOTAVAIL" ) ]], "IPv4 errors" );
 	});
 
+	test( "Listening", async function( assert ) {
+		const error = code => Object.assign( new Error( code ), { code } );
+		const settled = promise => promise.then( () => "resolved", () => "rejected" );
+
+		let server = new HttpServer( 8000 );
+		server.servers.forEach( s => s.emit( "listening" ) );
+		assert.strictEqual( await settled( server.listening ), "resolved", "Both listening" );
+
+		server = new HttpServer( 8000 );
+		server.servers[0].emit( "listening" );
+		server.servers[1].emit( "error", error( "EADDRNOTAVAIL" ) );
+		assert.strictEqual( await settled( server.listening ), "resolved", "No IPv6" );
+
+		server = new HttpServer( 8000 );
+		server.servers[0].emit( "listening" );
+		server.servers[1].emit( "error", error( "EADDRINUSE" ) );
+		assert.strictEqual( await settled( server.listening ), "rejected", "IPv6 port in use" );
+
+		server = new HttpServer( 8000 );
+		server.servers[0].emit( "error", error( "EADDRINUSE" ) );
+		server.servers[1].emit( "listening" );
+		assert.strictEqual( await settled( server.listening ), "rejected", "IPv4 port in use" );
+	});
+
 	test( "Request event", async function( assert ) {
 		const server = new HttpServer( 8000 );
 		const handleRequestSpy = sinon.spy( server, "handleRequest" );

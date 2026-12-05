@@ -180,13 +180,10 @@ export default Service.extend( Evented, /** @class AuthService */ {
 				return true;
 			});
 
-			// open auth url in web browser
-			try {
-				const url = this.buildOAuthUrl( state );
-				this.nwjs.openBrowser( url );
-			} catch ( err ) {
-				reject( err );
-			}
+			// open auth url in web browser once nothing else can hold the redirect port
+			server.listening
+				.then( () => this.nwjs.openBrowser( this.buildOAuthUrl( state ) ) )
+				.catch( reject );
 		})
 			// shut down server and focus the application window when done
 			.finally( () => {

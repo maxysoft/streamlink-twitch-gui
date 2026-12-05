@@ -45,10 +45,17 @@ module( "services/auth", function( hooks ) {
 		date: "2000-01-01T00:00:00Z"
 	};
 
+	const tick = () => new Promise( resolve => setTimeout( resolve, 0 ) );
+
 	class FakeInternalHttpServer extends EventEmitter {
 		setTimeout() {}
 
-		listen() {}
+		listen() {
+			process.nextTick( () => FakeInternalHttpServer.listenError
+				? this.emit( "error", FakeInternalHttpServer.listenError )
+				: this.emit( "listening" )
+			);
+		}
 	}
 
 	class FakeIncomingMessage extends Stream {
@@ -477,14 +484,14 @@ module( "services/auth", function( hooks ) {
 
 		const promise = AuthService.signin();
 
-		assert.ok(
-			this.httpServerStub.calledBefore( this.openBrowserStub ),
-			"Creates server before opening browser"
-		);
 		await assert.rejects(
 			promise,
 			new Error( "fail" ),
 			"Rejects if openBrowser fails"
+		);
+		assert.ok(
+			this.httpServerStub.calledBefore( this.openBrowserStub ),
+			"Creates server before opening browser"
 		);
 		assert.ok( this.httpServerCloseSpy.called, "Shuts down HttpServer when done" );
 		assert.notOk( AuthService.server, "Doesn't have an HttpServer reference anymore" );
@@ -506,6 +513,8 @@ module( "services/auth", function( hooks ) {
 		);
 		assert.ok( this.httpServerStub.calledOnceWith( 65432 ), "Sets server port" );
 		assert.ok( AuthService.server, "Has an HttpServer reference" );
+		assert.notOk( this.openBrowserStub.called, "Doesn't open browser before listening" );
+		await tick();
 		assert.ok( this.openBrowserStub.calledOnce, "Opens browser when signing in" );
 
 		const res = await this.httpServerEmitRequest(
@@ -544,6 +553,7 @@ module( "services/auth", function( hooks ) {
 		);
 		assert.ok( this.httpServerStub.calledOnceWith( 65432 ), "Sets server port" );
 		assert.ok( AuthService.server, "Has an HttpServer reference" );
+		await tick();
 		assert.propEqual(
 			this.openBrowserStub.args,
 			[[
@@ -648,6 +658,23 @@ module( "services/auth", function( hooks ) {
 		await assert.rejects( promise, error, "Rejects on server errors" );
 		assert.ok( this.httpServerCloseSpy.called, "Shuts down HttpServer" );
 		assert.notOk( AuthService.server, "Doesn't have an HttpServer reference anymore" );
+	});
+
+	/** @this {TestContextServiceAuth} */
+	test( "Sign in - listen fail", async function( assert ) {
+		const error = Object.assign( new Error( "EADDRINUSE" ), { code: "EADDRINUSE" } );
+		FakeInternalHttpServer.listenError = error;
+
+		/** @type {AuthService} */
+		const AuthService = this.owner.lookup( "service:auth" );
+
+		try {
+			await assert.rejects( AuthService.signin(), error, "Rejects if listen fails" );
+		} finally {
+			FakeInternalHttpServer.listenError = null;
+		}
+		assert.notOk( this.openBrowserStub.called, "Doesn't open browser if listen fails" );
+		assert.ok( this.httpServerCloseSpy.called, "Shuts down HttpServer" );
 	});
 
 	/** @this {TestContextServiceAuth} */
