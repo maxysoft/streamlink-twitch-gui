@@ -90,7 +90,15 @@ export default Service.extend({
 		}
 
 		// wait for provider setup to finish
-		await setup;
+		try {
+			await setup;
+		} catch ( error ) {
+			if ( providerSetupMap.get( provider ) === setup ) {
+				providerInstanceMap.delete( provider );
+				providerSetupMap.delete( provider );
+			}
+			throw error;
+		}
 
 		return inst;
 	}

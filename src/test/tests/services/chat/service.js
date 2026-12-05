@@ -207,6 +207,12 @@ module( "services/chat", function( hooks ) {
 		providerSetupMap.clear();
 		chatProviderFooSetup.rejects( new Error( "Setup failed" ) );
 		await assert.rejects( chatService._getChatProvider(), new Error( "Setup failed" ) );
+		assert.strictEqual( providerInstanceMap.size, 0, "Removes the failed instance" );
+		assert.strictEqual( providerSetupMap.size, 0, "Removes the failed setup" );
+
+		chatProviderFooSetup.resolves();
+		const resultThree = await chatService._getChatProvider();
+		assert.ok( resultThree instanceof ChatProviderFoo, "Runs the setup again" );
 	});
 
 	/** @this TestContextChatService */
