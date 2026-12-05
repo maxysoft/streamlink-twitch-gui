@@ -351,6 +351,7 @@ test( "Quality change", async function( assert ) {
 		quality: "bar",
 		isLaunching: false
 	});
+	this.child.relaunch = true;
 	this.child.emit( "close", 0 );
 	assert.notOk( get( stream, "isCompleted" ), "stream is not completed on first change" );
 	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the child object" );
@@ -362,6 +363,7 @@ test( "Quality change", async function( assert ) {
 		quality: "foo",
 		isLaunching: false
 	});
+	this.child.relaunch = true;
 	this.child.emit( "close", 0 );
 	assert.notOk( get( stream, "isCompleted" ), "stream is not completed on second change" );
 	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the child object" );
@@ -376,6 +378,29 @@ test( "Quality change", async function( assert ) {
 
 	assert.ok( this.isAbortedSpy.calledOnce, "Only checks once if user aborted launch earlier" );
 	assert.strictEqual( this.spawnStub.callCount, 3, "Has launched stream 3 times" );
+
+});
+
+
+test( "Quality toggled back before the exit", async function( assert ) {
+
+	const stream = this.Stream.create({ quality: "foo" });
+	const promise = this.launchProvider( stream, {}, {}, () => {} );
+	const oldChild = this.child;
+
+	setProperties( stream, { quality: "bar" } );
+	setProperties( stream, { quality: "foo" } );
+	oldChild.relaunch = true;
+	oldChild.emit( "close", null, "SIGTERM" );
+
+	assert.notOk( get( stream, "isCompleted" ), "stream is not completed" );
+	assert.notStrictEqual( this.child, oldChild, "Relaunches the marked child process" );
+	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the new child process" );
+
+	this.child.emit( "close", 0 );
+	await promise;
+
+	assert.strictEqual( this.spawnStub.callCount, 2, "Has launched stream 2 times" );
 
 });
 
@@ -433,7 +458,7 @@ test( "Events of a stale child process", async function( assert ) {
 	this.child.stderr.emit( "data", "foo\n" );
 	await assert.rejects( promise, new Error( "foo" ), "Rejects on stderr messages" );
 
-	setProperties( stream, { quality: "bar" } );
+	oldChild.relaunch = true;
 	oldChild.emit( "close", null, "SIGTERM" );
 
 	assert.strictEqual( this.spawnStub.callCount, 1, "Doesn't relaunch after the end" );
@@ -448,7 +473,7 @@ test( "Output of a stale child process", async function( assert ) {
 	const promise = this.launchProvider( stream, {}, {}, onSuccessSpy );
 	const oldChild = this.child;
 
-	setProperties( stream, { quality: "bar" } );
+	oldChild.relaunch = true;
 	oldChild.emit( "close", 0 );
 	oldChild.stdout.emit( "data", "[cli][info] Starting player: /foo\n" );
 	oldChild.stderr.emit( "data", "error: foo\n" );

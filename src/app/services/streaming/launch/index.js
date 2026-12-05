@@ -1,4 +1,4 @@
-import { get, set, setProperties } from "@ember/object";
+import { set, setProperties } from "@ember/object";
 import { ExitCodeError, ExitSignalError } from "../errors";
 import isAborted from "../is-aborted";
 import spawn from "../spawn";
@@ -38,14 +38,13 @@ export default async function( stream, provider, player, onSuccess ) {
 					log: []
 				});
 
-				const spawnQuality = get( stream, "quality" );
 				const context = { stream, player };
 				const params = getParameters( context, parameters );
 
 				// spawn the process
 				child = spawn( provider, params, { detached: true } );
 				const proc = child;
-				const onEnd = ( code, signal ) => onExit( proc, spawnQuality, code, signal );
+				const onEnd = ( code, signal ) => onExit( proc, code, signal );
 
 				proc.once( "error", reject );
 				proc.once( "close", onEnd );
@@ -61,7 +60,7 @@ export default async function( stream, provider, player, onSuccess ) {
 				stream.spawn = proc;
 			}
 
-			function onExit( proc, spawnQuality, code, signal ) {
+			function onExit( proc, code, signal ) {
 				// the child process has already been handled or replaced
 				if ( proc !== child ) { return; }
 
@@ -69,8 +68,7 @@ export default async function( stream, provider, player, onSuccess ) {
 				stream.spawn = child = null;
 
 				// quality has been changed
-				const currentQuality = get( stream, "quality" );
-				if ( spawnQuality !== currentQuality ) {
+				if ( proc.relaunch ) {
 					// launch again with new parameters
 					return launch();
 				}

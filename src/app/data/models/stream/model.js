@@ -144,6 +144,9 @@ export default Model.extend( /** @class Stream */ {
 
 	qualityObserver: observer( "quality", function() {
 		// the StreamingService knows that it has to spawn a new child process
+		if ( this.spawn ) {
+			this.spawn.relaunch = true;
+		}
 		this.kill();
 	}),
 
