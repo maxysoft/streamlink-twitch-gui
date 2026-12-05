@@ -39,7 +39,7 @@ async function downloadPromise( url, path, time ) {
 			clearTimeout( timeout );
 		}
 		/* istanbul ignore else */
-		if ( !incomingMessage.destroyed ) {
+		if ( incomingMessage && !incomingMessage.destroyed ) {
 			incomingMessage.destroy();
 		}
 	}

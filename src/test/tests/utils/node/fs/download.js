@@ -190,6 +190,22 @@ test( "Read error", async function( assert ) {
 });
 
 
+test( "Request error", async function( assert ) {
+
+	const error = new Error( "request error" );
+	this.readableStub.callsFake( () => Promise.reject( error ) );
+	const download = this.subject();
+
+	await assert.rejects(
+		download( "https://host/my/file", "/foo/bar" ),
+		error,
+		"Rejects with the request error"
+	);
+	assert.notOk( this.readableDestroySpy.called, "Doesn't have a ReadStream to destroy" );
+
+});
+
+
 test( "Timeout", async function( assert ) {
 
 	const download = this.subject();
