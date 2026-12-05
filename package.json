@@ -3,10 +3,10 @@
 	"version": "2.6.4",
 	"license": "MIT",
 	"author": "Sebastian Meyer",
-	"homepage": "https://github.com/streamlink/streamlink-twitch-gui",
+	"homepage": "https://github.com/maxysoft/streamlink-twitch-gui",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/streamlink/streamlink-twitch-gui.git"
+		"url": "https://github.com/maxysoft/streamlink-twitch-gui.git"
 	},
 	"private": true,
 	"engines": {

@@ -35,7 +35,7 @@ module.exports = {
 				pkgversion : "<%= package.version %>",
 				author     : "<%= package.author %>",
 				homepage   : "<%= package.homepage %>",
-				releaseurl : "<%= package.homepage %>/releases/v<%= package.version %>",
+				releaseurl : "<%= package.homepage %>/releases/tag/v<%= package.version %>",
 				arch       : "win32"
 			}
 		},
@@ -59,7 +59,7 @@ module.exports = {
 				pkgversion : "<%= package.version %>",
 				author     : "<%= package.author %>",
 				homepage   : "<%= package.homepage %>",
-				releaseurl : "<%= package.homepage %>/releases/v<%= package.version %>",
+				releaseurl : "<%= package.homepage %>/releases/tag/v<%= package.version %>",
 				arch       : "win64"
 			}
 		},
