@@ -30,6 +30,7 @@ Caption "${DisplayName} - ${ReleaseVersion}"
 BrandingText "${DisplayName} - ${ReleaseVersion}"
 ShowInstDetails show
 ShowUninstDetails show
+RequestExecutionLevel admin
 InstallDir ""
 InstallDirRegKey HKLM "${RegKeyInstall}" "InstallPath"
 
@@ -60,9 +61,11 @@ VIAddVersionKey "LegalCopyright" "${Author}"
 !define MUI_ABORTWARNING_CANCEL_DEFAULT
 !define MUI_FINISHPAGE_NOAUTOCLOSE
 !define MUI_FINISHPAGE_RUN_TEXT "Launch ${DisplayName}"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\${AppFile}"
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchApp
 !define MUI_FINISHPAGE_NOREBOOTSUPPORT
-!define MUI_FINISHPAGE_SHOWREADME "${ReleaseNotes}"
+!define MUI_FINISHPAGE_SHOWREADME
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION OpenReleaseNotes
 !define MUI_FINISHPAGE_SHOWREADME_TEXT "Open release notes in web browser"
 !define MUI_UNICON "${NSISDIR}/Contrib/Graphics/Icons/modern-uninstall.ico"
 !define MUI_UNFINISHPAGE_NOAUTOCLOSE
@@ -131,6 +134,15 @@ SectionEnd
 
 
 # Functions
+# The installer runs elevated: explorer.exe starts these as the logged-in user instead.
+Function LaunchApp
+	Exec '"$WINDIR\explorer.exe" "$INSTDIR\${AppFile}"'
+FunctionEnd
+
+Function OpenReleaseNotes
+	Exec '"$WINDIR\explorer.exe" "${ReleaseNotes}"'
+FunctionEnd
+
 Function .onInit
 	# set default section as read only
 	SectionSetFlags ${SEC_DEFAULT} 17
