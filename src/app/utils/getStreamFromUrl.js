@@ -1,4 +1,5 @@
-const reUrl = /^(?:https?:\/\/)?(?:(?:www|secure|go)\.)?twitch\.tv\/(\w+)(?:\/profile)?$/;
+// eslint-disable-next-line max-len
+const reUrl = /^(?:https?:\/\/)?(?:(?:www|secure|go)\.)?twitch\.tv\/(\w+)(?:\/profile)?\/?(?:[?#]|$)/;
 const blacklist = [ "directory", "login", "signup", "logout", "settings" ];
 
 
