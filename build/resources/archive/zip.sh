@@ -40,6 +40,9 @@ find . -type f -exec chmod 0644 '{}' '+'
 # https://wiki.debian.org/ReproducibleBuilds/TimestampsInZip
 find . -exec touch --no-dereference "--date=${mtime}" '{}' '+'
 
+# zip adds to an existing archive instead of replacing it
+rm -f "${output}"
+
 # include all files from the input dir via the prefix (mind the trailing /)
 find "${prefix}/" \
   `# sort files deterministically` \
