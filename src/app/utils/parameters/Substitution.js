@@ -93,6 +93,7 @@ export default class Substitution {
 			.map( ({ text, quoted }) => {
 				let arg = "";
 				let last = 0;
+				let valueStart = -1;
 				for ( const match of text.matchAll( reSubstitution ) ) {
 					const [ all, left, name, right ] = match;
 					const { index } = match;
@@ -109,9 +110,16 @@ export default class Substitution {
 					if ( !arg && value.startsWith( "-" ) ) {
 						value = ` ${value}`;
 					}
+					if ( valueStart === -1 && value ) { valueStart = arg.length; }
 					arg += `${value}${right || ""}`;
 				}
 				arg += text.slice( last );
+				// a value inside a long option name must not create an option
+				const eq = arg.indexOf( "=" );
+				const inName = eq === -1 || valueStart <= eq;
+				if ( arg.startsWith( "--" ) && valueStart !== -1 && inName ) {
+					arg = ` ${arg}`;
+				}
 
 				return arg || quoted ? shlexQuote( arg ) : null;
 			})

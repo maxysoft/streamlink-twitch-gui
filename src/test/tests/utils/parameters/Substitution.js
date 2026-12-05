@@ -246,4 +246,46 @@ test( "Values can't add player options", assert => {
 		"Keeps values after other text and options of the template"
 	);
 
+	for ( const template of [ "--{title} --foo", "--x{title}=1 --foo", "--{title}=1 --foo" ] ) {
+		for ( const value of [ "version", "version=1", "=x" ] ) {
+			const [ arg ] = shlexSplit( substitute( { title: value }, title, template, true ) );
+			assert.ok( !arg.startsWith( "-" ), `Placeholder in option name: ${template} ${value}` );
+		}
+	}
+
+});
+
+
+test( "Placeholders in option values keep options intact", assert => {
+
+	const name = new Substitution( "name", "name" );
+	const title = new Substitution( "title", "title" );
+	const context = { name: "a", title: "version=1" };
+
+	assert.deepEqual(
+		shlexSplit( substitute( context, [ name, title ], "--title={title} --foo", true ) ),
+		[ "--title=version=1", "--foo" ],
+		"Unquoted"
+	);
+	assert.deepEqual(
+		shlexSplit( substitute(
+			context,
+			[ name, title ],
+			"\"--force-media-title={name} - {title}\" \"--title=$>{name} - {title}\"",
+			true
+		) ),
+		[ "--force-media-title=a - version=1", "--title=$>a - version=1" ],
+		"Quoted"
+	);
+	assert.deepEqual(
+		shlexSplit( substitute(
+			context,
+			[ name, title ],
+			"--input-title-format \"{name} - {title}\"",
+			true
+		) ),
+		[ "--input-title-format", "a - version=1" ],
+		"Separate value"
+	);
+
 });
