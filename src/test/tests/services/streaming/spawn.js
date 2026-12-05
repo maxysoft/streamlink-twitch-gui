@@ -40,3 +40,48 @@ test( "Merge parameters and options", assert => {
 	spawn( execObj, [ "foo", "bar" ], { detached: true, env: { foo: "bar" } } );
 
 });
+
+
+test( "Redact secrets in the debug log", assert => {
+
+	const logDebugArgs = [];
+	const spawnArgs = [];
+	const params = [
+		"--twitch-api-header",
+		"Authorization=OAuth secret1",
+		"--twitch-api-header=Authorization=OAuth secret2",
+		"--http-cookie",
+		"secret3",
+		"--twitch-low-latency",
+		"--webbrowser-headless",
+		"true",
+		"twitch.tv/foo"
+	];
+
+	const spawn = spawnInjector({
+		"./logger": {
+			logDebug: ( ...args ) => logDebugArgs.push( args )
+		},
+		"utils/node/child_process/spawn": ( ...args ) => spawnArgs.push( args )
+	})[ "default" ];
+
+	spawn( new ExecObj( "foo" ), params );
+
+	assert.deepEqual(
+		logDebugArgs[0][1].params,
+		[
+			"--twitch-api-header",
+			"<redacted>",
+			"--twitch-api-header=<redacted>",
+			"--http-cookie",
+			"<redacted>",
+			"--twitch-low-latency",
+			"--webbrowser-headless",
+			"true",
+			"twitch.tv/foo"
+		],
+		"Logs redacted parameters"
+	);
+	assert.deepEqual( spawnArgs[0][1], params, "Spawns with the original parameters" );
+
+});

@@ -4,6 +4,20 @@ import spawn from "utils/node/child_process/spawn";
 
 const { assign } = Object;
 
+const reSecretParam = /^--?[\w-]*(?:header|token|auth|cookie|password)[\w-]*$/i;
+
+
+function redact( params ) {
+	return params.map( ( param, index ) => {
+		const [ name, ...value ] = String( param ).split( "=" );
+		if ( reSecretParam.test( name ) ) {
+			return value.length ? `${name}=<redacted>` : param;
+		}
+
+		return reSecretParam.test( params[ index - 1 ] ) ? "<redacted>" : param;
+	});
+}
+
 
 /**
  * @param {ExecObj} execObj
@@ -25,7 +39,7 @@ export default function( execObj, additonalParams = [], options = {} ) {
 
 	logDebug( "Spawning process", {
 		exec,
-		params,
+		params: redact( params ),
 		env
 	});
 
