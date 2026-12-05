@@ -11,7 +11,10 @@ export default class CacheItem {
 		try {
 			this.watcher = watch( this.data, listener );
 			this.watcher.on( "error", listener );
-		} catch ( e ) {}
+			return true;
+		} catch ( e ) {
+			return false;
+		}
 	}
 
 	unwatch() {

@@ -4,17 +4,20 @@ import spawn from "utils/node/child_process/spawn";
 
 const { assign } = Object;
 
-const reSecretParam = /^--?[\w-]*(?:header|token|auth|cookie|password)[\w-]*$/i;
-const reSecretValue = /([^=]*(?:header|token|auth|cookie|password)[^=]*=)[\s\S]*/i;
+const secretWords = "header|token|auth|cookie|password|secret|query-param|api-?key";
+const reSecretParam = new RegExp( `^--?[\\w-]*(?:${secretWords})[\\w-]*$`, "i" );
+const reSecretValue = new RegExp( `([^=]*(?:${secretWords})[^=]*=)[\\s\\S]*`, "i" );
 const reUserInfo    = /\/\/[^/@\s]*@/g;
+const reUrlQuery    = /(\bhttps?:\/\/[^?\s]*)\?\S*/gi;
 
 
-function redact( params ) {
+export function redact( params ) {
 	return params.map( ( param, index ) => reSecretParam.test( params[ index - 1 ] )
 		? "<redacted>"
 		: String( param )
 			.replace( reSecretValue, "$1<redacted>" )
 			.replace( reUserInfo, "//***@" )
+			.replace( reUrlQuery, "$1?<redacted>" )
 	);
 }
 
@@ -40,7 +43,7 @@ export default function( execObj, additonalParams = [], options = {} ) {
 	logDebug( "Spawning process", {
 		exec,
 		params: redact( params ),
-		env
+		env: env && Object.keys( env )
 	});
 
 	return spawn( exec, params, options );

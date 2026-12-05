@@ -173,21 +173,39 @@ test( "Pythonscript shebang with arguments", async function( assert ) {
 
 	this.contents = {
 		"/file1": "#!/usr/bin/python3 -sP\n",
-		"/file2": "#!/usr/bin/env -S python3 -s -E\n"
+		"/file2": "#!/usr/bin/env -S python3 -s -E\n",
+		"/file3": "#!/usr/bin/python3 -sP \r\n",
+		"/wrapper": "#!/bin/bash\nPYTHONPATH=\"foobar\" exec \"/file1\" \"$@\"\n"
 	};
 
 	const subject = this.subject();
+	const conf = { exec: "exec", fallback: "/fallback" };
 	this.whichFallbackStub.callsFake( async exec => exec );
 
-	assert.strictEqual(
-		( await subject( "/file1", { exec: "exec", fallback: "/fallback" } ) ).exec,
-		"/usr/bin/python3",
-		"Ignores the arguments of an explicit interpreter"
+	assert.propEqual(
+		await subject( "/file1", conf ),
+		{ exec: "/usr/bin/python3", params: [ "-sP", "/file1" ], env: null },
+		"Keeps the arguments of an explicit interpreter"
 	);
-	assert.strictEqual(
-		( await subject( "/file2", { exec: "exec", fallback: "/fallback" } ) ).exec,
-		"python3",
-		"Ignores the arguments of an env interpreter"
+	assert.propEqual(
+		await subject( "/file2", conf ),
+		{ exec: "python3", params: [ "-s", "-E", "/file2" ], env: null },
+		"Keeps the arguments of an env interpreter"
+	);
+	assert.propEqual(
+		await subject( "/file3", conf ),
+		{ exec: "/usr/bin/python3", params: [ "-sP", "/file3" ], env: null },
+		"Ignores trailing whitespace"
+	);
+	assert.propEqual(
+		await subject( "/wrapper", conf ),
+		{ exec: "/usr/bin/python3", params: [ "-sP", "/file1" ], env: { PYTHONPATH: "foobar" } },
+		"Keeps the arguments of the interpreter of a bash wrapper script's python script"
+	);
+	assert.propEqual(
+		await subject( "/file1", conf, "/custom/exec" ),
+		{ exec: "/usr/bin/python3", params: null, env: null },
+		"Doesn't add the arguments if a custom exec is set"
 	);
 
 });

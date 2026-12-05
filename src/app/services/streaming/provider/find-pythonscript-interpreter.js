@@ -5,8 +5,8 @@ import { isWin } from "utils/node/platform";
 import { basename, dirname } from "path";
 
 
-const reShebangEnv = /^#!\/usr\/bin\/env\s+(?:-S\s+)?(['"]?)(\S+)\1(?:\s+-\S*)*$/;
-const reShebangExpl = /^#!(['"]?)(.+?)\1(?:\s+-\S*)*$/;
+const reShebangEnv = /^#!\/usr\/bin\/env\s+(?:-S\s+)?(['"]?)(\S+)\1((?:\s+-\S*)*)$/;
+const reShebangExpl = /^#!(['"]?)(.+?)\1((?:\s+-\S*)*)$/;
 const reBashWrapperScript = /^(PYTHONPATH)="([^"]+)"\s+exec\s+"([^"]+)"\s+"\$@"\s*$/;
 
 
@@ -25,11 +25,13 @@ export default async function findPythonscriptInterpreter(
 	noRecursion
 ) {
 	let isBashWrapperScript = false;
+	let flags = [];
 	function validate( line, index ) {
 		if ( index === 0 ) {
-			const matchEnv = reShebangEnv.exec( line );
-			const matchExpl = reShebangExpl.exec( line );
-			const shebang = ( matchEnv && matchEnv[2] || matchExpl && matchExpl[2] || "" ).trim();
+			line = line.trim();
+			const match = reShebangEnv.exec( line ) || reShebangExpl.exec( line ) || [];
+			const shebang = ( match[2] || "" ).trim();
+			flags = match[3] && match[3].match( /\S+/g ) || [];
 			if ( shebang ) {
 				if ( !shebang.endsWith( "bash" ) ) {
 					return shebang;
@@ -55,14 +57,14 @@ export default async function findPythonscriptInterpreter(
 		const [ , envVarName, pythonPaths, pythonscript ] = wrapperData;
 		const env = { [ envVarName ]: pythonPaths };
 		// now parse the real python script
-		const { exec } = await findPythonscriptInterpreter(
+		const { exec, params } = await findPythonscriptInterpreter(
 			pythonscript,
 			providerConfData,
 			providerUserDataExec,
 			true
 		);
 
-		return new ExecObj( exec, [ pythonscript ], env );
+		return new ExecObj( exec, params || [ pythonscript ], env );
 
 	} else if ( shebang ) {
 		let exec;
@@ -85,7 +87,9 @@ export default async function findPythonscriptInterpreter(
 			}
 		}
 
-		return new ExecObj( exec );
+		const params = flags.length && !providerUserDataExec ? [ ...flags, file ] : null;
+
+		return new ExecObj( exec, params );
 
 	} else if ( providerUserDataExec ) {
 		// malformed python script, but custom provider exec

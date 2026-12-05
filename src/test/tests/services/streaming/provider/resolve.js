@@ -8,6 +8,7 @@ import ExecObj from "services/streaming/exec-obj";
 
 const stream = {};
 const isFile = () => {};
+const logData = ( provider, { exec, pythonscript } ) => ({ provider, exec, pythonscript });
 
 
 module( "services/streaming/provider/resolve", {
@@ -138,7 +139,7 @@ test( "Invalid streaming provider", async function( assert ) {
 test( "Missing executable name for streaming provider", async function( assert ) {
 
 	let resolveProvider;
-	const providerUserData = {};
+	const providerUserData = { params: "--http-cookie secret" };
 
 	this.config = {
 		[ this.provider ]: {
@@ -160,7 +161,7 @@ test( "Missing executable name for streaming provider", async function( assert )
 	assert.notOk( this.setProviderCacheStub.called, "Doesn't set provider cache" );
 	assert.propEqual(
 		this.logDebugSpy.args,
-		[[ "Resolving streaming provider", { provider: this.provider, providerUserData } ]],
+		[[ "Resolving streaming provider", logData( this.provider, providerUserData ) ]],
 		"Logs provider name and user data"
 	);
 
@@ -190,7 +191,7 @@ test( "Missing executable name for streaming provider", async function( assert )
 	assert.notOk( this.setProviderCacheStub.called, "Doesn't set provider cache" );
 	assert.propEqual(
 		this.logDebugSpy.args,
-		[[ "Resolving streaming provider", { provider: this.provider, providerUserData } ]],
+		[[ "Resolving streaming provider", logData( this.provider, providerUserData ) ]],
 		"Logs provider name and user data"
 	);
 
@@ -229,7 +230,7 @@ test( "Missing python script for streaming provider", async function( assert ) {
 	assert.notOk( this.setProviderCacheStub.called, "Doesn't set provider cache" );
 	assert.propEqual(
 		this.logDebugSpy.args,
-		[[ "Resolving streaming provider", { provider: this.provider, providerUserData } ]],
+		[[ "Resolving streaming provider", logData( this.provider, providerUserData ) ]],
 		"Logs provider name and user data"
 	);
 
@@ -263,7 +264,7 @@ test( "Missing python script for streaming provider", async function( assert ) {
 	assert.notOk( this.setProviderCacheStub.called, "Doesn't set provider cache" );
 	assert.propEqual(
 		this.logDebugSpy.args,
-		[[ "Resolving streaming provider", { provider: this.provider, providerUserData } ]],
+		[[ "Resolving streaming provider", logData( this.provider, providerUserData ) ]],
 		"Logs provider name and user data"
 	);
 
@@ -319,7 +320,7 @@ test( "Standalone - Default exec", async function( assert ) {
 	assert.notOk( this.setProviderCacheStub.called, "Doesn't set provider cache" );
 	assert.propEqual(
 		this.logDebugSpy.args,
-		[[ "Resolving streaming provider", { provider: this.provider, providerUserData } ]],
+		[[ "Resolving streaming provider", logData( this.provider, providerUserData ) ]],
 		"Logs provider name and user data"
 	);
 
@@ -366,7 +367,7 @@ test( "Standalone - Default exec", async function( assert ) {
 	assert.propEqual(
 		this.logDebugSpy.args,
 		[
-			[ "Resolving streaming provider", { provider: this.provider, providerUserData } ],
+			[ "Resolving streaming provider", logData( this.provider, providerUserData ) ],
 			[ "Found streaming provider", expected ],
 			[ "Validated streaming provider", expected ]
 		],
@@ -423,7 +424,7 @@ test( "Standalone - Custom exec", async function( assert ) {
 	assert.notOk( this.setProviderCacheStub.called, "Doesn't set provider cache" );
 	assert.propEqual(
 		this.logDebugSpy.args,
-		[[ "Resolving streaming provider", { provider: this.provider, providerUserData } ]],
+		[[ "Resolving streaming provider", logData( this.provider, providerUserData ) ]],
 		"Logs provider name and user data"
 	);
 
@@ -468,7 +469,7 @@ test( "Standalone - Custom exec", async function( assert ) {
 	assert.propEqual(
 		this.logDebugSpy.args,
 		[
-			[ "Resolving streaming provider", { provider: this.provider, providerUserData } ],
+			[ "Resolving streaming provider", logData( this.provider, providerUserData ) ],
 			[ "Found streaming provider", expected ],
 			[ "Validated streaming provider", expected ]
 		],
@@ -518,7 +519,7 @@ test( "Python - Invalid python script", async function( assert ) {
 	assert.notOk( this.setProviderCacheStub.called, "Doesn't set provider cache" );
 	assert.propEqual(
 		this.logDebugSpy.args,
-		[[ "Resolving streaming provider", { provider: this.provider, providerUserData } ]],
+		[[ "Resolving streaming provider", logData( this.provider, providerUserData ) ]],
 		"Logs provider name and user data"
 	);
 
@@ -562,7 +563,7 @@ test( "Python - Invalid python script", async function( assert ) {
 	assert.notOk( this.setProviderCacheStub.called, "Doesn't set provider cache" );
 	assert.propEqual(
 		this.logDebugSpy.args,
-		[[ "Resolving streaming provider", { provider: this.provider, providerUserData } ]],
+		[[ "Resolving streaming provider", logData( this.provider, providerUserData ) ]],
 		"Logs provider name and user data"
 	);
 
@@ -620,7 +621,7 @@ test( "Python - Default python exec/script", async function( assert ) {
 	assert.propEqual(
 		this.logDebugSpy.args,
 		[
-			[ "Resolving streaming provider", { provider: this.provider, providerUserData } ],
+			[ "Resolving streaming provider", logData( this.provider, providerUserData ) ],
 			[ "Found streaming provider", expected ],
 			[ "Validated streaming provider", expected ]
 		],
@@ -694,7 +695,7 @@ test( "Python - Custom python exec/script", async function( assert ) {
 	assert.propEqual(
 		this.logDebugSpy.args,
 		[
-			[ "Resolving streaming provider", { provider: this.provider, providerUserData } ],
+			[ "Resolving streaming provider", logData( this.provider, providerUserData ) ],
 			[ "Found streaming provider", expected ],
 			[ "Validated streaming provider", expected ]
 		],
@@ -748,7 +749,7 @@ test( "Python - Custom python exec/script", async function( assert ) {
 	assert.notOk( this.setProviderCacheStub.called, "Doesn't set provider cache" );
 	assert.propEqual(
 		this.logDebugSpy.args,
-		[[ "Resolving streaming provider", { provider: this.provider, providerUserData } ]],
+		[[ "Resolving streaming provider", logData( this.provider, providerUserData ) ]],
 		"Logs provider name and user data"
 	);
 
@@ -811,7 +812,7 @@ test( "Python - Bash wrapper script", async function( assert ) {
 	assert.propEqual(
 		this.logDebugSpy.args,
 		[
-			[ "Resolving streaming provider", { provider: this.provider, providerUserData } ],
+			[ "Resolving streaming provider", logData( this.provider, providerUserData ) ],
 			[ "Found streaming provider", expected ],
 			[ "Validated streaming provider", expected ]
 		],
@@ -870,7 +871,7 @@ test( "Provider validation", async function( assert ) {
 	assert.propEqual(
 		this.logDebugSpy.args,
 		[
-			[ "Resolving streaming provider", { provider: this.provider, providerUserData } ],
+			[ "Resolving streaming provider", logData( this.provider, providerUserData ) ],
 			[ "Found streaming provider", expected ]
 		],
 		"Logs provider name and user data, and logs resolved and validated data"

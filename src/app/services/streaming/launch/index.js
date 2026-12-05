@@ -1,7 +1,8 @@
-import { get, set, setProperties } from "@ember/object";
+import { set, setProperties } from "@ember/object";
 import { ExitCodeError, ExitSignalError } from "../errors";
 import isAborted from "../is-aborted";
-import spawn from "../spawn";
+import { logDebug } from "../logger";
+import spawn, { redact } from "../spawn";
 import { parameters } from "../provider/parameters";
 import parseError from "./parse-error";
 import StreamOutputBuffer from "utils/StreamOutputBuffer";
@@ -30,6 +31,8 @@ export default async function( stream, provider, player, onSuccess ) {
 		// the "watching" promise
 		// resolve once the user finishes watching and reject on any kind of error
 		await new Promise( ( resolve, reject ) => {
+			let playerStarted;
+
 			function launch() {
 				// reset stream record
 				setProperties( stream, {
@@ -38,14 +41,14 @@ export default async function( stream, provider, player, onSuccess ) {
 					log: []
 				});
 
-				const spawnQuality = get( stream, "quality" );
 				const context = { stream, player };
 				const params = getParameters( context, parameters );
 
 				// spawn the process
 				child = spawn( provider, params, { detached: true } );
+				playerStarted = false;
 				const proc = child;
-				const onEnd = ( code, signal ) => onExit( proc, spawnQuality, code, signal );
+				const onEnd = ( code, signal ) => onExit( proc, code, signal );
 
 				proc.once( "error", reject );
 				proc.once( "close", onEnd );
@@ -61,7 +64,7 @@ export default async function( stream, provider, player, onSuccess ) {
 				stream.spawn = proc;
 			}
 
-			function onExit( proc, spawnQuality, code, signal ) {
+			function onExit( proc, code, signal ) {
 				// the child process has already been handled or replaced
 				if ( proc !== child ) { return; }
 
@@ -69,8 +72,7 @@ export default async function( stream, provider, player, onSuccess ) {
 				stream.spawn = child = null;
 
 				// quality has been changed
-				const currentQuality = get( stream, "quality" );
-				if ( spawnQuality !== currentQuality ) {
+				if ( proc.relaunch ) {
 					// launch again with new parameters
 					return launch();
 				}
@@ -95,6 +97,11 @@ export default async function( stream, provider, player, onSuccess ) {
 				line = line.replace( reReplace, "" );
 
 				const error = parseError( line );
+				// a player launched with --verbose-player writes its own output to stderr
+				if ( !error && playerStarted ) {
+					logDebug( "Player output", redact([ line ])[0] );
+					return;
+				}
 				logAndReject( line, error );
 			}
 
@@ -111,6 +118,7 @@ export default async function( stream, provider, player, onSuccess ) {
 
 				// succeed once player has been launched
 				if ( rePlayerStarted.test( line ) ) {
+					playerStarted = true;
 					onSuccess();
 				}
 			}

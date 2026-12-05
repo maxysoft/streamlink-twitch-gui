@@ -5,7 +5,8 @@ import { EventEmitter } from "events";
 
 import launchProviderInjector
 // eslint-disable-next-line max-len
-	from "inject-loader?../is-aborted&../spawn&../provider/parameters&./parse-error&utils/parameters/Parameter!services/streaming/launch";
+	from "inject-loader?../is-aborted&../logger&../spawn&../provider/parameters&./parse-error&utils/parameters/Parameter!services/streaming/launch";
+import { redact } from "services/streaming/spawn";
 import {
 	ExitCodeError,
 	ExitSignalError
@@ -26,6 +27,7 @@ module( "services/streaming/launch/index", {
 		this.parameters = [];
 
 		this.isAbortedSpy = sinon.spy();
+		this.logDebugSpy = sinon.spy();
 		this.pushLogSpy = sinon.spy();
 		this.killChildSpy = sinon.spy();
 
@@ -51,7 +53,10 @@ module( "services/streaming/launch/index", {
 				parameters: this.parameters
 			},
 			"../is-aborted": this.isAbortedSpy,
-			"../spawn": this.spawnStub,
+			"../logger": {
+				logDebug: this.logDebugSpy
+			},
+			"../spawn": Object.assign( this.spawnStub, { redact } ),
 			"utils/parameters/Parameter": {
 				getParameters: this.getParametersStub
 			}
@@ -288,6 +293,70 @@ test( "Stderr message", async function( assert ) {
 });
 
 
+test( "Stderr output after the player start", async function( assert ) {
+
+	this.parseErrorStub.callsFake( line => /^error: /.test( line ) ? new Error( line ) : null );
+
+	const stream = this.Stream.create();
+	const promise = this.launchProvider( stream, {}, {}, () => {} );
+
+	this.child.stdout.emit( "data", "[cli][info] Starting player: /foo\n" );
+	this.child.stderr.emit( "data", "foo\n" );
+	assert.propEqual(
+		this.logDebugSpy.args,
+		[[ "Player output", "foo" ]],
+		"Only logs unknown stderr lines once the player has started"
+	);
+
+	this.logDebugSpy.resetHistory();
+	this.child.stderr.emit( "data", "GET https://host/playlist.m3u8?sig=secret&token=secret\n" );
+	assert.propEqual(
+		this.logDebugSpy.args,
+		[[ "Player output", "GET https://host/playlist.m3u8?<redacted>" ]],
+		"Redacts URL queries in player output"
+	);
+
+	this.child.stderr.emit( "data", "error: bar\n" );
+	await assert.rejects(
+		promise,
+		new Error( "error: bar" ),
+		"Still rejects on known errors once the player has started"
+	);
+
+});
+
+
+test( "Stop during a pending relaunch", async function( assert ) {
+
+	const stream = this.Stream.create();
+	const promise = this.launchProvider( stream, {}, {}, () => {} );
+
+	this.child.relaunch = true;
+	this.child.relaunch = false;
+	this.child.emit( "close", null, "SIGTERM" );
+	await promise;
+	assert.strictEqual( this.spawnStub.callCount, 1, "Doesn't relaunch after a user stop" );
+
+});
+
+
+test( "Stderr output of a relaunched child before the player start", async function( assert ) {
+
+	const stream = this.Stream.create();
+	const promise = this.launchProvider( stream, {}, {}, () => {} );
+
+	this.child.stdout.emit( "data", "[cli][info] Starting player: /foo\n" );
+	this.child.stderr.emit( "data", "foo\n" );
+	assert.ok( this.logDebugSpy.calledOnce, "Logs stderr lines once the player has started" );
+
+	this.child.relaunch = true;
+	this.child.emit( "close", null, "SIGTERM" );
+	this.child.stderr.emit( "data", "bar\n" );
+	await assert.rejects( promise, new Error( "bar" ), "Rejects before the new player start" );
+
+});
+
+
 test( "Parameters", async function( assert ) {
 
 	const provider = {};
@@ -351,6 +420,7 @@ test( "Quality change", async function( assert ) {
 		quality: "bar",
 		isLaunching: false
 	});
+	this.child.relaunch = true;
 	this.child.emit( "close", 0 );
 	assert.notOk( get( stream, "isCompleted" ), "stream is not completed on first change" );
 	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the child object" );
@@ -362,6 +432,7 @@ test( "Quality change", async function( assert ) {
 		quality: "foo",
 		isLaunching: false
 	});
+	this.child.relaunch = true;
 	this.child.emit( "close", 0 );
 	assert.notOk( get( stream, "isCompleted" ), "stream is not completed on second change" );
 	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the child object" );
@@ -376,6 +447,29 @@ test( "Quality change", async function( assert ) {
 
 	assert.ok( this.isAbortedSpy.calledOnce, "Only checks once if user aborted launch earlier" );
 	assert.strictEqual( this.spawnStub.callCount, 3, "Has launched stream 3 times" );
+
+});
+
+
+test( "Quality toggled back before the exit", async function( assert ) {
+
+	const stream = this.Stream.create({ quality: "foo" });
+	const promise = this.launchProvider( stream, {}, {}, () => {} );
+	const oldChild = this.child;
+
+	setProperties( stream, { quality: "bar" } );
+	setProperties( stream, { quality: "foo" } );
+	oldChild.relaunch = true;
+	oldChild.emit( "close", null, "SIGTERM" );
+
+	assert.notOk( get( stream, "isCompleted" ), "stream is not completed" );
+	assert.notStrictEqual( this.child, oldChild, "Relaunches the marked child process" );
+	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the new child process" );
+
+	this.child.emit( "close", 0 );
+	await promise;
+
+	assert.strictEqual( this.spawnStub.callCount, 2, "Has launched stream 2 times" );
 
 });
 
@@ -433,7 +527,7 @@ test( "Events of a stale child process", async function( assert ) {
 	this.child.stderr.emit( "data", "foo\n" );
 	await assert.rejects( promise, new Error( "foo" ), "Rejects on stderr messages" );
 
-	setProperties( stream, { quality: "bar" } );
+	oldChild.relaunch = true;
 	oldChild.emit( "close", null, "SIGTERM" );
 
 	assert.strictEqual( this.spawnStub.callCount, 1, "Doesn't relaunch after the end" );
@@ -448,7 +542,7 @@ test( "Output of a stale child process", async function( assert ) {
 	const promise = this.launchProvider( stream, {}, {}, onSuccessSpy );
 	const oldChild = this.child;
 
-	setProperties( stream, { quality: "bar" } );
+	oldChild.relaunch = true;
 	oldChild.emit( "close", 0 );
 	oldChild.stdout.emit( "data", "[cli][info] Starting player: /foo\n" );
 	oldChild.stderr.emit( "data", "error: foo\n" );
