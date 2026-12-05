@@ -12,14 +12,14 @@
 |----|------|----------|---------|
 | D1 | `build/tasks/configs/nwjs.js` | HIGH | fixed, 058d2cfa: NW.js 0.121.0 (Chromium 158, Node 26.12.1) on every target, phase 1. Was 0.83.0, whose browser CVEs shipped with every build. |
 | D2 | `yarn.lock` (`jquery@3.3.1`, from `ember-source@3.7.1`) | MEDIUM | fixed, afe4dd33, phase 2: resolution `jquery ^3.7.1`. Was open: XSS advisories, fixed in 3.4.0/3.5.0. Bundled into the app. Reachable only where jQuery parses untrusted HTML. |
-| D3 | `package.json` (`bootstrap@3.3.1`) | LOW | open, partly fixed in phase 2 (afe4dd33, Bootstrap 3.4.1); GHSA-vxmc-5x29-h64v and GHSA-q58r-hwc8-rm9j have no fixed 3.x version. XSS advisories affect Bootstrap's JS plugins; the app uses its styles only. |
-| D4 | `yarn.lock` build-time deps | LOW | open, phase 2 (fca37e34) fixed `@babel/core`, `@babel/helpers`, `ajv`, `colord`, `diff`, `nanoid`, `path-to-regexp`, `yaml`. Remaining: GHSA-r683-j2x4-v87g (`node-fetch@^2.3.0` stub for ember-fetch), the babel-traverse, extract-zip, request, tough-cookie and uuid entries. Originally: `babel-traverse@6.26.0` (critical, no fix), `extract-zip@1.7.0`, `request@2.88.0`, `node-fetch@1.1.0`, `uuid@3.3.2`, `tough-cookie@2.4.3`, `nanoid@3.3.16`, `@babel/helpers@7.14.0`, `ajv`, `colord`, `diff`, `path-to-regexp`, `yaml`. Build and test tooling only, not shipped. |
+| D3 | `package.json` (`bootstrap@3.3.1`) | LOW | accepted, not reachable (styles only), `osv-scanner.toml` reason 0417aa01. Partly fixed in phase 2 (afe4dd33, Bootstrap 3.4.1); GHSA-vxmc-5x29-h64v and GHSA-q58r-hwc8-rm9j have no fixed 3.x version. XSS advisories affect Bootstrap's JS plugins; the app uses its styles only. |
+| D4 | `yarn.lock` build-time deps | LOW | open (no fix upstream, accepted with expiry), phase 2 (fca37e34) fixed `@babel/core`, `@babel/helpers`, `ajv`, `colord`, `diff`, `nanoid`, `path-to-regexp`, `yaml`. Remaining: GHSA-r683-j2x4-v87g (`node-fetch@^2.3.0` stub for ember-fetch), the babel-traverse, extract-zip, request, tough-cookie and uuid entries. Originally: `babel-traverse@6.26.0` (critical, no fix), `extract-zip@1.7.0`, `request@2.88.0`, `node-fetch@1.1.0`, `uuid@3.3.2`, `tough-cookie@2.4.3`, `nanoid@3.3.16`, `@babel/helpers@7.14.0`, `ajv`, `colord`, `diff`, `path-to-regexp`, `yaml`. Build and test tooling only, not shipped. |
 
 ## Supply chain gaps
 
 - Fixed: `ember-localstorage-adapter` is now pinned to commit `8fa257a5` (2b6197f7). It was a GitHub branch (`#update-ember-latest`).
 - Fixed: weekly `osv-scanner` workflow added (e194cdf6). CI had no scheduled job. Dependabot is configured.
-- Open: version 2.5.3 is unchanged since 2024-11-04 although dependency and toolchain bumps landed since then. `scripts/check-version.sh` now runs in CI (e194cdf6).
+- Fixed: version 2.5.3 was unchanged since 2024-11-04 although dependency and toolchain bumps landed. Versions are bumped every release since 2.6.0; now 2.7.0. `scripts/check-version.sh` now runs in CI (e194cdf6).
 
 ## Dependency scan
 
@@ -49,18 +49,18 @@
 | F3 | `scripts/test.sh:25` | MEDIUM (Jev) | Fable (LOW) | fixed, 773b85ef: mount-point dirs were root-owned on the host. `mkdir -p` before `docker run`. |
 | F4 | `scripts/test.Dockerfile:1` | LOW | Fable | fixed, e194cdf6: CONTRIBUTING claimed the same steps as CI while CI is Node 22. Doc now states Node 26.12.1. |
 | F5 | `.github/workflows/dependency-scan.yml:7` | LOW | Fable | fixed, e194cdf6: dependency scan had no `pull_request` trigger. Added. |
-| A1 | `scripts/test.sh:23-37` | LOW | Astra (arbiter ADJUST from MEDIUM; Jev LOW, fix-now 0.17) | deferred: workload runs as root in the container. A writable bind mount is not a sandbox whatever the uid, and `-u` breaks rootless. |
+| A1 | `scripts/test.sh:23-37` | LOW | Astra (arbiter ADJUST from MEDIUM; Jev LOW, fix-now 0.17) | fixed, b11bbcd9, f6f928c1, 97806089 (was deferred): `scripts/test.sh` now runs as the host uid on rootful Docker, with rootless detection. Was: workload runs as root in the container. A writable bind mount is not a sandbox whatever the uid, and `-u` breaks rootless. |
 | A2 | `scripts/test.sh:17,25-27` | MEDIUM | Astra (arbiter, Jev) | fixed, 773b85ef: lock was per checkout but `node_modules` volume shared. Lock `stgui-test.lock` now in the git common dir, per-checkout volume `stg-node-modules-<hash>`, timeout message added. Jev fix-now 0.35 unsettled; Astra fix_now 0.99, per-checkout 0.97. |
 | A3 | `.github/workflows/main.yml` | LOW | Astra | fixed, c372b9a6: pre-existing test job had no explicit token permissions. Now `permissions: contents: read`. Jev 0.55 unsettled; Astra fix_now 0.95. |
-| A4 | `scripts/test.Dockerfile` | LOW | Astra | deferred: apt packages not snapshot-pinned. Local test image only, base pinned by digest. Jev fix-now 0.25. |
+| A4 | `scripts/test.Dockerfile` | LOW | Astra | fixed, 80d64ef1 (was deferred): apt packages are pinned to a snapshot. Was: apt packages not snapshot-pinned. Local test image only, base pinned by digest. Jev fix-now 0.25. |
 
 Verification:
 
 - `scripts/test.sh` (Docker, `node:26.12.1-bookworm`) after fixes: frozen-lockfile install on a fresh volume, 3835 assertions passed, `webpack:i18n` and `webpack:prod` done, 64 s.
 - `scripts/check-version.sh`: exit 0. Exit 1 with version changed to 9.9.9 (non-vacuous).
 
-Open items: A1, A4, P1-5, D2-D4. CI workflows in the fork run only after Actions are enabled in the fork settings.
-
+Open items: A1, A4, P1-5, D2-D4. CI workflows in the fork run only after Actions are enabled in the fork settings. Update 2026-12-05: A1, A4, P1-5 fixed in Round 9.
+ Update 2026-12-05: A1, A4, P1-5 fixed in Round 9.
 ## Round 4 (2026-11-30): phase 1 upgrade
 
 - Baseline: `e9df38d4`
@@ -74,15 +74,15 @@ Open items: A1, A4, P1-5, D2-D4. CI workflows in the fork run only after Actions
 | P1-2 | `build/tasks/configs/nwjs.js:27` | LOW | Fable | rejected-noise: `dl.nwjs.io` serves `win-ia32` and `osx-x64` for 0.121.0. Only `linux-ia32` is missing (dropped by user decision). |
 | P1-3 | `CHANGELOG.md:4` | LOW | Opus | fixed, ac1ac9da: release, changelog and bugs URLs, `update.json` namespace and v2.6.0 compare links now point at the fork. User decision. |
 | P1-4 | `CHANGELOG.md:6` | MEDIUM (Jev) | Opus (LOW) | fixed, 6cccf430: entry now states macOS 13 as the new minimum (Chromium 158). Jev MEDIUM 0.85, fix-now 0.81. |
-| P1-5 | `src/app/utils/node/http/HttpServer.js:45` | LOW (Jev) | Opus | deferred: pre-existing, `listen( port )` binds all interfaces. Worst case aborts sign-in (state blocks token injection). Planned fix: reject non-loopback `req.socket.remoteAddress` in `handleRequest`. Jev fix-now 0.38. |
+| P1-5 | `src/app/utils/node/http/HttpServer.js:45` | LOW (Jev) | Opus | fixed, c7c09a8e, ab7141f6, 50467249 (was deferred): loopback-only bind, listen confirmed before the browser opens, `::1` bind errors other than missing IPv6 fail closed. Was: pre-existing, `listen( port )` binds all interfaces. Worst case aborts sign-in (state blocks token injection). Planned fix: reject non-loopback `req.socket.remoteAddress` in `handleRequest`. Jev fix-now 0.38. |
 | P1-6 | `src/app/utils/node/http/getRedirected.js` | LOW (Jev) | Astra | fixed, e231f73f: `getRedirected` followed https to http redirects. Only caller is the notification icon download. Jev LOW 0.94, fix-now 0.52. Astra final look: closed. |
 
 Verification:
 
 - Full `scripts/test.sh`: 3842 assertions green, no deprecation warnings.
 
-Open items: A1, A4, P1-5, D2-D4.
-
+Open items: A1, A4, P1-5, D2-D4. Update 2026-12-05: A1, A4, P1-5 fixed in Round 9.
+ Update 2026-12-05: A1, A4, P1-5 fixed in Round 9.
 Not checked:
 
 - NW1 mode (`--disable-features=nw2`, `src/app/package.json`) on 0.121.0.
@@ -124,8 +124,8 @@ Verification:
 
 UI check: no browser run (NW.js app). The built `vendor.css` diff was reviewed: only Bootstrap rules changed (58 new glyphicons, button state rules, `.modal-backdrop` fixed, `visibility` dropped from `.hidden`, `.tab-pane`, `.navbar-collapse`, and others). The app uses its own modals and none of the other changed components. `main.css` is identical.
 
-Open items: A1, A4, P1-5, D3, D4, plus:
-
+Open items: A1, A4, P1-5 (fixed in Round 9), D3, D4, plus:
+ Update 2026-12-05: A1, A4, P1-5 fixed in Round 9.
 - Real GitHub asset upload with built-in fetch is not tested against GitHub.
 - Manual desktop smoke test still needed (also covers the Bootstrap 3.4.1 CSS).
 - Still open from phase 1: fork release job condition (`.github/workflows/main.yml:74`), `v2.6.0` and `v2.6.1` tags, NW1 mode.
@@ -167,8 +167,8 @@ Verification:
 - `scripts/check-version.sh`: exit 0 (2.6.2). `yarn check --integrity`: folder in sync.
 - P3-6 proved with old code + new tests (fails) and fixed code (passes).
 
-Open items: A1, A4, P1-5, D3, D4, plus:
-
+Open items: A1, A4, P1-5 (fixed in Round 9), D3, D4, plus:
+ Update 2026-12-05: A1, A4, P1-5 fixed in Round 9.
 - Roboto 0.10 fonts not checked visually in the app.
 - yarn marks `eslint` 9.39.5 as no longer supported. ESLint 10 needs Babel 8, which Ember 3.x blocks.
 - `radio-buttons/styles.less:22` Less extend warning remains.
@@ -189,12 +189,12 @@ Open items: A1, A4, P1-5, D3, D4, plus:
 |----|-----------|-----------|-----------|---------|
 | R7-1 | `yarn.lock` (yauzl 2.10.0 via extract-zip 1.7.0) | HIGH | CI run of tag `v2.6.2` | fixed, `99597bc0`: unpacking `nwjs-v0.121.0-win-ia32.zip` stalls at the 2nd entry on Node 26. The event loop empties, so `dist:all` exits 0 with nothing built. Reproduced in Docker; extract-zip 2.0.1 on yauzl 2.10 stalls too, yauzl 3.4.0 unpacks all 477 entries. |
 | R7-2 | `build/tasks/common/deploy/github.js:15` | MEDIUM | main session | fixed, `2d4b01c1`: deploy published release `v2.6.2` with zero assets. Now requires the `-checksums.txt` file, which `dist:all` writes last (guard widened from "empty list" per Fable finding). |
-| R7-3 | `build/tasks/common/deploy/github.js:47` | LOW | Fable | deferred: pre-existing, `getDistFileStreams` silently skips non-regular or unreadable files. |
+| R7-3 | `build/tasks/common/deploy/github.js:47` | LOW | Fable | fixed, afab39f8 (was deferred): pre-existing, `getDistFileStreams` silently skips non-regular or unreadable files. |
 | R7-4 | `build/tasks/configs/appimage.js:6` | HIGH | CI run of tag `v2.6.3` | fixed, `53d97a0d`: pinned `appimage-buildenv-x86_64` digest pruned upstream (`manifest unknown`). All remaining tags are AlmaLinux 8 without `appimagetool`; the AppImage is now `mksquashfs -comp zstd` + the image's type 2 runtime, as upstream streamlink does. |
 | R7-5 | `build/tasks/configs/appimage.js:10` | MEDIUM | Fable | fixed, `53d97a0d`: the libatomic dependency named a live-repo version. A bare name also upgrades (`best=True`), so it now names the preinstalled `libatomic-8.5.0-29.el8_10.alma.1`, covered by the image digest. |
 | R7-6 | `build/resources/appimage/build.sh:111` | LOW | Fable | fixed, `53d97a0d`: `appimagetool` wrote `X-AppImage-Version`; now in the desktop file directly. |
 | R7-7 | `build/resources/appimage/build-docker.sh:55` | LOW | Fable | won't fix: zstd squashfs can't be read by tools that only read gzip images. The image's mksquashfs has no gzip. Noted in the CHANGELOG. |
-| R7-8 | `build/resources/appimage/build-docker.sh:43` | LOW | Fable | deferred: pre-existing, the license loop finds no files for el8 libatomic. GCC runtime licenses exist in the image under `/usr/share/licenses/libgcc/`. |
+| R7-8 | `build/resources/appimage/build-docker.sh:43` | LOW | Fable | fixed, 16221b16 (was deferred): pre-existing, the license loop finds no files for el8 libatomic. GCC runtime licenses exist in the image under `/usr/share/licenses/libgcc/`. |
 
 Verification (Docker, Node 26.12.1):
 
@@ -204,7 +204,7 @@ Verification (Docker, Node 26.12.1):
 - `osv-scanner` v2.7.1 (pinned digest) on `yarn.lock`: no issues found, 10 filtered.
 - AppImage: real `build.sh` with the new digest, rc=0. The AppImage unpacks with `--appimage-extract`, has magic `41 49 02`, `X-AppImage-Version=v2.6.4`, bundled `libatomic.so.1` identical to the image's preinstalled copy, and 0 missing libs under `ldd`. `appstreamcli validate-tree` passed; `appstream-util` was stubbed locally (CI installs it). Fable: `mksquashfs` output is byte-identical across runs with `SOURCE_DATE_EPOCH`.
 
-Open: the empty `v2.6.2` GitHub release was deleted (tag kept). `get-dependencies.sh` still uses yum-utils `repoquery` flags. The Windows packaging with Wine and the asset upload run only on CI: the `v2.6.3` run built every package and both installers before failing at the AppImage.
+Open: the empty `v2.6.2` GitHub release was deleted (tag kept). `get-dependencies.sh` still uses yum-utils `repoquery` flags. Fixed 2026-12-05: `get-dependencies.sh` repoquery flags (cce9c4ce), R7-3 (afab39f8), R7-8 (16221b16). The Windows packaging with Wine and the asset upload run only on CI: the `v2.6.3` run built every package and both installers before failing at the AppImage.
 
 ## Round 8 (2026-12-05): whole-repo code audit (ponytail-audit)
 
@@ -215,70 +215,142 @@ Open: the empty `v2.6.2` GitHub release was deleted (tag kept). `get-dependencie
 
 | id | path:line | final sev | raised by | report # | outcome |
 |----|-----------|-----------|-----------|----------|---------|
-| E1 | `src/app/utils/parameters/Substitution.js:9` | CRITICAL | exec Opus+Fable; Astra HIGH | 1 | open: Stream title (set by any streamer) injects extra media-player options. |
-| E2 | `src/app/services/streaming/launch/index.js:109` | MEDIUM | exec Opus+Fable | 9 | open: onStreamSuccess runs again after every quality change. |
-| E3 | `src/app/ui/components/modal/modal-streaming/component.js:132` | MEDIUM | exec Opus+Fable | 10 | open: Double-click Restart (or Enter twice) during ~1 s re-validation launches two streamlink+player pairs. |
-| E4 | `src/app/services/streaming/service.js:318` | MEDIUM | exec Fable | 9 | open: refreshStream timer chain started per success and never cancelled (N quality changes -> N+1 reloads.... |
-| E5 | `src/app/utils/StreamOutputBuffer.js:25` | LOW (arbiter + Jev) | exec Fable+Opus | - | open: Size limit checked on buffer+whole chunk before splitting. |
-| E6 | `src/app/services/streaming/cache/item.js:11` | MEDIUM | exec Fable+Opus | 5 | open: fs.watch() throws synchronously outside any try (ENOSPC when inotify watches run out, ENOENT for a.... |
-| E7 | `src/app/services/streaming/service.js:140` | LOW | exec Fable | 9 | merged into E2/E4 (arbiter: test gap, not separate bug): Stream launch flow (launchStream, onStreamSuccess, onStreamEnd, refreshStream) has 1% test coverage. |
-| E8 | `src/app/utils/node/fs/download.js:42` | MEDIUM | exec Opus+Fable, net-data Opus+Fable | 15 | open: When the HTTP request fails, finally throws TypeError (incomingMessage undefined) that hides the real error. |
-| E9 | `src/app/services/chat/service.js:86` | MEDIUM | exec Opus+Fable | 12 | open: A rejected chat-provider setup promise stays cached until settings change. |
-| E10 | `src/app/utils/node/fs/which.js:18` | LOW | exec Opus+Fable | - | open: Windows paths typed with forward slashes are not found. |
-| E11 | `src/app/services/streaming/provider/find-pythonscript-interpreter.js:9` | MEDIUM | exec Opus+Fable | - | open: Shebang with arguments (Fedora '#!/usr/bin/python3 -sP') is not parsed. |
-| E12 | `src/app/services/streaming/launch/index.js:50` | MEDIUM | exec Fable | - | open: Listens to 'exit' not 'close' (last output lines can be lost). |
-| E13 | `src/app/init/instance-initializers/nwjs/parameters.js:77` | LOW | exec Fable | - | open: --launch CLI parameter. |
-| E14 | `src/app/utils/getStreamFromUrl.js:1` | MEDIUM | exec Fable | - | open: Twitch URLs with a query string or trailing slash are not recognised as channels. |
-| E15 | `src/app/services/streaming/errors.js:53` | LOW | exec Fable | 19 | open: Dead code. |
-| E16 | `src/app/utils/parameters/Substitution.js:11` | LOW | exec Fable | - | open: Unquoted-token escape /./g works per UTF-16 unit and splits emoji surrogate pairs in titles. |
-| E17 | `src/app/services/streaming/spawn.js:26` | HIGH per Jev 0.74 / LOW per Astra 0.98; main verified the app never passes the token itself (only user-added custom params) and debug level is default only in debug builds | exec Opus; Astra LOW | 18 | open: Debug log writes full argv, including an OAuth token the user put in custom --twitch-api-header. |
-| E18 | `src/app/services/streaming/provider/validate.js:72` | MEDIUM | exec Opus | - | open: Any extra stderr line (e.g. |
-| N1 | `src/app/ui/routes/team/info/template.hbs:3` | CRITICAL | net-data Opus+Fable; Astra HIGH | 2 | open: Twitch team 'info' HTML (written by team owners) rendered raw with {{{ }}} in the.... |
-| N2 | `src/app/services/nwjs.js:67` | HIGH | net-data Opus+Fable, ui Fable; Astra MEDIUM | 3 | open: openBrowser passes any URL scheme to Shell.openExternal. |
-| N3 | `src/app/ui/routes/team/members/route.js:30` | MEDIUM | net-data Opus+Fable | 8 | open: .filter(Boolean) runs on promises, not results. |
-| N4 | `src/app/services/notification/polling.js:130` | MEDIUM | net-data Opus+Fable | 6 | open: After 3 failed polls reset() clears the notification cache. |
-| N5 | `src/app/services/notification/dispatch.js:42` | MEDIUM | net-data Opus+Fable | 7 | open: One failed user load or icon download rejects Promise.all. |
-| N6 | `src/app/services/auth/service.js:183` | LOW (Jev 0.49 weak; arbiter + Astra LOW) | net-data Opus+Fable; Astra LOW | - | open: Token never validated (oauth2/validate) at start or hourly, no 401 handling. |
-| N7 | `src/app/utils/node/http/HttpServer.js:43` | MEDIUM | net-data Opus+Fable | - | open: No server 'error' listener. |
-| N8 | `src/app/services/auth/service.js:101` | MEDIUM | net-data Opus+Fable | - | open: 1 s socket timeout closes the /token connection while the app waits for Twitch. |
-| N9 | `src/app/services/notification/polling.js:49` | MEDIUM | net-data Opus+Fable | - | open: Pause/unpause while a poll request runs starts a second polling loop for the rest of.... |
-| N10 | `src/app/services/auth/service.js:193` | LOW (Jev weak; both reviewers LOW) | net-data Opus+Fable | - | open: Manual token login skips the scope check but stores the full expected scope list as.... |
-| N11 | `src/app/services/auth/service.js:85` | LOW (Jev weak) | net-data Fable | - | open: Sign-out does not revoke the token at Twitch. |
-| N12 | `src/app/services/auth/service.js:116` | LOW (Jev weak; same root as P1-5) | net-data Opus | - | open: Any web page in the user's browser can send /token with a wrong state and.... |
-| N13 | `src/app/utils/linkparser.js:157` | LOW | net-data Opus | - | open: After a match that is not a real domain (e.g. |
-| N14 | `src/app/services/notification/polling.js:174` | MEDIUM | net-data Fable | - | open: Pagination stops at a short page even when Helix returns a cursor. |
-| N15 | `src/app/utils/linkparser.js:2` | LOW | net-data Fable | 20 | open: punycode npm dependency replaceable by Node url.domainToUnicode. |
-| N16 | `src/app/utils/node/fs/download.js:28` | LOW | net-data Opus | - | open: 'unpipe' listener on the wrong stream never fires (dead). |
-| U1 | `src/app/ui/components/selectable-text/component.js:29` | MEDIUM | ui Fable | 11 | open: 'Copy selection' context menu never copies. |
-| U3 | `src/app/ui/routes/-mixins/routes/infinite-scroll/index.js:154` | MEDIUM | ui Fable | - | open: Stale in-flight page fetch after refresh or new search overwrites pagination cursor, hasFetchedAll, isFetching of.... |
-| U4 | `src/app/init/instance-initializers/nwjs/window.js:14` | LOW | ui Fable | - | open: Screen list cached at module load. |
-| U5 | `src/app/init/instance-initializers/nwjs/window.js:124` | LOW | ui Fable | - | open: 'restore' after un-minimize saves maximized:false. |
-| U6 | `src/app/init/instance-initializers/nwjs/window.js:136` | LOW | ui Fable | - | open: displayBoundsChanged resets maximized (-8,-8 on Windows) or partly off-screen windows. |
-| U7 | `src/app/services/nwjs.js:79` | LOW | ui Fable | - | open: minimize() toggles taskbar state. |
-| U8 | `src/app/ui/routes/settings/channels/controller.js:33` | MEDIUM | ui Fable | - | open: Erased channel settings not removed from 'all'. |
-| U9 | `src/app/ui/components/quick/quick-bar/component.js:45` | MEDIUM | ui Fable | 17 | open: Misplaced paren. |
-| U10 | `src/app/ui/components/list/infinite-scroll/component.js:43` | LOW | ui Fable | - | open: _contentLength never raised. |
-| U11 | `src/app/ui/components/helper/-from-now.js:8` | MEDIUM | ui Fable | - | open: Timer not cleared on recompute. |
+| E1 | `src/app/utils/parameters/Substitution.js:9` | CRITICAL | exec Opus+Fable; Astra HIGH | 1 | fixed, e9d85c18, 2b96eb03: Stream title (set by any streamer) injects extra media-player options. |
+| E2 | `src/app/services/streaming/launch/index.js:109` | MEDIUM | exec Opus+Fable | 9 | fixed, 59850835, 01f00887, d305b3ed, 677cc96d: onStreamSuccess runs again after every quality change. |
+| E3 | `src/app/ui/components/modal/modal-streaming/component.js:132` | MEDIUM | exec Opus+Fable | 10 | fixed, 59850835, 01f00887: Double-click Restart (or Enter twice) during ~1 s re-validation launches two streamlink+player pairs. |
+| E4 | `src/app/services/streaming/service.js:318` | MEDIUM | exec Fable | 9 | fixed, 59850835, 01f00887: refreshStream timer chain started per success and never cancelled (N quality changes -> N+1 reloads.... |
+| E5 | `src/app/utils/StreamOutputBuffer.js:25` | LOW (arbiter + Jev) | exec Fable+Opus | - | fixed, c2a17fd6: Size limit checked on buffer+whole chunk before splitting. |
+| E6 | `src/app/services/streaming/cache/item.js:11` | MEDIUM | exec Fable+Opus | 5 | fixed, ee827cff: fs.watch() throws synchronously outside any try (ENOSPC when inotify watches run out, ENOENT for a.... |
+| E7 | `src/app/services/streaming/service.js:140` | LOW | exec Fable | 9 | merged into E2/E4, fixed with them, 59850835, 01f00887 (arbiter: test gap, not separate bug): Stream launch flow (launchStream, onStreamSuccess, onStreamEnd, refreshStream) has 1% test coverage. |
+| E8 | `src/app/utils/node/fs/download.js:42` | MEDIUM | exec Opus+Fable, net-data Opus+Fable | 15 | fixed, dc918593, bd308b93: When the HTTP request fails, finally throws TypeError (incomingMessage undefined) that hides the real error. |
+| E9 | `src/app/services/chat/service.js:86` | MEDIUM | exec Opus+Fable | 12 | fixed, fd6dadc8: A rejected chat-provider setup promise stays cached until settings change. |
+| E10 | `src/app/utils/node/fs/which.js:18` | LOW | exec Opus+Fable | - | fixed, f6c3e337: Windows paths typed with forward slashes are not found. |
+| E11 | `src/app/services/streaming/provider/find-pythonscript-interpreter.js:9` | MEDIUM | exec Opus+Fable | - | fixed, 99509184: Shebang with arguments (Fedora '#!/usr/bin/python3 -sP') is not parsed. |
+| E12 | `src/app/services/streaming/launch/index.js:50` | MEDIUM | exec Fable | - | fixed, 59850835, 01f00887: Listens to 'exit' not 'close' (last output lines can be lost). |
+| E13 | `src/app/init/instance-initializers/nwjs/parameters.js:77` | LOW | exec Fable | - | fixed, 0b31a5bc: --launch CLI parameter. |
+| E14 | `src/app/utils/getStreamFromUrl.js:1` | MEDIUM | exec Fable | - | fixed, 56c583c2: Twitch URLs with a query string or trailing slash are not recognised as channels. |
+| E15 | `src/app/services/streaming/errors.js:53` | LOW | exec Fable | 19 | fixed, 6419341a: Dead code. |
+| E16 | `src/app/utils/parameters/Substitution.js:11` | LOW | exec Fable | - | fixed, e9d85c18: Unquoted-token escape /./g works per UTF-16 unit and splits emoji surrogate pairs in titles. |
+| E17 | `src/app/services/streaming/spawn.js:26` | HIGH per Jev 0.74 / LOW per Astra 0.98; main verified the app never passes the token itself (only user-added custom params) and debug level is default only in debug builds | exec Opus; Astra LOW | 18 | fixed, 4d8bc448, ba643e3a: Debug log writes full argv, including an OAuth token the user put in custom --twitch-api-header. |
+| E18 | `src/app/services/streaming/provider/validate.js:72` | MEDIUM | exec Opus | - | fixed, c2a17fd6: Any extra stderr line (e.g. |
+| N1 | `src/app/ui/routes/team/info/template.hbs:3` | CRITICAL | net-data Opus+Fable; Astra HIGH | 2 | fixed, 500a8723, 04a5da0d: Twitch team 'info' HTML (written by team owners) rendered raw with {{{ }}} in the.... |
+| N2 | `src/app/services/nwjs.js:67` | HIGH | net-data Opus+Fable, ui Fable; Astra MEDIUM | 3 | fixed, e5af0a0e, 61a43d81: openBrowser passes any URL scheme to Shell.openExternal. |
+| N3 | `src/app/ui/routes/team/members/route.js:30` | MEDIUM | net-data Opus+Fable | 8 | fixed, 450997b0: .filter(Boolean) runs on promises, not results. |
+| N4 | `src/app/services/notification/polling.js:130` | MEDIUM | net-data Opus+Fable | 6 | fixed, 7cc29f9b, 2dc938cf: After 3 failed polls reset() clears the notification cache. |
+| N5 | `src/app/services/notification/dispatch.js:42` | MEDIUM | net-data Opus+Fable | 7 | fixed, 7cc29f9b, 2dc938cf: One failed user load or icon download rejects Promise.all. |
+| N6 | `src/app/services/auth/service.js:183` | LOW (Jev 0.49 weak; arbiter + Astra LOW) | net-data Opus+Fable; Astra LOW | - | fixed, c7c09a8e, ab7141f6, 6eb8e466: Token never validated (oauth2/validate) at start or hourly, no 401 handling. |
+| N7 | `src/app/utils/node/http/HttpServer.js:43` | MEDIUM | net-data Opus+Fable | - | fixed, c7c09a8e: No server 'error' listener. |
+| N8 | `src/app/services/auth/service.js:101` | MEDIUM | net-data Opus+Fable | - | fixed, c7c09a8e: 1 s socket timeout closes the /token connection while the app waits for Twitch. |
+| N9 | `src/app/services/notification/polling.js:49` | MEDIUM | net-data Opus+Fable | - | fixed, 7cc29f9b, 2dc938cf: Pause/unpause while a poll request runs starts a second polling loop for the rest of.... |
+| N10 | `src/app/services/auth/service.js:193` | LOW (Jev weak; both reviewers LOW) | net-data Opus+Fable | - | fixed, c7c09a8e: Manual token login skips the scope check but stores the full expected scope list as.... |
+| N11 | `src/app/services/auth/service.js:85` | LOW (Jev weak) | net-data Fable | - | fixed, c7c09a8e: Sign-out does not revoke the token at Twitch. |
+| N12 | `src/app/services/auth/service.js:116` | LOW (Jev weak; same root as P1-5) | net-data Opus | - | fixed, c7c09a8e: Any web page in the user's browser can send /token with a wrong state and.... |
+| N13 | `src/app/utils/linkparser.js:157` | LOW | net-data Opus | - | fixed, 53aa11f6: After a match that is not a real domain (e.g. |
+| N14 | `src/app/services/notification/polling.js:174` | MEDIUM | net-data Fable | - | fixed, 7cc29f9b, 2dc938cf: Pagination stops at a short page even when Helix returns a cursor. |
+| N15 | `src/app/utils/linkparser.js:2` | LOW | net-data Fable | 20 | fixed, 4909ea0f: punycode npm dependency replaceable by Node url.domainToUnicode. |
+| N16 | `src/app/utils/node/fs/download.js:28` | LOW | net-data Opus | - | fixed, 6419341a: 'unpipe' listener on the wrong stream never fires (dead). |
+| U1 | `src/app/ui/components/selectable-text/component.js:29` | MEDIUM | ui Fable | 11 | fixed, 652eae19: 'Copy selection' context menu never copies. |
+| U3 | `src/app/ui/routes/-mixins/routes/infinite-scroll/index.js:154` | MEDIUM | ui Fable | - | fixed, b6b19b66, 2f21a6ee, 2a088e7c: Stale in-flight page fetch after refresh or new search overwrites pagination cursor, hasFetchedAll, isFetching of.... |
+| U4 | `src/app/init/instance-initializers/nwjs/window.js:14` | LOW | ui Fable | - | fixed, 08e2e464, c50b5ec8, a5de4cd0, 64bc1de6, a324fa28: Screen list cached at module load. |
+| U5 | `src/app/init/instance-initializers/nwjs/window.js:124` | LOW | ui Fable | - | fixed, 08e2e464, c50b5ec8: 'restore' after un-minimize saves maximized:false. |
+| U6 | `src/app/init/instance-initializers/nwjs/window.js:136` | LOW | ui Fable | - | fixed, 08e2e464, c50b5ec8: displayBoundsChanged resets maximized (-8,-8 on Windows) or partly off-screen windows. |
+| U7 | `src/app/services/nwjs.js:79` | LOW | ui Fable | - | fixed, e5af0a0e: minimize() toggles taskbar state. |
+| U8 | `src/app/ui/routes/settings/channels/controller.js:33` | MEDIUM | ui Fable | - | fixed, 3dcd888c: Erased channel settings not removed from 'all'. |
+| U9 | `src/app/ui/components/quick/quick-bar/component.js:45` | MEDIUM | ui Fable | 17 | fixed, f0a0c005: Misplaced paren. |
+| U10 | `src/app/ui/components/list/infinite-scroll/component.js:43` | LOW | ui Fable | - | fixed, 33a89239: _contentLength never raised. |
+| U11 | `src/app/ui/components/helper/-from-now.js:8` | MEDIUM | ui Fable | - | fixed, 1265a71c: Timer not cleared on recompute. |
 | U12 | `src/app/ui/routes/settings/languages/route.js:30` | LOW | ui Fable | - | rejected-noise: Ember Route.deactivate base hook is empty; Jev real 0.33: deactivate() lacks _super. |
-| U13 | `src/app/ui/routes/channel/settings/route.js:37` | MEDIUM | ui Fable | - | open: Window focus refresh pops the confirm modal on dirty edits. |
-| U14 | `src/app/init/instance-initializers/application.js:31` | LOW | ui Fable | - | open: Mouse back/forward uses e.buttons in mouseup (0 at release). |
-| U15 | `src/app/ui/components/helper/bool-and.js:4` | LOW | ui Fable | 19 | open: 7 unused template helpers. |
-| U16 | `src/app/ui/components/stream/stream-preview-image/component.js:70` | LOW | ui Fable | - | open: Click dispatch (launch/open) untested, 2% coverage. |
-| B1 | `build/tasks/common/deploy/github.js:71` | MEDIUM | build Fable | 13 | open: Release created published before uploads. |
-| B2 | `.github/workflows/main.yml:92` | MEDIUM (Astra MEDIUM, arbiter LOW, Jev MEDIUM 0.48 weak: disagreement shown to user) | build Fable; Astra MEDIUM | 14 | open: Release (and test) jobs use yarn install --pure-lockfile, which does not fail on yarn.lock drift. |
-| B3 | `.github/workflows/main.yml:81` | MEDIUM (Astra, folded with B2) | build Fable; Astra MEDIUM | 14 | open: Release job checkout keeps the contents:write token (no persist-credentials. |
-| B4 | `build/resources/installer/installer.nsi:63` | HIGH | build Fable; Astra MEDIUM | 4 | open: Installer finish page 'Launch' starts the app elevated. |
-| B5 | `build/tasks/configs/template.js:38` | LOW | build Fable | - | open: package.json homepage still upstream. |
-| B6 | `build/tasks/webpack/configurators/stylesheets-and-assets.js:94` | LOW | build Fable | - | open: arch === 'win32' never true. |
-| B7 | `build/resources/archive/zip.sh:48` | MEDIUM | build Fable | - | open: zip updates an existing archive. |
-| B8 | `build/resources/linux/add-menuitem.sh:20` | LOW | build Fable | - | open: Unquoted Exec= path. |
-| B9 | `.github/workflows/main.yml:89` | MEDIUM | build Fable | - | open: git show %ct on an annotated tag prints two lines and breaks GITHUB_ENV (current tags.... |
-| B10 | `.github/workflows/main.yml:93` | MEDIUM | build Fable | - | open: apt-get install without fresh apt-get update. |
-| B11 | `build/tasks/configs/deploy.js:15` | MEDIUM | build Fable | 16 | open; main verified CI step 'Version check' (main.yml:31-33) exits 1, against the warn-only version rule: Tag vs package.json version never compared before deploy. |
-| B12 | `build/tasks/webpack/configurators/code-quality.js:11` | LOW | build Fable | - | open: build/tasks/** and Gruntfile.js never linted. |
-| B13 | `build/tasks/custom/run.js:23` | LOW | build Fable | 19 | open; part rejected: clean:tmp_debug IS used by build:debug alias (aliases.yml:10): Dead. |
-| B14 | `build/tasks/webpack/configurators/nwjs.js:20` | LOW | build Fable | - | open: Dead webpack options. |
+| U13 | `src/app/ui/routes/channel/settings/route.js:37` | MEDIUM | ui Fable | - | fixed, a3b4e334: Window focus refresh pops the confirm modal on dirty edits. |
+| U14 | `src/app/init/instance-initializers/application.js:31` | LOW | ui Fable | - | fixed, ce8e0c36: Mouse back/forward uses e.buttons in mouseup (0 at release). |
+| U15 | `src/app/ui/components/helper/bool-and.js:4` | LOW | ui Fable | 19 | fixed, 7298a4dd: 7 unused template helpers. |
+| U16 | `src/app/ui/components/stream/stream-preview-image/component.js:70` | LOW | ui Fable | - | fixed, 205426b4: Click dispatch (launch/open) untested, 2% coverage. |
+| B1 | `build/tasks/common/deploy/github.js:71` | MEDIUM | build Fable | 13 | fixed, afab39f8, b53008eb, a5f0b1e8: Release created published before uploads. |
+| B2 | `.github/workflows/main.yml:92` | MEDIUM (Astra MEDIUM, arbiter LOW, Jev MEDIUM 0.48 weak: disagreement shown to user) | build Fable; Astra MEDIUM | 14 | fixed, b3f1b786, f03b9da8: Release (and test) jobs use yarn install --pure-lockfile, which does not fail on yarn.lock drift. |
+| B3 | `.github/workflows/main.yml:81` | MEDIUM (Astra, folded with B2) | build Fable; Astra MEDIUM | 14 | fixed, b3f1b786, f03b9da8: Release job checkout keeps the contents:write token (no persist-credentials. |
+| B4 | `build/resources/installer/installer.nsi:63` | HIGH | build Fable; Astra MEDIUM | 4 | fixed, 7f62cf0c: Installer finish page 'Launch' starts the app elevated. Over-the-shoulder UAC still elevated, see Round 9 D4. |
+| B5 | `build/tasks/configs/template.js:38` | LOW | build Fable | - | fixed, 75d99c0c: package.json homepage still upstream. |
+| B6 | `build/tasks/webpack/configurators/stylesheets-and-assets.js:94` | LOW | build Fable | - | fixed, 83ba9bb5: arch === 'win32' never true. |
+| B7 | `build/resources/archive/zip.sh:48` | MEDIUM | build Fable | - | fixed, 904af2d5: zip updates an existing archive. |
+| B8 | `build/resources/linux/add-menuitem.sh:20` | LOW | build Fable | - | fixed, 73d53117: Unquoted Exec= path. |
+| B9 | `.github/workflows/main.yml:89` | MEDIUM | build Fable | - | fixed, b3f1b786: git show %ct on an annotated tag prints two lines and breaks GITHUB_ENV (current tags.... |
+| B10 | `.github/workflows/main.yml:93` | MEDIUM | build Fable | - | fixed, b3f1b786: apt-get install without fresh apt-get update. |
+| B11 | `build/tasks/configs/deploy.js:15` | MEDIUM | build Fable | 16 | fixed, 899ac498: main verified CI step 'Version check' (main.yml:31-33) exits 1, against the warn-only version rule: Tag vs package.json version never compared before deploy. |
+| B12 | `build/tasks/webpack/configurators/code-quality.js:11` | LOW | build Fable | - | fixed, addf2c6a: build/tasks/** and Gruntfile.js never linted. |
+| B13 | `build/tasks/custom/run.js:23` | LOW | build Fable | 19 | not-a-bug: the `run` task is the manual dev entry point (`grunt run:dev|prod|debug`); nw-builder 3.5.7 implements run/argv/stdout events. clean:tmp_debug IS used by build:debug alias (aliases.yml:10): Dead. |
+| B14 | `build/tasks/webpack/configurators/nwjs.js:20` | LOW | build Fable | - | fixed, 3b7c3efe: Dead webpack options. |
 
-Open items: A1, A4, P1-5, D3, D4, R7-3, R7-8, `get-dependencies.sh` repoquery flags; all Round 8 findings marked open.
+Open items: see Round 9.
 
 Disagreements: B2 (Astra MEDIUM vs arbiter LOW); E17 (Jev HIGH vs Astra LOW).
+
+## Round 9 (2026-12-05): fix all open audit items
+
+- Baseline: `fceb7685`
+- Version: 2.7.0, release commit `1ccf3840`.
+- Process: 4 Opus builders in worktrees (exec, net-data, ui-app, build-ci) and 1 Sonnet risk hunter. 8 reviewers (Opus and Fable per area). 1 Opus arbiter on 9 findings. 3 Astra calls on security hunks and 1 last look. 3 Jev batches. Fix round by 1 Opus and 3 Sonnet builders.
+- User decisions: allowlist sanitizer for team HTML; token validation, sign-out and revoke; fork homepage; A1 with rootless detection; keep the explorer.exe installer launch.
+- Machine checks (final, master 50467249, Docker, Node 26.12.1, NW.js 0.121.0): `scripts/test.sh` exit 0: ESLint on build/tasks clean, `test:coverage` 4275 assertions passed (baseline 3844), `webpack:i18n` + `webpack:prod` pass; `scripts/check-version.sh` 2.7.0 OK; no root-owned files left in the checkout after the first run as host uid.
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| D1 | `build/tasks/common/deploy/github.js:90` | MEDIUM | build Opus+Fable (Jev fix 0.90) | fixed, b53008eb: re-run after a partial upload got 422 on every asset. Existing assets are deleted first. |
+| D2 | `.github/workflows/main.yml:25` | LOW | build Opus (Jev real 0.70, fix 0.81) | fixed, f03b9da8: test job checkout kept the token. |
+| D3 | `scripts/test.sh:42` | LOW | build Opus (Jev real 0.65, fix 0.74) | fixed, f6f928c1: root-owned leftovers in the checkout. |
+| D4 | `build/resources/installer/installer.nsi:139` | LOW | build Fable; Astra LOW | won't fix: user kept the explorer.exe launch. With over-the-shoulder UAC the app still runs under the admin account. No regression. Jev real 0.49 / fix 0.12 vs Astra fix-now 0.93: product call, user decided. |
+| D5 | `scripts/test.sh:40-46` | MEDIUM (Jev 1.04) | Astra MEDIUM (arbiter LOW, F8) | fixed, 97806089: pre-pass chown narrowed to uid 0 files in the checkout. |
+| A1 | `src/app/services/streaming/service.js:199` | LOW | stream Opus+Fable | fixed, d305b3ed, 677cc96d: stale child output after a launch ended threw TypeError. |
+| A2 | `src/app/services/streaming/service.js:200` | LOW | stream Opus | fixed, 677cc96d: watching gate also skipped closing the modal and hiding the GUI. |
+| A3 | `src/app/utils/parameters/Substitution.js` | HIGH (Jev 1.53; arbiter MEDIUM, F3) | Astra HIGH | fixed, 2b96eb03: backslash before a placeholder in a user template. Template is tokenized, each token quoted whole. |
+| A4 | `src/app/utils/parameters/Substitution.js` | MEDIUM (Jev 1.13; arbiter LOW, F4) | Astra HIGH | fixed, 2b96eb03: standalone `{title}` in option position. |
+| A5 | `src/app/services/streaming/spawn.js:7` | MEDIUM (Jev 0.97; arbiter LOW, F5) | Astra MEDIUM, stream Fable LOW | fixed, ba643e3a: debug redaction missed `--http-query-param` and proxy userinfo. |
+| A6 | `src/app/utils/node/fs/download.js` | MEDIUM (Jev 0.63) | builder observation | fixed, bd308b93: WriteStream never closed on a failed download. |
+| B1 | `src/app/utils/sanitizeHtml.js:30,67` | MEDIUM (Jev 0.96; arbiter MEDIUM, F2) | net Fable MEDIUM, Opus LOW | fixed, 04a5da0d: DOM clobbering made the sanitizer throw or blank the team page. |
+| B2 | `src/app/services/notification/polling.js:158` | LOW | net Fable | fixed, 2dc938cf: failed first poll lost firstRun and flooded notifications. |
+| B3 | `src/app/services/notification/polling.js:232` | LOW | net Fable | fixed, 2dc938cf: getChannelSettings failure dropped the notification in blacklist mode. |
+| B4 | `src/app/services/notification/polling.js:175` | LOW | net Opus | deferred (Jev fix-now 0.45): pre-existing, query cap hit with a cursor treats the list as complete. |
+| B5 | `src/app/services/auth/service.js:150-190` | HIGH (Jev 1.52; arbiter MEDIUM, F6) | Astra HIGH | fixed, ab7141f6, 6eb8e466: browser opened before the local servers listened. |
+| B6 | `src/app/services/nwjs.js` | LOW | Astra | fixed, 61a43d81: openBrowser passed the original string, not the parsed `.href`. |
+| B7 | `src/app/services/auth/service.js` | LOW | Astra | won't fix: user chose fire-and-forget token revoke. Jev real 0.49, fix-now 0.19. |
+| B8 | `src/app/ui/components/link/embedded-html-links/component.js:16` | MEDIUM (Jev 0.72; arbiter LOW, F9) | Astra MEDIUM | deferred (Jev fix-now 0.35): handlers bound once, later links and middle click do nothing. No security impact. |
+| B9 | `src/app/services/auth/service.js` | MEDIUM (Jev 0.90) | Astra MEDIUM | rejected-noise: arbiter DISAGREE 0.8 (F7), Helix rejects foreign-client tokens. Jev real 0.48. |
+| C1 | `src/app/init/instance-initializers/nwjs/window.js:161` | MEDIUM (Jev 0.70; arbiter LOW, F1) | ui Opus MEDIUM, Fable LOW | fixed, a5de4cd0: display change while minimized reset the live window. |
+| C2 | `src/app/init/instance-initializers/nwjs/window.js:139-149` | LOW | ui Opus+Fable | fixed, 64bc1de6: minimized flag also cleared on focus. |
+| C3 | `src/app/ui/routes/-mixins/routes/infinite-scroll/index.js:158,169` | LOW | ui Opus | fixed, 2a088e7c: stale-fetch guard left isFetching set. |
+| C4 | `src/app/nwjs/Window/reset.js:16` | LOW | ui Fable | fixed, a324fa28: empty screen list threw. |
+| S1 | `src/app/utils/parameters/Substitution.js` | MEDIUM (Jev 1.25) | Astra HIGH | fixed, 236779b0: leading-dash guard checked the replacement, not the finished option name. |
+| S2 | `src/app/utils/node/http/HttpServer.js` | MEDIUM (Jev 1.02) | Astra MEDIUM | fixed, 50467249: `::1` bind errors other than missing IPv6 now fail closed. |
+| S3 | `src/app/services/streaming/spawn.js` | MEDIUM (Jev 0.86) | Astra MEDIUM | deferred (Jev fix-now 0.32): debug log still shows `env` verbatim and URL query strings. |
+
+Counts: 21 fixed, 3 deferred (B4, B8, S3), 1 rejected-noise (B9), 2 won't fix (B7, D4).
+
+Astra's last look at the S1/S2 fixes raised two more cases. Both need an unusual player-args template written by the user; the default templates are not affected. The arbiter rated this class (the user's own template) LOW. Both stay open:
+- S1a `src/app/utils/parameters/Substitution.js`: open, LOW: an empty value is not tracked, so literal template text around it can form a long option, e.g. `-{game}-version` with an empty game gives `--version`.
+- S1b `src/app/utils/parameters/Substitution.js`: open, LOW: a literal single dash plus a value can form a short option, e.g. `-{title}`. A complete fix would validate templates against an allowlist of options that may hold variables. S1-S3 came from the Astra security look at the fix round.
+
+Not fixed, observed by builders (open, LOW):
+
+- `chat/service.js`: a concurrent caller during setup gets the provider before setup started.
+- `launch`: any stderr line ends a running stream.
+- E11 drops interpreter flags: `-sP` is not passed to Python.
+- E6: the cache is cleared only on a settings change or a stream error after a watch failure.
+- Quick quality toggles A->B->A before the child closes end the stream as completed.
+- Deploy `getRelease` reads only the first 100 releases.
+- NW.js event order for minimize and restore is unverified on real Windows and Linux.
+
+Verified only by lint or static checks (CI or Windows only): the release job, installer de-elevation and the rootless `test.sh` branch. Live Twitch validate and revoke were tested only with mocks. The CORS preflight was verified live (`allow-origin *`).
+
+UI check: none. NW.js desktop app, no browser check possible in this environment.
+
+### Dependency scan (Round 9)
+
+- Tool: `osv-scanner` v2.7.1 (image digest `sha256:a70ffffc2bfd...`) on `yarn.lock`, 2026-12-05.
+- Result: new advisories since the last scan, all build or test time only, LOW, open:
+  - `glob` 13.0.7, 7.1.6, 7.1.7: GHSA-c6wh-w8c3-cv3g, GHSA-qxr8-q827-836c, fix 14.0.6 (via grunt, rimraf, archiver).
+  - `minimatch` 10.2.6: GHSA-c859-jr93-m5j4, fix 11.0.8 (via eslint).
+  - `terser` 5.46.0: GHSA-6jpm-p5cq-9q44, fix 5.51.3 (webpack minifier).
+  - `ws` 7.5.13: GHSA-37g9-w4hg-h9qr, fix 7.5.14 (via chrome-remote-interface, test runner).
+- The `punycode` direct dependency was removed (4909ea0f). Other reviewed advisories stay filtered by `osv-scanner.toml`.
+
+Astra cost: $0.1732 (build and net hunks) + $0.0982 (stream hunks) + $0.0804 (final look at the fix round) + $0.0374 (last look at S1/S2) = $0.3892 total.
+
+Open items: D4 (build-time deps), the new osv advisories above, B4, B8, S3, S1a, S1b, the builder-observed list, CI-only and Windows-only verification gaps.
