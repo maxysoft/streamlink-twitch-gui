@@ -21,17 +21,19 @@ function StreamOutputBuffer( options, callback, thisArg ) {
 	const maxBuffSize = options.maxBuffSize || defMaxBuffSize;
 
 	function StreamOutputBuffer( data ) {
-		// don't exceed the buffer size limit
-		if ( buffer.length + data.length > maxBuffSize ) {
-			throw new Error( "Buffer size limit exceeded" );
-		}
-
 		// make sure output is a string
 		data = String( data );
 		// append output to buffer and split it
 		const lines = `${buffer}${data}`.split( delimiter );
+		const rest = lines.pop();
+
+		// don't exceed the buffer size limit
+		if ( rest.length > maxBuffSize ) {
+			throw new Error( "Buffer size limit exceeded" );
+		}
+
 		// set the buffer to the remaining/incomplete line (or to an empty string)
-		buffer = lines.pop();
+		buffer = rest;
 
 		lines.forEach( callback, thisArg || null );
 	}
