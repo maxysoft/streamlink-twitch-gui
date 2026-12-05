@@ -205,3 +205,80 @@ Verification (Docker, Node 26.12.1):
 - AppImage: real `build.sh` with the new digest, rc=0. The AppImage unpacks with `--appimage-extract`, has magic `41 49 02`, `X-AppImage-Version=v2.6.4`, bundled `libatomic.so.1` identical to the image's preinstalled copy, and 0 missing libs under `ldd`. `appstreamcli validate-tree` passed; `appstream-util` was stubbed locally (CI installs it). Fable: `mksquashfs` output is byte-identical across runs with `SOURCE_DATE_EPOCH`.
 
 Open: the empty `v2.6.2` GitHub release was deleted (tag kept). `get-dependencies.sh` still uses yum-utils `repoquery` flags. The Windows packaging with Wine and the asset upload run only on CI: the `v2.6.3` run built every package and both installers before failing at the AppImage.
+
+## Round 8 (2026-12-05): whole-repo code audit (ponytail-audit)
+
+- Baseline: `18188a36` (2.6.4). No code changed, report only. No version bump (audit notes only).
+- Process: 6 reviewers (exec + net-data: Opus and Fable each; ui-app and build-ci: Fable), 1 Opus arbiter on 11 disputed findings, 1 Astra call (7 security findings, cost $0.0621), 1 Jev batch (170 questions, model jev-1.14.0).
+- E1 proven in Docker: real `Substitution.js` + streamlink 8.6.3 `shlex.split` produce a separate player token `--input-commands=run touch /tmp/pwned` from a crafted title `x\" --input-commands='run touch /tmp/pwned' --title=\"`.
+- Machine checks: `test:coverage` 3844 assertions passed, 0 failed (Docker, Node 26.12.1, NW.js 0.121.0); `webpack:i18n` + `webpack:prod` pass; `scripts/check-version.sh` 2.6.4 OK.
+
+| id | path:line | final sev | raised by | report # | outcome |
+|----|-----------|-----------|-----------|----------|---------|
+| E1 | `src/app/utils/parameters/Substitution.js:9` | CRITICAL | exec Opus+Fable; Astra HIGH | 1 | open: Stream title (set by any streamer) injects extra media-player options. |
+| E2 | `src/app/services/streaming/launch/index.js:109` | MEDIUM | exec Opus+Fable | 9 | open: onStreamSuccess runs again after every quality change. |
+| E3 | `src/app/ui/components/modal/modal-streaming/component.js:132` | MEDIUM | exec Opus+Fable | 10 | open: Double-click Restart (or Enter twice) during ~1 s re-validation launches two streamlink+player pairs. |
+| E4 | `src/app/services/streaming/service.js:318` | MEDIUM | exec Fable | 9 | open: refreshStream timer chain started per success and never cancelled (N quality changes -> N+1 reloads.... |
+| E5 | `src/app/utils/StreamOutputBuffer.js:25` | LOW (arbiter + Jev) | exec Fable+Opus | - | open: Size limit checked on buffer+whole chunk before splitting. |
+| E6 | `src/app/services/streaming/cache/item.js:11` | MEDIUM | exec Fable+Opus | 5 | open: fs.watch() throws synchronously outside any try (ENOSPC when inotify watches run out, ENOENT for a.... |
+| E7 | `src/app/services/streaming/service.js:140` | LOW | exec Fable | 9 | merged into E2/E4 (arbiter: test gap, not separate bug): Stream launch flow (launchStream, onStreamSuccess, onStreamEnd, refreshStream) has 1% test coverage. |
+| E8 | `src/app/utils/node/fs/download.js:42` | MEDIUM | exec Opus+Fable, net-data Opus+Fable | 15 | open: When the HTTP request fails, finally throws TypeError (incomingMessage undefined) that hides the real error. |
+| E9 | `src/app/services/chat/service.js:86` | MEDIUM | exec Opus+Fable | 12 | open: A rejected chat-provider setup promise stays cached until settings change. |
+| E10 | `src/app/utils/node/fs/which.js:18` | LOW | exec Opus+Fable | - | open: Windows paths typed with forward slashes are not found. |
+| E11 | `src/app/services/streaming/provider/find-pythonscript-interpreter.js:9` | MEDIUM | exec Opus+Fable | - | open: Shebang with arguments (Fedora '#!/usr/bin/python3 -sP') is not parsed. |
+| E12 | `src/app/services/streaming/launch/index.js:50` | MEDIUM | exec Fable | - | open: Listens to 'exit' not 'close' (last output lines can be lost). |
+| E13 | `src/app/init/instance-initializers/nwjs/parameters.js:77` | LOW | exec Fable | - | open: --launch CLI parameter. |
+| E14 | `src/app/utils/getStreamFromUrl.js:1` | MEDIUM | exec Fable | - | open: Twitch URLs with a query string or trailing slash are not recognised as channels. |
+| E15 | `src/app/services/streaming/errors.js:53` | LOW | exec Fable | 19 | open: Dead code. |
+| E16 | `src/app/utils/parameters/Substitution.js:11` | LOW | exec Fable | - | open: Unquoted-token escape /./g works per UTF-16 unit and splits emoji surrogate pairs in titles. |
+| E17 | `src/app/services/streaming/spawn.js:26` | HIGH per Jev 0.74 / LOW per Astra 0.98; main verified the app never passes the token itself (only user-added custom params) and debug level is default only in debug builds | exec Opus; Astra LOW | 18 | open: Debug log writes full argv, including an OAuth token the user put in custom --twitch-api-header. |
+| E18 | `src/app/services/streaming/provider/validate.js:72` | MEDIUM | exec Opus | - | open: Any extra stderr line (e.g. |
+| N1 | `src/app/ui/routes/team/info/template.hbs:3` | CRITICAL | net-data Opus+Fable; Astra HIGH | 2 | open: Twitch team 'info' HTML (written by team owners) rendered raw with {{{ }}} in the.... |
+| N2 | `src/app/services/nwjs.js:67` | HIGH | net-data Opus+Fable, ui Fable; Astra MEDIUM | 3 | open: openBrowser passes any URL scheme to Shell.openExternal. |
+| N3 | `src/app/ui/routes/team/members/route.js:30` | MEDIUM | net-data Opus+Fable | 8 | open: .filter(Boolean) runs on promises, not results. |
+| N4 | `src/app/services/notification/polling.js:130` | MEDIUM | net-data Opus+Fable | 6 | open: After 3 failed polls reset() clears the notification cache. |
+| N5 | `src/app/services/notification/dispatch.js:42` | MEDIUM | net-data Opus+Fable | 7 | open: One failed user load or icon download rejects Promise.all. |
+| N6 | `src/app/services/auth/service.js:183` | LOW (Jev 0.49 weak; arbiter + Astra LOW) | net-data Opus+Fable; Astra LOW | - | open: Token never validated (oauth2/validate) at start or hourly, no 401 handling. |
+| N7 | `src/app/utils/node/http/HttpServer.js:43` | MEDIUM | net-data Opus+Fable | - | open: No server 'error' listener. |
+| N8 | `src/app/services/auth/service.js:101` | MEDIUM | net-data Opus+Fable | - | open: 1 s socket timeout closes the /token connection while the app waits for Twitch. |
+| N9 | `src/app/services/notification/polling.js:49` | MEDIUM | net-data Opus+Fable | - | open: Pause/unpause while a poll request runs starts a second polling loop for the rest of.... |
+| N10 | `src/app/services/auth/service.js:193` | LOW (Jev weak; both reviewers LOW) | net-data Opus+Fable | - | open: Manual token login skips the scope check but stores the full expected scope list as.... |
+| N11 | `src/app/services/auth/service.js:85` | LOW (Jev weak) | net-data Fable | - | open: Sign-out does not revoke the token at Twitch. |
+| N12 | `src/app/services/auth/service.js:116` | LOW (Jev weak; same root as P1-5) | net-data Opus | - | open: Any web page in the user's browser can send /token with a wrong state and.... |
+| N13 | `src/app/utils/linkparser.js:157` | LOW | net-data Opus | - | open: After a match that is not a real domain (e.g. |
+| N14 | `src/app/services/notification/polling.js:174` | MEDIUM | net-data Fable | - | open: Pagination stops at a short page even when Helix returns a cursor. |
+| N15 | `src/app/utils/linkparser.js:2` | LOW | net-data Fable | 20 | open: punycode npm dependency replaceable by Node url.domainToUnicode. |
+| N16 | `src/app/utils/node/fs/download.js:28` | LOW | net-data Opus | - | open: 'unpipe' listener on the wrong stream never fires (dead). |
+| U1 | `src/app/ui/components/selectable-text/component.js:29` | MEDIUM | ui Fable | 11 | open: 'Copy selection' context menu never copies. |
+| U3 | `src/app/ui/routes/-mixins/routes/infinite-scroll/index.js:154` | MEDIUM | ui Fable | - | open: Stale in-flight page fetch after refresh or new search overwrites pagination cursor, hasFetchedAll, isFetching of.... |
+| U4 | `src/app/init/instance-initializers/nwjs/window.js:14` | LOW | ui Fable | - | open: Screen list cached at module load. |
+| U5 | `src/app/init/instance-initializers/nwjs/window.js:124` | LOW | ui Fable | - | open: 'restore' after un-minimize saves maximized:false. |
+| U6 | `src/app/init/instance-initializers/nwjs/window.js:136` | LOW | ui Fable | - | open: displayBoundsChanged resets maximized (-8,-8 on Windows) or partly off-screen windows. |
+| U7 | `src/app/services/nwjs.js:79` | LOW | ui Fable | - | open: minimize() toggles taskbar state. |
+| U8 | `src/app/ui/routes/settings/channels/controller.js:33` | MEDIUM | ui Fable | - | open: Erased channel settings not removed from 'all'. |
+| U9 | `src/app/ui/components/quick/quick-bar/component.js:45` | MEDIUM | ui Fable | 17 | open: Misplaced paren. |
+| U10 | `src/app/ui/components/list/infinite-scroll/component.js:43` | LOW | ui Fable | - | open: _contentLength never raised. |
+| U11 | `src/app/ui/components/helper/-from-now.js:8` | MEDIUM | ui Fable | - | open: Timer not cleared on recompute. |
+| U12 | `src/app/ui/routes/settings/languages/route.js:30` | LOW | ui Fable | - | rejected-noise: Ember Route.deactivate base hook is empty; Jev real 0.33: deactivate() lacks _super. |
+| U13 | `src/app/ui/routes/channel/settings/route.js:37` | MEDIUM | ui Fable | - | open: Window focus refresh pops the confirm modal on dirty edits. |
+| U14 | `src/app/init/instance-initializers/application.js:31` | LOW | ui Fable | - | open: Mouse back/forward uses e.buttons in mouseup (0 at release). |
+| U15 | `src/app/ui/components/helper/bool-and.js:4` | LOW | ui Fable | 19 | open: 7 unused template helpers. |
+| U16 | `src/app/ui/components/stream/stream-preview-image/component.js:70` | LOW | ui Fable | - | open: Click dispatch (launch/open) untested, 2% coverage. |
+| B1 | `build/tasks/common/deploy/github.js:71` | MEDIUM | build Fable | 13 | open: Release created published before uploads. |
+| B2 | `.github/workflows/main.yml:92` | MEDIUM (Astra MEDIUM, arbiter LOW, Jev MEDIUM 0.48 weak: disagreement shown to user) | build Fable; Astra MEDIUM | 14 | open: Release (and test) jobs use yarn install --pure-lockfile, which does not fail on yarn.lock drift. |
+| B3 | `.github/workflows/main.yml:81` | MEDIUM (Astra, folded with B2) | build Fable; Astra MEDIUM | 14 | open: Release job checkout keeps the contents:write token (no persist-credentials. |
+| B4 | `build/resources/installer/installer.nsi:63` | HIGH | build Fable; Astra MEDIUM | 4 | open: Installer finish page 'Launch' starts the app elevated. |
+| B5 | `build/tasks/configs/template.js:38` | LOW | build Fable | - | open: package.json homepage still upstream. |
+| B6 | `build/tasks/webpack/configurators/stylesheets-and-assets.js:94` | LOW | build Fable | - | open: arch === 'win32' never true. |
+| B7 | `build/resources/archive/zip.sh:48` | MEDIUM | build Fable | - | open: zip updates an existing archive. |
+| B8 | `build/resources/linux/add-menuitem.sh:20` | LOW | build Fable | - | open: Unquoted Exec= path. |
+| B9 | `.github/workflows/main.yml:89` | MEDIUM | build Fable | - | open: git show %ct on an annotated tag prints two lines and breaks GITHUB_ENV (current tags.... |
+| B10 | `.github/workflows/main.yml:93` | MEDIUM | build Fable | - | open: apt-get install without fresh apt-get update. |
+| B11 | `build/tasks/configs/deploy.js:15` | MEDIUM | build Fable | 16 | open; main verified CI step 'Version check' (main.yml:31-33) exits 1, against the warn-only version rule: Tag vs package.json version never compared before deploy. |
+| B12 | `build/tasks/webpack/configurators/code-quality.js:11` | LOW | build Fable | - | open: build/tasks/** and Gruntfile.js never linted. |
+| B13 | `build/tasks/custom/run.js:23` | LOW | build Fable | 19 | open; part rejected: clean:tmp_debug IS used by build:debug alias (aliases.yml:10): Dead. |
+| B14 | `build/tasks/webpack/configurators/nwjs.js:20` | LOW | build Fable | - | open: Dead webpack options. |
+
+Open items: A1, A4, P1-5, D3, D4, R7-3, R7-8, `get-dependencies.sh` repoquery flags; all Round 8 findings marked open.
+
+Disagreements: B2 (Astra MEDIUM vs arbiter LOW); E17 (Jev HIGH vs Astra LOW).
