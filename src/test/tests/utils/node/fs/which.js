@@ -53,6 +53,31 @@ test( "Relative or absolute path", async assert => {
 });
 
 
+test( "Windows path with forward slashes", async assert => {
+
+	const { default: which } = whichInjector({
+		"utils/node/env-path": {
+			paths: [ "C:\\foo" ]
+		},
+		"utils/node/fs/stat": {
+			async stat( path ) {
+				if ( path !== "C:/foo/bar.exe" ) {
+					throw new Error( "fail" );
+				}
+				return path;
+			}
+		},
+		"path": {
+			sep: "\\",
+			join: ( ...paths ) => paths.join( "\\" )
+		}
+	});
+
+	assert.strictEqual( await which( "C:/foo/bar.exe" ), "C:/foo/bar.exe", "Finds the path" );
+
+});
+
+
 test( "Path iteration", async assert => {
 
 	assert.expect( 26 );
