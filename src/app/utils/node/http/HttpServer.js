@@ -58,7 +58,7 @@ export default class HttpServer {
 						return;
 					}
 					reject( error );
-					onError?.( error );
+					if ( onError ) { onError( error ); }
 				});
 			}) );
 			server.listen( port, host );
