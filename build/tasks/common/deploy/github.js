@@ -19,14 +19,10 @@ module.exports = async function( grunt, files, options, dryRun ) {
 	const release = `Github release ${repo}#${tag_name}`;
 	const githubApiCall = githubApi( repo, apikey );
 
-	async function getReleaseId() {
-		try {
-			const { id } = await githubApiCall( `/repos/${repo}/releases/tags/${tag_name}` );
-			return id;
-
-		} catch ( e ) {
-			return null;
-		}
+	// /releases/tags/{tag} does not return drafts
+	async function getRelease() {
+		const releases = await githubApiCall( `/repos/${repo}/releases?per_page=100` );
+		return releases.find( r => r.tag_name === tag_name );
 	}
 
 	async function getBody() {
@@ -44,7 +40,10 @@ module.exports = async function( grunt, files, options, dryRun ) {
 		for ( const file of files.sort() ) {
 			const basename = PATH.basename( file );
 			const stats = await FS.promises.stat( file );
-			if ( !stats.isFile() || ( stats.mode & 0o444 ) === 0 ) { continue; }
+			if ( !stats.isFile() ) {
+				throw new Error( `Not a regular file: ${file}` );
+			}
+			await FS.promises.access( file, FS.constants.R_OK );
 			streams.set( basename, {
 				file,
 				size: stats.size,
@@ -55,25 +54,26 @@ module.exports = async function( grunt, files, options, dryRun ) {
 		return streams;
 	}
 
-	const body = await getBody();
-	const payload = JSON.stringify({
+	const data = {
 		name: tag_name,
 		tag_name,
-		body
-	});
-	grunt.log.debug( payload );
+		body: await getBody()
+	};
+	grunt.log.debug( JSON.stringify( data ) );
 
-	let id = await getReleaseId();
+	const streams = await getDistFileStreams();
+	const existing = await getRelease();
+	let id = existing?.id;
 	if ( !id ) {
 		if ( dryRun ) {
-			grunt.log.ok( `Would have created ${release}` );
+			grunt.log.ok( `Would have created draft ${release}` );
 		} else {
 			const resp = await githubApiCall( `/repos/${repo}/releases`, {
 				method: "POST",
-				body: payload
+				body: JSON.stringify({ ...data, draft: true })
 			});
 			id = resp.id;
-			grunt.log.ok( `Created ${release} with ID ${id}` );
+			grunt.log.ok( `Created draft ${release} with ID ${id}` );
 		}
 	} else {
 		if ( dryRun ) {
@@ -81,13 +81,13 @@ module.exports = async function( grunt, files, options, dryRun ) {
 		} else {
 			await githubApiCall( `/repos/${repo}/releases/${id}`, {
 				method: "PATCH",
-				body: payload
+				body: JSON.stringify( data )
 			});
 			grunt.log.ok( `Updated ${release} with ID ${id}` );
 		}
 	}
 
-	for ( const [ file, { file: fullpath, size, stream } ] of await getDistFileStreams() ) {
+	for ( const [ file, { file: fullpath, size, stream } ] of streams ) {
 		grunt.log.debug( JSON.stringify({ file: fullpath, size }) );
 		if ( dryRun ) {
 			grunt.log.ok( `Would have uploaded '${file}' to ${release}` );
@@ -104,6 +104,18 @@ module.exports = async function( grunt, files, options, dryRun ) {
 				body: stream
 			}, "uploads" );
 			grunt.log.ok( `Uploaded '${file}' to ${release}` );
+		}
+	}
+
+	if ( !existing || existing.draft ) {
+		if ( dryRun ) {
+			grunt.log.ok( `Would have published ${release}` );
+		} else {
+			await githubApiCall( `/repos/${repo}/releases/${id}`, {
+				method: "PATCH",
+				body: JSON.stringify({ draft: false })
+			});
+			grunt.log.ok( `Published ${release}` );
 		}
 	}
 };
