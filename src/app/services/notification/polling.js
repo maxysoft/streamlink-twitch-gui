@@ -110,7 +110,7 @@ export default Mixin.create( Evented, /** @class NotificatonServicePollingMixin 
 			streams = await this._pollQuery();
 		} catch ( e ) {
 			// requeue on query failures
-			return isCurrent() && this._pollFailure();
+			return isCurrent() && this._pollFailure( firstRun );
 		}
 
 		if ( !isCurrent() ) { return; }
@@ -129,7 +129,7 @@ export default Mixin.create( Evented, /** @class NotificatonServicePollingMixin 
 		this._pollRequeue( intervalSuccess );
 	},
 
-	_pollFailure() {
+	_pollFailure( firstRun ) {
 		let tries = this._pollTries;
 
 		// did we reach the retry limit yet?
@@ -140,22 +140,22 @@ export default Mixin.create( Evented, /** @class NotificatonServicePollingMixin 
 				_pollTries: 0
 			});
 			// ...but keep going
-			this._pollRequeue( intervalError );
+			this._pollRequeue( intervalError, firstRun );
 
 		} else {
 			set( this, "_pollTries", tries );
 			// immediately retry (with a slight delay)
-			this._pollRequeue( intervalRetry );
+			this._pollRequeue( intervalRetry, firstRun );
 		}
 	},
 
-	_pollRequeue( time ) {
+	_pollRequeue( time, firstRun = false ) {
 		if ( !this.running ) { return; }
 
 		this._pollPromise = new Promise( resolve =>
 			set( this, "_pollNext", setTimeout( resolve, time ) )
 		)
-			.then( () => this._poll( false ) )
+			.then( () => this._poll( firstRun ) )
 			.catch( logError );
 	},
 
@@ -229,7 +229,7 @@ export default Mixin.create( Evented, /** @class NotificatonServicePollingMixin 
 		// get a list of all streams and their channel's individual settings
 		const streamSettingsObjects = await Promise.all( streams.map( async stream => {
 			const { notification_enabled } = await stream.getChannelSettings()
-				.catch( () => ({ notification_enabled: false }) );
+				.catch( () => ({ notification_enabled: null }) );
 
 			return { stream, notification_enabled };
 		}) );

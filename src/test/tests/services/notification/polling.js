@@ -254,7 +254,7 @@ module( "services/notification/polling", function( hooks ) {
 		sinon.resetHistory();
 
 		await service._pollPromise;
-		assert.propEqual( pollSpy.args, [[ false ]], "Second poll attempt" );
+		assert.propEqual( pollSpy.args, [[ true ]], "Second poll attempt stays a first run" );
 		assert.notOk( resetSpy.called, "Doesn't call reset yet" );
 		assert.strictEqual( service._pollTries, 2, "Increases tries count on failure" );
 		assert.strictEqual( service.error, false, "Doesn't report an error yet" );
@@ -264,7 +264,7 @@ module( "services/notification/polling", function( hooks ) {
 		sinon.resetHistory();
 
 		await service._pollPromise;
-		assert.propEqual( pollSpy.args, [[ false ]], "Third poll attempt" );
+		assert.propEqual( pollSpy.args, [[ true ]], "Third poll attempt stays a first run" );
 		assert.strictEqual( service._pollTries, 0, "Resets tries count on last failure" );
 		assert.strictEqual( service.error, true, "Reports an error now" );
 		assert.notOk( resetSpy.called, "Doesn't reset" );
@@ -424,11 +424,18 @@ module( "services/notification/polling", function( hooks ) {
 
 		const service = this.owner.lookup( "service:notification" );
 		set( service, "settings.content.notification.filter", true );
-		const streams = await service._filterStreams( twitchStreams );
+		let streams = await service._filterStreams( twitchStreams );
 		assert.propEqual(
 			streams.map( stream => stream.id ),
-			[ 1, 3 ],
-			"Skips streams with channel settings failures"
+			[ 1, 2, 3 ],
+			"Blacklist mode keeps streams with channel settings failures"
+		);
+		set( service, "settings.content.notification.filter", false );
+		streams = await service._filterStreams( twitchStreams );
+		assert.propEqual(
+			streams.map( stream => stream.id ),
+			[ 1 ],
+			"Whitelist mode skips streams with channel settings failures"
 		);
 	});
 
