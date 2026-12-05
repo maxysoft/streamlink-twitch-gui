@@ -54,8 +54,9 @@ export default async function( stream, provider, player, onSuccess ) {
 					setTimeout( () => onEnd( code, signal ), 1000 );
 				});
 
-				proc.stdout.on( "data", new StreamOutputBuffer( onStdOut ) );
-				proc.stderr.on( "data", new StreamOutputBuffer( onStdErr ) );
+				const ifCurrent = onLine => line => proc === child && onLine( line );
+				proc.stdout.on( "data", new StreamOutputBuffer( ifCurrent( onStdOut ) ) );
+				proc.stderr.on( "data", new StreamOutputBuffer( ifCurrent( onStdErr ) ) );
 
 				stream.spawn = proc;
 			}

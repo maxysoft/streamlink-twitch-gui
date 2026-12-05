@@ -439,3 +439,26 @@ test( "Events of a stale child process", async function( assert ) {
 	assert.strictEqual( this.spawnStub.callCount, 1, "Doesn't relaunch after the end" );
 
 });
+
+
+test( "Output of a stale child process", async function( assert ) {
+
+	const onSuccessSpy = sinon.spy();
+	const stream = this.Stream.create({ quality: "foo" });
+	const promise = this.launchProvider( stream, {}, {}, onSuccessSpy );
+	const oldChild = this.child;
+
+	setProperties( stream, { quality: "bar" } );
+	oldChild.emit( "close", 0 );
+	oldChild.stdout.emit( "data", "[cli][info] Starting player: /foo\n" );
+	oldChild.stderr.emit( "data", "error: foo\n" );
+	assert.notOk( onSuccessSpy.called, "Ignores the player start of a replaced child" );
+
+	this.child.emit( "close", 0 );
+	await promise;
+	this.child.stdout.emit( "data", "[cli][info] Starting player: /foo\n" );
+
+	assert.notOk( onSuccessSpy.called, "Ignores the player start after the end" );
+	assert.notOk( this.pushLogSpy.called, "Ignores the output of stale child processes" );
+
+});
