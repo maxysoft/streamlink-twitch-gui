@@ -1,6 +1,21 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v2.7.1](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.7.1) (2026-12-05)
+
+- Security: a stream title or game can no longer form a player option through a custom player arguments template. Empty values and values right after a single dash are guarded too, and on Windows so are `/switch` options of MPC-HC and PotPlayer
+- Security: the debug log no longer shows environment values, URL query strings, `--http-query-param` values, API keys or secrets, custom streamlink parameters and player arguments while resolving them, or tokens in player output
+- Fixed the stream ending when the player writes to stderr, e.g. with `--verbose-player`
+- Fixed a quick quality change back to the previous quality ending the stream, and a stop right after a quality change relaunching it
+- Fixed interpreter flags in the streamlink Python shebang, such as `-sP`, being dropped
+- Fixed a resolved streamlink or player path staying cached when its file can't be watched
+- Fixed a chat provider being used before its setup started when two chats were opened at once
+- Updated terser and ws (build and test tools only)
+
+
+[Changelog](https://github.com/maxysoft/streamlink-twitch-gui/compare/v2.7.0...v2.7.1)
+
+
 ## [v2.7.0](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.7.0) (2026-12-05)
 
 - Security: fixed stream titles adding options to the media player. A crafted title could pass options such as mpv's `--input-commands` through the player arguments. Values are now quoted per argument, whatever the template looks like, and a value can no longer start a player option
