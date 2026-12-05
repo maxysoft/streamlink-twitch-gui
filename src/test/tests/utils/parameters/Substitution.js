@@ -7,9 +7,10 @@ import substitutionInjector from "inject-loader?utils/node/platform!utils/parame
 
 
 const { substitute } = Substitution;
-const getSubstituteWin = () => substitutionInjector({
-	"utils/node/platform": { isWin: true }
+const getSubstituteOn = isWin => substitutionInjector({
+	"utils/node/platform": { isWin }
 }).default.substitute;
+const getSubstituteWin = () => getSubstituteOn( true );
 
 
 module( "utils/parameters/Substitution" );
@@ -326,6 +327,7 @@ test( "Placeholders in option values keep options intact", assert => {
 test( "Values can't add /switch options on Windows", assert => {
 
 	const substituteWin = getSubstituteWin();
+	const substituteOther = getSubstituteOn( false );
 	const title = new Substitution( "title", "title" );
 
 	for ( const [ template, value ] of [
@@ -346,7 +348,7 @@ test( "Values can't add /switch options on Windows", assert => {
 		"Keeps values after the equals sign and switches of the template"
 	);
 	assert.deepEqual(
-		shlexSplit( substitute( { title: "x" }, title, "/tmp/{title}.log {title}", true ) ),
+		shlexSplit( substituteOther( { title: "x" }, title, "/tmp/{title}.log {title}", true ) ),
 		[ "/tmp/x.log", "x" ],
 		"Keeps paths on other platforms"
 	);
