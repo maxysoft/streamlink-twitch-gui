@@ -55,6 +55,12 @@ test( "Redact secrets in the debug log", assert => {
 		"--twitch-low-latency",
 		"--webbrowser-headless",
 		"true",
+		"--http-query-param",
+		"oauth_token=secret4",
+		"--http-query-param=client_token=secret5",
+		"--http-proxy",
+		"http://user:secret6@host:8080",
+		"--http-proxy=socks5h://secret7@host",
 		"twitch.tv/foo"
 	];
 
@@ -78,6 +84,12 @@ test( "Redact secrets in the debug log", assert => {
 			"--twitch-low-latency",
 			"--webbrowser-headless",
 			"true",
+			"--http-query-param",
+			"oauth_token=<redacted>",
+			"--http-query-param=client_token=<redacted>",
+			"--http-proxy",
+			"http://***@host:8080",
+			"--http-proxy=socks5h://***@host",
 			"twitch.tv/foo"
 		],
 		"Logs redacted parameters"
