@@ -6,6 +6,12 @@ dockerfile="$root/scripts/test.Dockerfile"
 image="stgui-test:$(sha256sum "$dockerfile" | cut -c1-12)"
 checkout=$(printf %s "$root" | sha256sum | cut -c1-12)
 lockdir=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$root")
+yarncache=/usr/local/share/.cache/yarn
+volumes=(
+	-v "stg-node-modules-$checkout:/app/node_modules"
+	-v stg-cache:/app/build/cache
+	-v "stg-yarncache:$yarncache"
+)
 
 if (( $# == 0 )); then
 	set -- sh -c '
@@ -15,6 +21,11 @@ if (( $# == 0 )); then
 		&& yarn run grunt webpack:i18n \
 		&& yarn run grunt clean:tmp_prod webpack:prod
 	'
+fi
+
+user=()
+if [[ $(docker info -f '{{.SecurityOptions}}') != *rootless* ]]; then
+	user=(-u "$(id -u):$(id -g)" -e HOME=/tmp)
 fi
 
 exec 9>"$lockdir/stgui-test.lock"
@@ -28,23 +39,20 @@ docker image inspect "$image" >/dev/null 2>&1 \
 
 mkdir -p "$root/node_modules" "$root/build/cache"
 
+if (( ${#user[@]} )); then
+	docker run --rm "${volumes[@]}" "$image" \
+		find /app/node_modules /app/build/cache "$yarncache" \
+		\( ! -uid "$(id -u)" -o ! -gid "$(id -g)" \) -exec chown -h "$(id -u):$(id -g)" {} +
+fi
+
 docker run --rm --init \
 	--name stgui-test \
+	"${user[@]}" \
 	-v "$root:/app" \
-	-v "stg-node-modules-$checkout:/app/node_modules" \
-	-v stg-cache:/app/build/cache \
-	-v stg-yarncache:/usr/local/share/.cache/yarn \
+	"${volumes[@]}" \
 	-w /app \
 	-e CI=true \
 	-e TINI_KILL_PROCESS_GROUP=1 \
-	-e HOST_IDS="$(id -u):$(id -g)" \
+	-e YARN_CACHE_FOLDER="$yarncache" \
 	"$image" \
-	bash -c '
-		trap : INT TERM
-		rc=0
-		"$@" || rc=$?
-		if [ "$(stat -c %u /app)" != 0 ]; then
-			find /app -path /app/node_modules -prune -o -path /app/build/cache -prune -o -uid 0 -exec chown -h "$HOST_IDS" {} +
-		fi
-		exit $rc
-	' bash "$@"
+	"$@"
