@@ -40,7 +40,7 @@ declare -A excludepackages=(
   [gtk3]=true
 )
 
-for pkg in $(repoquery --queryformat="%{name}" --requires --recursive --resolve "${!excludepackages[@]}" | sort -u); do
+for pkg in $(dnf -q repoquery --qf "%{name}" --requires --recursive --resolve "${!excludepackages[@]}" | sort -u); do
   excludepackages["${pkg}"]=true
 done
 
@@ -59,23 +59,23 @@ find_dependencies() {
       [[ -n "${excludelibraries["${lib}"]}" ]] && continue
       excludelibraries["${lib}"]=true
 
-      # find the lib's package (for some reason, --file doesn't support selecting the package arch)
-      local package=$(repoquery --queryformat="%{name}" --file "${lib}" | head -n1)
+      # find the lib's package (dnf's --file needs a full path; "()(64bit)" selects the x86_64 provider)
+      local package=$(dnf -q repoquery --qf "%{name}" --whatprovides "${lib}()(64bit)" | head -n1)
 
       [[ -z "${package}" ]] && { echo >&2 "Missing package for: ${lib}"; exit 1; }
       [[ -n "${excludepackages["${package}"]}" ]] && continue
 
       # resolve full package name with epoch, name, version, release and arch
-      libs["${lib}"]=$(repoquery --envra "${package}.$(uname -m)")
+      libs["${lib}"]=$(dnf -q repoquery --latest-limit 1 --qf "%{name}-%{evr}.%{arch}" "${package}.$(uname -m)")
     done
   done
 
   [[ ${#libs[@]} == 0 ]] && return
 
-  yum install -q -y "${libs[@]}"
+  yum install -q -y "${libs[@]}" >&2
 
   for lib in "${!libs[@]}"; do
-    for path in $(repoquery --list "${libs["${lib}"]}"); do
+    for path in $(dnf -q repoquery --list "${libs["${lib}"]}"); do
       if [[ "$(basename -- "${path}")" == "${lib}" ]]; then
         echo "${libs["${lib}"]}=${path}"
         find_dependencies "${path}"
