@@ -787,4 +787,23 @@ module( "init/instance-initializers/nwjs/window", function( hooks ) {
 			"Doesn't reset minimized windows"
 		);
 	});
+
+	/** @this TestContextInstanceInitializersNwjsWindow */
+	test( "Focus clears the minimized state", async function( assert ) {
+		await this.subject({
+			id: "1",
+			x: 480,
+			y: 270,
+			width: 960,
+			height: 540,
+			maximized: false
+		});
+
+		run( () => this.nwWindow.minimize() );
+		this.fakeTimer.tick( 3000 );
+		run( () => this.nwWindow.emit( "focus" ) );
+		run( () => this.nwWindow.emit( "move", 100, 100 ) );
+		this.fakeTimer.tick( 1000 );
+		assert.ok( this.saveStub.calledOnce, "Saves geometry after focus without restore event" );
+	});
 });

@@ -139,6 +139,9 @@ export default async function( application ) {
 	nwWindow.on( "minimize", () => {
 		minimized = true;
 	});
+	nwWindow.on( "focus", () => {
+		minimized = false;
+	});
 	nwWindow.on( "restore", () => {
 		// restoring from the minimized state doesn't change the maximized state
 		if ( minimized ) {
