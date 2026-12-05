@@ -2,7 +2,6 @@ const { resolve: r } = require( "path" );
 const { pApp, pTest } = require( "../paths" );
 const { isTestTarget } = require( "../utils" );
 
-const webpack = require( "webpack" );
 const HtmlWebpackPlugin = require( "html-webpack-plugin" );
 
 
@@ -15,11 +14,6 @@ module.exports = {
 			? pTest
 			: pApp;
 		const isProd = target === "prod";
-
-		// split chunks
-		config.plugins.unshift(
-			new webpack.optimize.SplitChunksPlugin()
-		);
 
 		// NW.js package.json
 		config.module.rules.push({
