@@ -144,56 +144,41 @@ test( "Spawn parameters", async function( assert ) {
 });
 
 
-test( "Stdout error", async function( assert ) {
+test( "Invalid output", async function( assert ) {
 
-	await assert.rejects(
-		async () => {
-			const promise = this.validateProvider( {}, { type: "streamlink", flavor: "default" } );
-			this.child.stdout.emit( "data", "foo\n" );
-			await promise;
-		},
-		new LogError( "Invalid version check output", [] ),
-		"Throws a LogError on unexpected output on stdout"
-	);
-	assert.propEqual( this.childKillSpy.args, [[ "SIGKILL" ]], "Kills child process" );
-
-	await assert.rejects(
-		async () => {
-			const promise = this.validateProvider( {}, { type: "streamlink", flavor: "default" } );
-			this.child.stdout.emit( "data", "streamlink 1.0.0\n\n" );
-			await promise;
-		},
-		new LogError( "Unexpected version check output", [] ),
-		"Throws a LogError on unexpected output on stdout"
+	let error;
+	try {
+		const promise = this.validateProvider( {}, { type: "streamlink", flavor: "default" } );
+		this.child.stdout.emit( "data", "foo\n" );
+		this.child.stderr.emit( "data", "bar\n" );
+		this.child.emit( "exit", 0 );
+		this.child.emit( "close", 0 );
+		await promise;
+	} catch ( e ) {
+		error = e;
+	}
+	assert.ok( error instanceof LogError, "Throws a LogError if no line matches" );
+	assert.strictEqual( error.message, "Invalid version check output" );
+	assert.propEqual(
+		error.log,
+		[ { type: "stdErr", line: "foo" }, { type: "stdErr", line: "bar" } ],
+		"Includes all output lines"
 	);
 	assert.propEqual( this.childKillSpy.args, [[ "SIGKILL" ]], "Kills child process" );
 
 });
 
 
-test( "Stderr error", async function( assert ) {
+test( "Additional output", async function( assert ) {
 
-	await assert.rejects(
-		async () => {
-			const promise = this.validateProvider( {}, { type: "streamlink", flavor: "default" } );
-			this.child.stderr.emit( "data", "foo\n" );
-			await promise;
-		},
-		new LogError( "Invalid version check output", [] ),
-		"Throws a LogError on unexpected output on stderr"
-	);
-	assert.propEqual( this.childKillSpy.args, [[ "SIGKILL" ]], "Kills child process" );
+	const promise = this.validateProvider( {}, { type: "streamlink", flavor: "default" } );
+	this.child.stderr.emit( "data", "/foo/bar.py:1: DeprecationWarning: baz\n  import qux\n" );
+	this.child.stdout.emit( "data", "streamlink 8.0.0\n\n" );
+	this.child.emit( "exit", 0 );
+	this.child.emit( "close", 0 );
+	const { version } = await promise;
 
-	await assert.rejects(
-		async () => {
-			const promise = this.validateProvider( {}, { type: "streamlink", flavor: "default" } );
-			this.child.stderr.emit( "data", "streamlink 1.0.0\n\n" );
-			await promise;
-		},
-		new LogError( "Unexpected version check output", [] ),
-		"Throws a LogError on unexpected output on stderr"
-	);
-	assert.propEqual( this.childKillSpy.args, [[ "SIGKILL" ]], "Kills child process" );
+	assert.strictEqual( version, "8.0.0", "Ignores lines which don't match" );
 
 });
 

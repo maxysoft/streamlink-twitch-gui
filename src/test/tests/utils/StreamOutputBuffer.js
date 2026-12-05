@@ -81,15 +81,21 @@ test( "Buffer size", function( assert ) {
 
 	const buffer1 = new StreamOutputBuffer( { maxBuffSize: 1 }, function() {} );
 	assert.throws(function() {
-		buffer1( "foo\r\n" );
+		buffer1( "foo" );
 	}, Error, "Buffer size limit exceeded" );
 
 	const buffer2 = new StreamOutputBuffer( { maxBuffSize: 3 }, function() {} );
 	buffer2( "foo" );
 	assert.strictEqual( buffer2.getBuffer(), "foo" );
 	assert.throws(function() {
-		buffer2( "bar\r\n" );
+		buffer2( "bar" );
 	}, Error, "Buffer size limit exceeded" );
+
+	const lines = [];
+	const buffer3 = new StreamOutputBuffer( { maxBuffSize: 3 }, line => lines.push( line ) );
+	buffer3( "foo\nbar\nbazqux\nquu" );
+	assert.propEqual( lines, [ "foo", "bar", "bazqux" ], "Only limits the incomplete line" );
+	assert.strictEqual( buffer3.getBuffer(), "quu" );
 
 });
 

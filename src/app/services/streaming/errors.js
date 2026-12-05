@@ -48,8 +48,3 @@ export class TimeoutError extends Error {}
 TimeoutError.regex = [
 	/^error: Error when reading from stream: Read timeout, exiting$/
 ];
-
-export class Warning extends Error {}
-Warning.regex = [
-	/InsecurePlatformWarning: A true SSLContext object is not available\./
-];

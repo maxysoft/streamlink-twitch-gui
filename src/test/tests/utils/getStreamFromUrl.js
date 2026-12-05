@@ -43,5 +43,9 @@ test( "Valid URLs", function( assert ) {
 	assert.equal( getStreamFromUrl( "http://twitch.tv/name" ), "name" );
 	assert.equal( getStreamFromUrl( "https://twitch.tv/name" ), "name" );
 	assert.equal( getStreamFromUrl( "twitch.tv/name/profile" ), "name" );
+	assert.equal( getStreamFromUrl( "https://www.twitch.tv/name/" ), "name" );
+	assert.equal( getStreamFromUrl( "https://www.twitch.tv/name?referrer=raid" ), "name" );
+	assert.equal( getStreamFromUrl( "https://www.twitch.tv/name/?foo=bar#baz" ), "name" );
+	assert.equal( getStreamFromUrl( "twitch.tv/name/profile/" ), "name" );
 
 });

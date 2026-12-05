@@ -18,6 +18,9 @@ import {
 
 const { "stream-reload-interval": streamReloadInterval } = varsConfig;
 
+/** @type {WeakMap<Stream,{watching: boolean, timer: number}>} */
+const launches = new WeakMap();
+
 
 function setIfNotNull( objA, keyA, objB, keyB ) {
 	const val = objB[ keyB ];
@@ -138,6 +141,10 @@ export default Service.extend( /** @class StreamingService */ {
 	 * @return {Promise}
 	 */
 	async launchStream( stream, launchChat ) {
+		if ( launches.has( stream ) ) { return; }
+		const launchState = { watching: false, timer: null };
+		launches.set( stream, launchState );
+
 		// begin the stream launch procedure
 		try {
 			await logDebug(
@@ -173,6 +180,8 @@ export default Service.extend( /** @class StreamingService */ {
 			await this.onStreamFailure( stream, error );
 
 		} finally {
+			clearTimeout( launchState.timer );
+			launches.delete( stream );
 			await this.onStreamEnd( stream );
 		}
 	},
@@ -183,11 +192,18 @@ export default Service.extend( /** @class StreamingService */ {
 	 * @param {boolean} launchChat
 	 */
 	onStreamSuccess( stream, launchChat ) {
-		if ( stream.isWatching ) { return; }
+		const launchState = launches.get( stream );
+		if ( !launchState || stream.isWatching ) { return; }
 		set( stream, "isWatching", true );
 
+		// the player gets relaunched after each quality change
+		const relaunch = launchState.watching;
+		launchState.watching = true;
+
 		// setup stream refresh interval
-		this.refreshStream( stream );
+		if ( !relaunch ) {
+			this.refreshStream( stream );
+		}
 
 		// automatically close modal on success
 		if ( this.settings.content.streams.modal_close_launch ) {
@@ -198,6 +214,7 @@ export default Service.extend( /** @class StreamingService */ {
 		if (
 			// do not open chat on stream restarts
 			   launchChat
+			&& !relaunch
 			// require open chat setting
 			&& stream.chat_open
 			&& (
@@ -316,7 +333,8 @@ export default Service.extend( /** @class StreamingService */ {
 	 * TODO: refactor this
 	 */
 	refreshStream( stream ) {
-		if ( stream.isDestroyed || stream.isDeleted ) { return; }
+		const launchState = launches.get( stream );
+		if ( !launchState || stream.isDestroyed || stream.isDeleted ) { return; }
 
 		const { stream: twitchStream } = stream;
 		const reload = () => twitchStream.reload();
@@ -328,8 +346,14 @@ export default Service.extend( /** @class StreamingService */ {
 		}
 
 		// queue another refresh
-		promise.then( () => {
-			setTimeout( () => this.refreshStream( stream ), streamReloadInterval );
-		});
+		promise
+			.catch( () => {} )
+			.then( () => {
+				if ( launches.get( stream ) !== launchState ) { return; }
+				launchState.timer = setTimeout(
+					() => this.refreshStream( stream ),
+					streamReloadInterval
+				);
+			});
 	}
 });

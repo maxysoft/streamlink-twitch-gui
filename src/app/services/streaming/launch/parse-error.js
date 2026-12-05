@@ -2,8 +2,7 @@ import {
 	PlayerError,
 	UnableToOpenError,
 	NoStreamsFoundError,
-	TimeoutError,
-	Warning
+	TimeoutError
 } from "../errors";
 
 
@@ -11,8 +10,7 @@ const errors = [
 	PlayerError,
 	UnableToOpenError,
 	NoStreamsFoundError,
-	TimeoutError,
-	Warning
+	TimeoutError
 ];
 
 

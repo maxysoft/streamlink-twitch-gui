@@ -3,67 +3,20 @@ import { get } from "@ember/object";
 
 
 const reSubstitution = /(\{)?\{([a-z]+)}(})?/ig;
-const reCurly        = /[{}]/ig;
+const reCurly        = /[{}]/g;
 const reWhitespace   = /\s+/g;
-const reQuote        = /^['"]$/;
-const reDoubleQuote  = /"|\\$/g;
-const reSingleQuote  = /'|\\$/g;
-const reAll          = /./g;
-const strEscape      = "\\";
+const reShlexSpace   = /[ \t\r\n]/;
+const reShlexSafe    = /^[\w@%+=:,./-]+$/;
+const reShlexEscaped = /^["\\]$/;
+const reSingleQuote  = /'/g;
 
 
-function fnCurly( str ) {
-	return `${str}${str}`;
+// streamlink splits --player-args with POSIX shlex
+function shlexQuote( str ) {
+	return reShlexSafe.test( str )
+		? str
+		: `'${str.replace( reSingleQuote, "'\\''" )}'`;
 }
-
-function fnEscape( str ) {
-	return `${strEscape}${str}`;
-}
-
-
-class SubstitutionToken {
-	/**
-	 * @param {String} string
-	 */
-	constructor( string ) {
-		this.string = string;
-	}
-
-	/**
-	 * @param {Function} fn
-	 * @return {String}
-	 */
-	substituteVariables( fn ) {
-		return this.string.replace( reSubstitution, fn );
-	}
-
-	/**
-	 * @param {String} string
-	 * @returns {String}
-	 */
-	escape( string ) {
-		return String( string )
-			// add double curlies
-			.replace( reCurly, fnCurly )
-			// escape characters
-			.replace( this.regexp, fnEscape );
-	}
-}
-
-class SubstitutionTokenSingleQuote extends SubstitutionToken {}
-SubstitutionTokenSingleQuote.prototype.regexp = reSingleQuote;
-
-class SubstitutionTokenDoubleQuote extends SubstitutionToken {}
-SubstitutionTokenDoubleQuote.prototype.regexp = reDoubleQuote;
-
-class SubstitutionTokenNoQuote extends SubstitutionToken {}
-SubstitutionTokenNoQuote.prototype.regexp = reAll;
-
-
-const tokenQuoteMap = {
-	"'": SubstitutionTokenSingleQuote,
-	"\"": SubstitutionTokenDoubleQuote
-};
 
 
 /**
@@ -106,6 +59,8 @@ export default class Substitution {
 
 	/**
 	 * Apply multiple substituions at once.
+	 * With escape set, str gets split like POSIX shlex and each argument gets quoted again,
+	 * so that substituted values can't add arguments.
 	 * @param {Object} context
 	 * @param {(Substitution|Substitution[])} substitutions
 	 * @param {String} str
@@ -115,101 +70,95 @@ export default class Substitution {
 	static substitute( context, substitutions, str, escape ) {
 		substitutions = makeArray( substitutions );
 
-		// tokenize string (search for strings)
+		const getValue = ( left, name ) => {
+			// ignore double curly bracket vars
+			if ( left ) { return false; }
+
+			// var names are case independent
+			name = name.toLowerCase();
+			const substitution = substitutions.find( substitution => substitution.hasVar( name ) );
+
+			return substitution ? substitution.getValue( context ) : false;
+		};
+
+		if ( !escape ) {
+			return String( str ).replace( reSubstitution, ( all, left, name, right ) => {
+				const value = getValue( left, name );
+
+				return value === false ? all : `${value}${right || ""}`;
+			});
+		}
+
 		return Substitution.tokenize( String( str ) )
-			// and reduce token array back to a string
-			.reduce( ( result, token ) => {
-				// search for variables in each token independently
-				result.push( token.substituteVariables( ( all, left, name, right ) => {
-					// ignore double curly bracket vars
-					if ( left ) { return all; }
+			.map( ({ text, quoted }) => {
+				let arg = "";
+				let last = 0;
+				for ( const match of text.matchAll( reSubstitution ) ) {
+					const [ all, left, name, right ] = match;
+					const { index } = match;
+					arg += text.slice( last, index );
+					last = index + all.length;
 
-					// var names are case independent
-					name = name.toLowerCase();
+					let value = getValue( left, name );
+					if ( value === false ) {
+						arg += all;
+						continue;
+					}
+					value = value.replace( reCurly, "$&$&" );
+					// a value at the start of an argument must not turn it into an option
+					if ( !arg && value.startsWith( "-" ) ) {
+						value = ` ${value}`;
+					}
+					arg += `${value}${right || ""}`;
+				}
+				arg += text.slice( last );
 
-					let res = false;
-					// find the first matching variable and get its value
-					substitutions.every( substitution => {
-						if ( !substitution.hasVar( name ) ) { return true; }
-
-						res = substitution.getValue( context );
-						if ( escape && res !== false ) {
-							// escape the variable's content
-							res = token.escape( res );
-						}
-					});
-
-					return res === false
-						? all
-						: `${res}${right || ""}`;
-				}) );
-
-				return result;
-			}, [] )
-			.join( "" );
+				return arg || quoted ? shlexQuote( arg ) : null;
+			})
+			.filter( arg => arg !== null )
+			.join( " " );
 	}
 
 	/**
-	 * Tokenize a string
+	 * Split a string like POSIX shlex
 	 * @param {String} str
-	 * @returns {SubstitutionToken[]}
+	 * @returns {{text: String, quoted: Boolean}[]}
 	 */
 	static tokenize( str ) {
-		let output  = [];
-		let buffer  = "";
-		let escaped = false;
-		let quote   = false;
+		const tokens = [];
+		let token = null;
+		let quote = "";
 
-		function clearBuffer() {
-			if ( !buffer.length ) { return; }
-			let Token = quote && tokenQuoteMap[ quote ] || SubstitutionTokenNoQuote;
-			output.push( new Token( buffer ) );
-			buffer = "";
-			quote = false;
-		}
+		for ( let i = 0; i < str.length; i++ ) {
+			let char = str[ i ];
 
-		// tokenize string
-		for ( let char, i = 0, l = str.length; i < l; i++ ) {
-			char = str.charAt( i );
-
-			// detect escaped characters
-			if ( escaped ) {
-				buffer += strEscape + char;
-				escaped = false;
-				continue;
-			} else if ( char === strEscape ) {
-				escaped = true;
+			if ( !quote && reShlexSpace.test( char ) ) {
+				token = null;
 				continue;
 			}
+			if ( !token ) {
+				tokens.push( token = { text: "", quoted: false } );
+			}
 
-			// detect quoted strings
-			if ( reQuote.test( char ) ) {
-				// not in quoted mode
-				if ( !quote ) {
-					clearBuffer();
-					buffer += char;
-					quote = char;
-					continue;
-
-					// closing quotation mark
-				} else if ( char === quote ) {
-					buffer += char;
-					clearBuffer();
+			if ( quote ) {
+				if ( char === quote ) {
+					quote = "";
 					continue;
 				}
+				if ( quote === "\"" && char === "\\" && reShlexEscaped.test( str[ i + 1 ] ) ) {
+					char = str[ ++i ];
+				}
+			} else if ( char === "'" || char === "\"" ) {
+				quote = char;
+				token.quoted = true;
+				continue;
+			} else if ( char === "\\" && i + 1 < str.length ) {
+				char = str[ ++i ];
 			}
 
-			// add char to buffer
-			buffer += char;
+			token.text += char;
 		}
 
-		if ( buffer.length ) {
-			if ( escaped ) {
-				buffer += strEscape;
-			}
-			clearBuffer();
-		}
-
-		return output;
+		return tokens;
 	}
 }

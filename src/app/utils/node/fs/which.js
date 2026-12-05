@@ -15,7 +15,7 @@ async function which( file, callback ) {
 	}
 
 	// is file absolute or relative?
-	if ( file.includes( sep ) ) {
+	if ( file.includes( sep ) || file.includes( "/" ) ) {
 		return await stat( file, callback );
 	}
 

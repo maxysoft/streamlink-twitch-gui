@@ -5,8 +5,8 @@ import { isWin } from "utils/node/platform";
 import { basename, dirname } from "path";
 
 
-const reShebangEnv = /^#!\/usr\/bin\/env\s+(['"]?)(\S+)\1$/;
-const reShebangExpl = /^#!(['"]?)(.+)\1$/;
+const reShebangEnv = /^#!\/usr\/bin\/env\s+(?:-S\s+)?(['"]?)(\S+)\1(?:\s+-\S*)*$/;
+const reShebangExpl = /^#!(['"]?)(.+?)\1(?:\s+-\S*)*$/;
 const reBashWrapperScript = /^(PYTHONPATH)="([^"]+)"\s+exec\s+"([^"]+)"\s+"\$@"\s*$/;
 
 

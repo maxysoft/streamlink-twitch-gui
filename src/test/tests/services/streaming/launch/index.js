@@ -8,8 +8,7 @@ import launchProviderInjector
 	from "inject-loader?../is-aborted&../spawn&../provider/parameters&./parse-error&utils/parameters/Parameter!services/streaming/launch";
 import {
 	ExitCodeError,
-	ExitSignalError,
-	Warning
+	ExitSignalError
 } from "services/streaming/errors";
 
 
@@ -46,8 +45,7 @@ module( "services/streaming/launch/index", {
 			"./parse-error": this.parseErrorStub,
 			"../errors": {
 				ExitCodeError,
-				ExitSignalError,
-				Warning
+				ExitSignalError
 			},
 			"../provider/parameters": {
 				parameters: this.parameters
@@ -68,24 +66,22 @@ test( "Reset stream record", async function( assert ) {
 	const stream = this.Stream.create({
 		isLaunching: false,
 		error: true,
-		warning: true,
 		log: [ 123 ]
 	});
 	const promise = this.launchProvider( stream, {}, {}, () => {} );
 
 	assert.ok( this.isAbortedSpy.calledOnce, "Checks if user aborted launch earlier" );
 	assert.propEqual(
-		getProperties( stream, "isLaunching", "error", "warning", "log" ),
+		getProperties( stream, "isLaunching", "error", "log" ),
 		{
 			isLaunching: true,
 			error: null,
-			warning: false,
 			log: []
 		},
 		"Resets state of the stream record"
 	);
 
-	this.child.emit( "exit", 0 );
+	this.child.emit( "close", 0 );
 	await promise;
 
 });
@@ -114,7 +110,7 @@ test( "Exit codes", async function( assert ) {
 
 	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the child object" );
 
-	this.child.emit( "exit", 1 );
+	this.child.emit( "close", 1 );
 	this.child.killed = true;
 	await assert.rejects(
 		promise,
@@ -135,7 +131,7 @@ test( "Exit code 130 (SIGINT)", async function( assert ) {
 
 	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the child object" );
 
-	this.child.emit( "exit", 130 );
+	this.child.emit( "close", 130 );
 	this.child.killed = true;
 	await promise;
 
@@ -152,7 +148,7 @@ test( "SIGTERM", async function( assert ) {
 
 	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the child object" );
 
-	this.child.emit( "exit", null, "SIGTERM" );
+	this.child.emit( "close", null, "SIGTERM" );
 	this.child.killed = true;
 	await promise;
 
@@ -169,7 +165,7 @@ test( "SIGINT", async function( assert ) {
 
 	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the child object" );
 
-	this.child.emit( "exit", null, "SIGINT" );
+	this.child.emit( "close", null, "SIGINT" );
 	this.child.killed = true;
 	await promise;
 
@@ -186,7 +182,7 @@ test( "Signals", async function( assert ) {
 
 	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the child object" );
 
-	this.child.emit( "exit", null, "SIGKILL" );
+	this.child.emit( "close", null, "SIGKILL" );
 	this.child.killed = true;
 
 	await assert.rejects(
@@ -211,7 +207,7 @@ test( "Stdout message", async function( assert ) {
 	this.child.stdout.emit( "data", "[cli][info] foo\n" );
 	this.child.stdout.emit( "data", "[plugin.foo][bar] baz\n" );
 
-	this.child.emit( "exit", 0 );
+	this.child.emit( "close", 0 );
 	await promise;
 
 	assert.propEqual(
@@ -292,37 +288,6 @@ test( "Stderr message", async function( assert ) {
 });
 
 
-test( "Warnings", async function( assert ) {
-
-	this.parseErrorStub.callsFake( () => new Warning() );
-
-	const stream = this.Stream.create({
-		warning: false
-	});
-	const promise = this.launchProvider( stream, {}, {}, () => {} );
-
-	this.child.stdout.emit( "data", "foo\n" );
-
-	assert.strictEqual(
-		get( stream, "warning" ),
-		true,
-		"stream.warning is true on parsed warnings"
-	);
-	assert.propEqual(
-		this.pushLogSpy.args,
-		[[
-			"stdErr",
-			"foo"
-		]],
-		"Adds warning to error log"
-	);
-
-	this.child.emit( "exit", 0 );
-	await promise;
-
-});
-
-
 test( "Parameters", async function( assert ) {
 
 	const provider = {};
@@ -343,7 +308,7 @@ test( "Parameters", async function( assert ) {
 	assert.propEqual( providerParams, [ "foo" ], "Uses correct provider params" );
 	assert.propEqual( providerOptions, { detached: true }, "Uses correct spawn options" );
 
-	this.child.emit( "exit", 0 );
+	this.child.emit( "close", 0 );
 	await promise;
 
 });
@@ -362,7 +327,7 @@ test( "Success callback", async function( assert ) {
 	this.child.stdout.emit( "data", "[cli][info] Starting player: /foo/bar\n" );
 	assert.ok( onSuccessSpy.calledOnce, "Has executed onSuccess callback" );
 
-	this.child.emit( "exit", 0 );
+	this.child.emit( "close", 0 );
 	await promise;
 
 });
@@ -386,7 +351,7 @@ test( "Quality change", async function( assert ) {
 		quality: "bar",
 		isLaunching: false
 	});
-	this.child.emit( "exit", 0 );
+	this.child.emit( "close", 0 );
 	assert.notOk( get( stream, "isCompleted" ), "stream is not completed on first change" );
 	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the child object" );
 
@@ -397,13 +362,13 @@ test( "Quality change", async function( assert ) {
 		quality: "foo",
 		isLaunching: false
 	});
-	this.child.emit( "exit", 0 );
+	this.child.emit( "close", 0 );
 	assert.notOk( get( stream, "isCompleted" ), "stream is not completed on second change" );
 	assert.strictEqual( stream.spawn, this.child, "stream.spawn is the child object" );
 
 	assert.notStrictEqual( stream.spawn, oldChild, "stream.spawn is a new child process" );
 
-	this.child.emit( "exit", 0 );
+	this.child.emit( "close", 0 );
 	await promise;
 
 	assert.strictEqual( get( stream, "isCompleted" ), true, "stream is completed once resolved" );
@@ -411,5 +376,89 @@ test( "Quality change", async function( assert ) {
 
 	assert.ok( this.isAbortedSpy.calledOnce, "Only checks once if user aborted launch earlier" );
 	assert.strictEqual( this.spawnStub.callCount, 3, "Has launched stream 3 times" );
+
+});
+
+
+test( "Output after exit", async function( assert ) {
+
+	this.parseErrorStub.callsFake( line => /^error: /.test( line ) ? new Error( line ) : null );
+
+	const stream = this.Stream.create();
+	const promise = this.launchProvider( stream, {}, {}, () => {} );
+
+	this.child.emit( "exit", 1 );
+	this.child.stdout.emit( "data", "error: foo\n" );
+	this.child.emit( "close", 1 );
+
+	await assert.rejects(
+		promise,
+		new Error( "error: foo" ),
+		"Reads the remaining output before handling the exit code"
+	);
+
+});
+
+
+test( "Pipes kept open after exit", async function( assert ) {
+
+	const clock = sinon.useFakeTimers({
+		toNotFake: [ "nextTick", "queueMicrotask" ],
+		global: window
+	});
+
+	try {
+		const stream = this.Stream.create();
+		let resolved = false;
+		this.launchProvider( stream, {}, {}, () => {} ).then( () => { resolved = true; } );
+
+		this.child.emit( "exit", 0 );
+		clock.tick( 1000 );
+		await new Promise( resolve => process.nextTick( resolve ) );
+
+		assert.ok( resolved, "Resolves without a close event" );
+	} finally {
+		clock.restore();
+	}
+
+});
+
+
+test( "Events of a stale child process", async function( assert ) {
+
+	const stream = this.Stream.create({ quality: "foo" });
+	const promise = this.launchProvider( stream, {}, {}, () => {} );
+	const oldChild = this.child;
+
+	this.child.stderr.emit( "data", "foo\n" );
+	await assert.rejects( promise, new Error( "foo" ), "Rejects on stderr messages" );
+
+	setProperties( stream, { quality: "bar" } );
+	oldChild.emit( "close", null, "SIGTERM" );
+
+	assert.strictEqual( this.spawnStub.callCount, 1, "Doesn't relaunch after the end" );
+
+});
+
+
+test( "Output of a stale child process", async function( assert ) {
+
+	const onSuccessSpy = sinon.spy();
+	const stream = this.Stream.create({ quality: "foo" });
+	const promise = this.launchProvider( stream, {}, {}, onSuccessSpy );
+	const oldChild = this.child;
+
+	setProperties( stream, { quality: "bar" } );
+	oldChild.emit( "close", 0 );
+	oldChild.stdout.emit( "data", "[cli][info] Starting player: /foo\n" );
+	oldChild.stderr.emit( "data", "error: foo\n" );
+	assert.notOk( onSuccessSpy.called, "Ignores the player start of a replaced child" );
+
+	this.child.emit( "close", 0 );
+	await promise;
+	this.child.stdout.emit( "data", "[cli][info] Starting player: /foo\n" );
+
+	assert.notOk( onSuccessSpy.called, "Ignores the player start after the end" );
+	assert.notOk( this.pushLogSpy.called, "Ignores the output of stale child processes" );
 
 });

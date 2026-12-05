@@ -1,7 +1,7 @@
 import mkdirp from "utils/node/fs/mkdirp";
 import getRedirected from "utils/node/http/getRedirected";
 import { basename, resolve as pathResolve } from "path";
-import { WriteStream } from "fs";
+import { WriteStream, promises as fsPromises } from "fs";
 import { setTimeout, clearTimeout } from "timers";
 
 
@@ -25,7 +25,6 @@ async function downloadPromise( url, path, time ) {
 			writeStream.once( "finish", resolve );
 
 			incomingMessage.once( "error", reject );
-			incomingMessage.once( "unpipe", () => reject( new Error( "I/O error" ) ) );
 
 			// link readStream and writeStream
 			incomingMessage.pipe( writeStream, { end: true } );
@@ -34,12 +33,21 @@ async function downloadPromise( url, path, time ) {
 				timeout = setTimeout( () => reject( new Error( "Timeout" ) ), time );
 			}
 		});
+	} catch ( error ) {
+		if ( writeStream ) {
+			// a pending open would recreate the file after the unlink
+			if ( !writeStream.closed ) {
+				await new Promise( resolve => writeStream.once( "close", resolve ).destroy() );
+			}
+			await fsPromises.unlink( path ).catch( () => {} );
+		}
+		throw error;
 	} finally {
 		if ( timeout ) {
 			clearTimeout( timeout );
 		}
 		/* istanbul ignore else */
-		if ( !incomingMessage.destroyed ) {
+		if ( incomingMessage && !incomingMessage.destroyed ) {
 			incomingMessage.destroy();
 		}
 	}

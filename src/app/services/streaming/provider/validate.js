@@ -41,19 +41,14 @@ export default async function( execObj, providerConfData ) {
 	const version = await new Promise( ( resolve, reject ) => {
 		child = spawn( execObj, params );
 
-		const onLine = ( line, index, lines ) => {
-			// be strict: output is just one single line (in a single onData stdout callback)
-			if ( index !== 0 || lines.length !== 1 ) {
-				reject( new LogError( "Unexpected version check output", lines ) );
-				return;
-			}
-
+		const lines = [];
+		const onLine = line => {
 			// match the version string
 			const match = regexp.exec( line );
 			if ( match && match[ 1 ] ) {
 				resolve( match[ 1 ] );
 			} else {
-				reject( new LogError( "Invalid version check output", lines ) );
+				lines.push( line );
 			}
 		};
 
@@ -66,6 +61,9 @@ export default async function( execObj, providerConfData ) {
 		// reject on error / exit
 		child.once( "error", reject );
 		child.once( "exit", onExit );
+		child.once( "close", () => {
+			reject( new LogError( "Invalid version check output", lines ) );
+		});
 
 		// read from stdout and stderr independently
 		child.stdout.on( "data", new StreamOutputBuffer( onLine ) );

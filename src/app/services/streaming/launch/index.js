@@ -1,5 +1,5 @@
 import { get, set, setProperties } from "@ember/object";
-import { ExitCodeError, ExitSignalError, Warning } from "../errors";
+import { ExitCodeError, ExitSignalError } from "../errors";
 import isAborted from "../is-aborted";
 import spawn from "../spawn";
 import { parameters } from "../provider/parameters";
@@ -35,7 +35,6 @@ export default async function( stream, provider, player, onSuccess ) {
 				setProperties( stream, {
 					isLaunching: true,
 					error: null,
-					warning: false,
 					log: []
 				});
 
@@ -45,17 +44,27 @@ export default async function( stream, provider, player, onSuccess ) {
 
 				// spawn the process
 				child = spawn( provider, params, { detached: true } );
+				const proc = child;
+				const onEnd = ( code, signal ) => onExit( proc, spawnQuality, code, signal );
 
-				child.once( "error", reject );
-				child.once( "exit", ( ...args ) => onExit( spawnQuality, ...args ) );
+				proc.once( "error", reject );
+				proc.once( "close", onEnd );
+				// a player launched with --verbose-player inherits the pipes and keeps them open
+				proc.once( "exit", ( code, signal ) => {
+					setTimeout( () => onEnd( code, signal ), 1000 );
+				});
 
-				child.stdout.on( "data", new StreamOutputBuffer( onStdOut ) );
-				child.stderr.on( "data", new StreamOutputBuffer( onStdErr ) );
+				const ifCurrent = onLine => line => proc === child && onLine( line );
+				proc.stdout.on( "data", new StreamOutputBuffer( ifCurrent( onStdOut ) ) );
+				proc.stderr.on( "data", new StreamOutputBuffer( ifCurrent( onStdErr ) ) );
 
-				stream.spawn = child;
+				stream.spawn = proc;
 			}
 
-			function onExit( spawnQuality, code, signal ) {
+			function onExit( proc, spawnQuality, code, signal ) {
+				// the child process has already been handled or replaced
+				if ( proc !== child ) { return; }
+
 				// clear up some memory
 				stream.spawn = child = null;
 
@@ -76,14 +85,9 @@ export default async function( stream, provider, player, onSuccess ) {
 				}
 			}
 
-			function warnOrReject( line, error ) {
+			function logAndReject( line, error ) {
 				stream.pushLog( "stdErr", line );
-
-				if ( error instanceof Warning ) {
-					set( stream, "warning", true );
-				} else {
-					reject( error || new Error( line ) );
-				}
+				reject( error || new Error( line ) );
 			}
 
 			// reject promise on any error output
@@ -91,7 +95,7 @@ export default async function( stream, provider, player, onSuccess ) {
 				line = line.replace( reReplace, "" );
 
 				const error = parseError( line );
-				warnOrReject( line, error );
+				logAndReject( line, error );
 			}
 
 			// fulfill promise as soon as the player has been launched
@@ -100,7 +104,7 @@ export default async function( stream, provider, player, onSuccess ) {
 
 				const error = parseError( line );
 				if ( error ) {
-					return warnOrReject( line, error );
+					return logAndReject( line, error );
 				}
 
 				stream.pushLog( "stdOut", line );

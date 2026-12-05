@@ -4,8 +4,7 @@ import {
 	PlayerError,
 	UnableToOpenError,
 	NoStreamsFoundError,
-	TimeoutError,
-	Warning
+	TimeoutError
 } from "services/streaming/errors";
 import parseError from "services/streaming/launch/parse-error";
 
@@ -45,12 +44,6 @@ test( "Errors", assert => {
 	assert.ok(
 		error instanceof TimeoutError,
 		"Finds the 'read timeout' error message"
-	);
-
-	error = parseError( "InsecurePlatformWarning: A true SSLContext object is not available." );
-	assert.ok(
-		error instanceof Warning,
-		"Finds the 'true SSLContext object InsecurePlatformWarning' warning"
 	);
 
 });

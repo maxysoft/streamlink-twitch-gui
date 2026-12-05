@@ -141,31 +141,31 @@ test( "Substituted parameters", function( assert ) {
 
 	assert.deepEqual(
 		getParameters( obj, [ param ] ),
-		[ "--param", "\\f\\ \\o\\ \\o \"b a r\" \'b a z\'" ],
+		[ "--param", "'f o o' 'b a r' 'b a z'" ],
 		"Parameter value substitution"
 	);
 
 	assert.deepEqual(
 		getParameters( obj, [ paramTitleA ] ),
-		[ "--player-args", "--title \"foo's \\\"bar\\\" \\\\\"" ],
-		"Only escape double quote chars in double quote strings"
+		[ "--player-args", "--title 'foo'\\''s \"bar\" \\'" ],
+		"Quote double quoted arguments with single quotes"
 	);
 
 	assert.deepEqual(
 		getParameters( obj, [ paramTitleB ] ),
-		[ "--player-args", "--title \'foo\\\'s \"bar\" \\\\\'" ],
-		"Only escape single quote chars in single quote strings"
+		[ "--player-args", "--title 'foo'\\''s \"bar\" \\'" ],
+		"Quote single quoted arguments with single quotes"
 	);
 
 	assert.deepEqual(
 		getParameters( obj, [ paramTitleC ] ),
-		[ "--player-args", "--title \\f\\o\\o\\\'\\s\\ \\\"\\b\\a\\r\\\"\\ \\\\" ],
-		"Escape all chars"
+		[ "--player-args", "--title 'foo'\\''s \"bar\" \\'" ],
+		"Quote unquoted arguments with single quotes"
 	);
 
 	assert.deepEqual(
 		getParameters( obj, [ paramTitleD ] ),
-		[ "-a", "\"}} {{foo}} {{{{bar}}}} {{{{{{baz}}}}}} {{{{qux}} {{quux}}}} }}{{\"" ],
+		[ "-a", "'}} {{foo}} {{{{bar}}}} {{{{{{baz}}}}}} {{{{qux}} {{quux}}}} }}{{'" ],
 		"Escape curly braces"
 	);
 

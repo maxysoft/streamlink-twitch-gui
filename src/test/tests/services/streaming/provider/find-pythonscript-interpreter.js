@@ -169,6 +169,30 @@ test( "Pythonscript shebang POSIX", async function( assert ) {
 });
 
 
+test( "Pythonscript shebang with arguments", async function( assert ) {
+
+	this.contents = {
+		"/file1": "#!/usr/bin/python3 -sP\n",
+		"/file2": "#!/usr/bin/env -S python3 -s -E\n"
+	};
+
+	const subject = this.subject();
+	this.whichFallbackStub.callsFake( async exec => exec );
+
+	assert.strictEqual(
+		( await subject( "/file1", { exec: "exec", fallback: "/fallback" } ) ).exec,
+		"/usr/bin/python3",
+		"Ignores the arguments of an explicit interpreter"
+	);
+	assert.strictEqual(
+		( await subject( "/file2", { exec: "exec", fallback: "/fallback" } ) ).exec,
+		"python3",
+		"Ignores the arguments of an env interpreter"
+	);
+
+});
+
+
 test( "Pythonscript shebang win32", async function( assert ) {
 
 	this.contents = {
