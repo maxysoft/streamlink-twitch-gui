@@ -806,4 +806,26 @@ module( "init/instance-initializers/nwjs/window", function( hooks ) {
 		this.fakeTimer.tick( 1000 );
 		assert.ok( this.saveStub.calledOnce, "Saves geometry after focus without restore event" );
 	});
+
+	/** @this TestContextInstanceInitializersNwjsWindow */
+	test( "Reset without screens", async function( assert ) {
+		await this.subject({
+			id: "1",
+			x: 480,
+			y: 270,
+			width: 960,
+			height: 540,
+			maximized: false
+		});
+
+		this.nwScreen.screens = [];
+		Object.assign( this.nwWindow, { x: 2000, y: 100 } );
+		run( () => this.nwScreen.emit( "displayBoundsChanged" ) );
+		await new Promise( resolve => process.nextTick( resolve ) );
+		assert.propEqual(
+			{ x: this.nwWindow.x, y: this.nwWindow.y },
+			{ x: 2000, y: 100 },
+			"Doesn't throw and doesn't move the window"
+		);
+	});
 });

@@ -13,7 +13,9 @@ const {
 
 
 export default async function( unmaximize ) {
-	const { bounds: { x, y, width, height } } = nwScreen.screens[ 0 ];
+	const screen = nwScreen.screens[ 0 ];
+	if ( !screen ) { return; }
+	const { x, y, width, height } = screen.bounds;
 
 	// unmaximize before resetting the window size and position
 	if ( unmaximize ) {
