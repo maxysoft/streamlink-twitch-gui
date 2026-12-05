@@ -92,7 +92,9 @@ module.exports = async function( grunt, files, options, dryRun ) {
 		if ( dryRun ) {
 			grunt.log.ok( `Would have deleted '${name}' from ${release}` );
 		} else {
-			await githubApiCall( `/repos/${repo}/releases/assets/${assetId}`, { method: "DELETE" } );
+			await githubApiCall( `/repos/${repo}/releases/assets/${assetId}`, {
+				method: "DELETE"
+			});
 			grunt.log.ok( `Deleted '${name}' from ${release}` );
 		}
 	}
