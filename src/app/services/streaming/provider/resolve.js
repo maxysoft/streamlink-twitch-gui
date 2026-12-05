@@ -44,7 +44,12 @@ export default async function( stream, provider, providersUserData ) {
 	const providerUserData = providersUserData[ provider ];
 	const isPython = hasOwnProperty.call( providerConfData, "python" );
 
-	await logDebug( "Resolving streaming provider", { provider, providerUserData } );
+	// custom params can contain secrets: spawn.js logs them redacted
+	await logDebug( "Resolving streaming provider", {
+		provider,
+		exec: providerUserData[ "exec" ],
+		pythonscript: providerUserData[ "pythonscript" ]
+	});
 
 	// custom or default executable
 	const providerConfDataExec = providerConfData[ "exec" ][ platform ];
