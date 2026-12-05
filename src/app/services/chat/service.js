@@ -73,16 +73,16 @@ export default Service.extend({
 			inst = new providers[ provider ]();
 			providerInstanceMap.set( provider, inst );
 
-			await logDebug(
+			// store the setup in the same tick as the instance, so concurrent callers await it
+			setup = logDebug(
 				"Resolving chat provider",
 				{
 					provider,
 					providerUserData: providersUserData[ provider ]
 				}
-			);
-
-			// execute async setup method
-			setup = inst.setup( chatConfig[ provider ], providersUserData[ provider ] );
+			)
+				// execute async setup method
+				.then( () => inst.setup( chatConfig[ provider ], providersUserData[ provider ] ) );
 			providerSetupMap.set( provider, setup );
 		} else {
 			inst = providerInstanceMap.get( provider );
