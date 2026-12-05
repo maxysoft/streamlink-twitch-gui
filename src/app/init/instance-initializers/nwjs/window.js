@@ -11,17 +11,17 @@ const {
 	"time-window-event-debounce": timeDebounce,
 	"time-window-event-ignore": timeIgnore
 } = varsConfig;
-const { screens } = nwScreen;
 
 
 let ignore = false;
+let minimized = false;
 
 
 function isWindowFullyVisible() {
 	const { x: wX, y: wY, width: wWidth, height: wHeight } = nwWindow;
 
 	// the window needs to be fully visible on one screen
-	return screens.some( screen => {
+	return nwScreen.screens.some( screen => {
 		const { bounds: { x: sX, y: sY, width: sWidth, height: sHeight } } = screen;
 
 		// subtract screen offset from window position
@@ -34,6 +34,18 @@ function isWindowFullyVisible() {
 		    && posX + wWidth <= sWidth
 		    && posY + wHeight <= sHeight;
 	});
+}
+
+
+function isWindowOnScreen() {
+	const { x, y, width, height } = nwWindow;
+
+	return nwScreen.screens.some( ({ bounds }) =>
+		   x < bounds.x + bounds.width
+		&& y < bounds.y + bounds.height
+		&& x + width > bounds.x
+		&& y + height > bounds.y
+	);
 }
 
 
@@ -59,7 +71,7 @@ function save( windowRecord, data ) {
 
 
 function onResize( windowRecord, width, height ) {
-	if ( ignore ) { return; }
+	if ( ignore || minimized ) { return; }
 	// validate window position
 	if ( !isWindowFullyVisible() ) { return; }
 
@@ -67,7 +79,7 @@ function onResize( windowRecord, width, height ) {
 }
 
 function onMove( windowRecord, x, y ) {
-	if ( ignore ) { return; }
+	if ( ignore || minimized ) { return; }
 	// double check on Windows: NW.js moves the window to
 	// [    -8,    -8] when maximizing...
 	// [-32000,-32000] when minimizing...
@@ -120,8 +132,21 @@ export default async function( application ) {
 	await restoreWindowFromRecord( windowRecord );
 
 	// listen for maximize and restore events
-	nwWindow.on( "maximize", () => onMaximize( windowRecord, true ) );
-	nwWindow.on(  "restore", () => onMaximize( windowRecord, false ) );
+	nwWindow.on( "maximize", () => {
+		minimized = false;
+		onMaximize( windowRecord, true );
+	});
+	nwWindow.on( "minimize", () => {
+		minimized = true;
+	});
+	nwWindow.on( "restore", () => {
+		// restoring from the minimized state doesn't change the maximized state
+		if ( minimized ) {
+			minimized = false;
+			return;
+		}
+		onMaximize( windowRecord, false );
+	});
 
 	// after these events, NW.js will trigger resizeTo or moveTo, so temporarily ignore those
 	nwWindow.on( "maximize", ignoreEventListeners );
@@ -132,8 +157,8 @@ export default async function( application ) {
 	nwWindow.on( "resize", debounceEvent( windowRecord, onResize ) );
 	nwWindow.on(   "move", debounceEvent( windowRecord, onMove ) );
 
-	// listen for screen changes
-	nwScreen.on( "displayBoundsChanged", () => resetWindowIfOutOfBounds() );
+	// reset only invisible windows: maximized windows on Windows are positioned at -8,-8
+	nwScreen.on( "displayBoundsChanged", () => isWindowOnScreen() || reset() );
 
 	// validate restored window position and reset if it's invalid
 	await resetWindowIfOutOfBounds();

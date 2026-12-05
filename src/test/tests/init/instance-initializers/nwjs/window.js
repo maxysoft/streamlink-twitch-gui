@@ -469,6 +469,17 @@ module( "init/instance-initializers/nwjs/window", function( hooks ) {
 			},
 			"Saves maximized state on restore"
 		);
+
+		this.nwWindow.maximize();
+		this.saveStub.resetHistory();
+		this.nwWindow.minimize();
+		this.nwWindow.restore();
+		assert.notOk( this.saveStub.called, "No update on restore from minimize" );
+		assert.ok( windowRecord.maximized, "Keeps maximized state on restore from minimize" );
+
+		this.nwWindow.restore();
+		assert.ok( this.saveStub.calledOnce, "Updates window record on restore from maximize" );
+		assert.notOk( windowRecord.maximized, "Saves maximized state on restore from maximize" );
 	});
 
 	/** @this TestContextInstanceInitializersNwjsWindow */
@@ -541,6 +552,18 @@ module( "init/instance-initializers/nwjs/window", function( hooks ) {
 		});
 		this.fakeTimer.tick( 1000 );
 		assert.notOk( this.saveStub.called, "Hasn't called updateRecord yet" );
+
+		// events of the minimized window are ignored after the ignore time as well
+		this.fakeTimer.tick( 2000 );
+		run( () => {
+			this.nwWindow.emit( "move", 0, 0 );
+			this.nwWindow.emit( "resize", 1920, 1080 );
+		});
+		this.fakeTimer.tick( 1000 );
+		assert.notOk( this.saveStub.called, "Doesn't call updateRecord while minimized" );
+
+		run( () => this.nwWindow.restore() );
+		assert.notOk( this.saveStub.called, "Doesn't call updateRecord on restore from minimize" );
 
 		// these events won't be ignored
 		run( () => {
@@ -685,6 +708,60 @@ module( "init/instance-initializers/nwjs/window", function( hooks ) {
 				maximized: false
 			},
 			"Doesn't update the window record"
+		);
+	});
+
+	/** @this TestContextInstanceInitializersNwjsWindow */
+	test( "Screen changes", async function( assert ) {
+		await this.subject({
+			id: "1",
+			x: 480,
+			y: 270,
+			width: 960,
+			height: 540,
+			maximized: false
+		});
+
+		const { nwWindow, nwScreen } = this;
+		const getBounds = () => {
+			const { x, y, width, height } = nwWindow;
+			return { x, y, width, height };
+		};
+		const displayBoundsChanged = async bounds => {
+			Object.assign( nwWindow, bounds );
+			run( () => nwScreen.emit( "displayBoundsChanged" ) );
+			await new Promise( resolve => process.nextTick( resolve ) );
+		};
+
+		await displayBoundsChanged({ x: -8, y: -8, width: 1936, height: 1096 });
+		assert.propEqual(
+			getBounds(),
+			{ x: -8, y: -8, width: 1936, height: 1096 },
+			"Doesn't reset maximized windows on Windows"
+		);
+
+		await displayBoundsChanged({ x: -100, y: 100, width: 960, height: 540 });
+		assert.propEqual(
+			getBounds(),
+			{ x: -100, y: 100, width: 960, height: 540 },
+			"Doesn't reset partially visible windows"
+		);
+
+		nwScreen.screens = [
+			{
+				bounds: {
+					x: 0,
+					y: 0,
+					width: 1280,
+					height: 720
+				}
+			}
+		];
+		await displayBoundsChanged({ x: 2000, y: 100, width: 960, height: 540 });
+		assert.propEqual(
+			getBounds(),
+			{ x: 480, y: 270, width: 960, height: 540 },
+			"Resets windows on removed screens"
 		);
 	});
 });
