@@ -87,6 +87,16 @@ module.exports = async function( grunt, files, options, dryRun ) {
 		}
 	}
 
+	for ( const { id: assetId, name } of existing?.assets || [] ) {
+		if ( !streams.has( name ) ) { continue; }
+		if ( dryRun ) {
+			grunt.log.ok( `Would have deleted '${name}' from ${release}` );
+		} else {
+			await githubApiCall( `/repos/${repo}/releases/assets/${assetId}`, { method: "DELETE" } );
+			grunt.log.ok( `Deleted '${name}' from ${release}` );
+		}
+	}
+
 	for ( const [ file, { file: fullpath, size, stream } ] of streams ) {
 		grunt.log.debug( JSON.stringify({ file: fullpath, size }) );
 		if ( dryRun ) {

@@ -30,7 +30,7 @@ function githubApi( repo = defaultRepo, apikey = "" ) {
 			throw new Error( `${req.method || "GET"} ${url}: ${resp.status} ${resp.statusText}` );
 		}
 
-		return await resp.json();
+		return resp.status === 204 ? null : await resp.json();
 	}
 
 	return githubApiCall;
