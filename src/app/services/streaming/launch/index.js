@@ -2,7 +2,7 @@ import { set, setProperties } from "@ember/object";
 import { ExitCodeError, ExitSignalError } from "../errors";
 import isAborted from "../is-aborted";
 import { logDebug } from "../logger";
-import spawn from "../spawn";
+import spawn, { redact } from "../spawn";
 import { parameters } from "../provider/parameters";
 import parseError from "./parse-error";
 import StreamOutputBuffer from "utils/StreamOutputBuffer";
@@ -99,7 +99,7 @@ export default async function( stream, provider, player, onSuccess ) {
 				const error = parseError( line );
 				// a player launched with --verbose-player writes its own output to stderr
 				if ( !error && playerStarted ) {
-					logDebug( "Player output", line );
+					logDebug( "Player output", redact([ line ])[0] );
 					return;
 				}
 				logAndReject( line, error );

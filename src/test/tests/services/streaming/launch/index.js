@@ -6,6 +6,7 @@ import { EventEmitter } from "events";
 import launchProviderInjector
 // eslint-disable-next-line max-len
 	from "inject-loader?../is-aborted&../logger&../spawn&../provider/parameters&./parse-error&utils/parameters/Parameter!services/streaming/launch";
+import { redact } from "services/streaming/spawn";
 import {
 	ExitCodeError,
 	ExitSignalError
@@ -55,7 +56,7 @@ module( "services/streaming/launch/index", {
 			"../logger": {
 				logDebug: this.logDebugSpy
 			},
-			"../spawn": this.spawnStub,
+			"../spawn": Object.assign( this.spawnStub, { redact } ),
 			"utils/parameters/Parameter": {
 				getParameters: this.getParametersStub
 			}
@@ -305,6 +306,14 @@ test( "Stderr output after the player start", async function( assert ) {
 		this.logDebugSpy.args,
 		[[ "Player output", "foo" ]],
 		"Only logs unknown stderr lines once the player has started"
+	);
+
+	this.logDebugSpy.resetHistory();
+	this.child.stderr.emit( "data", "GET https://host/playlist.m3u8?sig=secret&token=secret\n" );
+	assert.propEqual(
+		this.logDebugSpy.args,
+		[[ "Player output", "GET https://host/playlist.m3u8?<redacted>" ]],
+		"Redacts URL queries in player output"
 	);
 
 	this.child.stderr.emit( "data", "error: bar\n" );

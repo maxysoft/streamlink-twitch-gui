@@ -10,7 +10,7 @@ const reUserInfo    = /\/\/[^/@\s]*@/g;
 const reUrlQuery    = /(\bhttps?:\/\/[^?\s]*)\?\S*/gi;
 
 
-function redact( params ) {
+export function redact( params ) {
 	return params.map( ( param, index ) => reSecretParam.test( params[ index - 1 ] )
 		? "<redacted>"
 		: String( param )
