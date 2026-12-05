@@ -6,12 +6,12 @@ reason = "babel-traverse: Test build only, via inject-loader (no successor). Rem
 [[IgnoredVulns]]
 id = "GHSA-vxmc-5x29-h64v"
 effectiveUntil = 2027-05-31
-reason = "bootstrap: Only the CSS is used, not the JavaScript plugins. 3.4.1 is the last 3.x release and has no fixed version."
+reason = "bootstrap: Not reachable, styles only: the app imports bootstrap/dist/css/bootstrap.css and bootstrap/less/variables, never the JavaScript plugins. 3.4.1 is the last 3.x release and has no fixed version."
 
 [[IgnoredVulns]]
 id = "GHSA-q58r-hwc8-rm9j"
 effectiveUntil = 2027-05-31
-reason = "bootstrap: Only the CSS is used, not the JavaScript plugins. 3.4.1 is the last 3.x release and has no fixed version."
+reason = "bootstrap: Not reachable, styles only: the app imports bootstrap/dist/css/bootstrap.css and bootstrap/less/variables, never the JavaScript plugins. 3.4.1 is the last 3.x release and has no fixed version."
 
 [[IgnoredVulns]]
 id = "GHSA-7pqw-9j4j-h8q3"
