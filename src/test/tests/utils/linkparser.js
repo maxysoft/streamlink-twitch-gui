@@ -118,12 +118,20 @@ module( "utils/linkparser", function() {
 			"internationalized TLDs"
 		);
 		assert.propEqual(
-			parseString( "foo.xn--7ba0bs.xn--6QQ986B3XL" ),
+			parseString( "foo.xn--4ca0bs.xn--6QQ986B3XL" ),
 			{
 				texts: [ "", "" ],
-				links: [ { url: "https://foo.xn--7ba0bs.xn--6QQ986B3XL", text: "foo.ÄÖÜ.我爱你" } ]
+				links: [ { url: "https://foo.xn--4ca0bs.xn--6QQ986B3XL", text: "foo.äöü.我爱你" } ]
 			},
 			"internationalized domains"
+		);
+		assert.propEqual(
+			parseString( "foo.xn--7ba0bs.com" ),
+			{
+				texts: [ "foo.xn--7ba0bs.com" ],
+				links: []
+			},
+			"invalid IDNA label"
 		);
 		assert.propEqual(
 			parseString( "foo.notatld bar.com" ),
