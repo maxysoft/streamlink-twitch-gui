@@ -40,8 +40,8 @@ docker image inspect "$image" >/dev/null 2>&1 \
 mkdir -p "$root/node_modules" "$root/build/cache"
 
 if (( ${#user[@]} )); then
-	docker run --rm "${volumes[@]}" "$image" \
-		find /app/node_modules /app/build/cache "$yarncache" \
+	docker run --rm -v "$root:/app" "${volumes[@]}" "$image" \
+		find /app "$yarncache" \
 		\( ! -uid "$(id -u)" -o ! -gid "$(id -g)" \) -exec chown -h "$(id -u):$(id -g)" {} +
 fi
 
