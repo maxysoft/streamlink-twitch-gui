@@ -213,6 +213,32 @@ module( "services/chat", function( hooks ) {
 		chatProviderFooSetup.resolves();
 		const resultThree = await chatService._getChatProvider();
 		assert.ok( resultThree instanceof ChatProviderFoo, "Runs the setup again" );
+
+		// remove a setup that throws synchronously
+		providerInstanceMap.clear();
+		providerSetupMap.clear();
+		chatProviderFooSetup.throws( new Error( "Setup threw" ) );
+		await assert.rejects( chatService._getChatProvider(), new Error( "Setup threw" ) );
+		assert.strictEqual( providerInstanceMap.size, 0, "Removes the thrown instance" );
+		assert.strictEqual( providerSetupMap.size, 0, "Removes the thrown setup" );
+
+		// concurrent callers share one setup
+		providerInstanceMap.clear();
+		providerSetupMap.clear();
+		chatProviderFooSetup.resetHistory();
+		chatProviderFooSetup.resolves( new Promise( resolve => resolveFooSetup = resolve ) );
+		let doneFive = false;
+		const promiseFour = chatService._getChatProvider();
+		const promiseFive = chatService._getChatProvider().then( inst => {
+			doneFive = true;
+			return inst;
+		});
+		await new Promise( resolve => process.nextTick( resolve ) );
+		assert.notOk( doneFive, "Second concurrent caller waits for the setup" );
+		resolveFooSetup();
+		const [ resultFour, resultFive ] = await Promise.all([ promiseFour, promiseFive ]);
+		assert.strictEqual( resultFour, resultFive, "Concurrent callers get the same instance" );
+		assert.strictEqual( chatProviderFooSetup.callCount, 1, "Concurrent callers run one setup" );
 	});
 
 	/** @this TestContextChatService */
