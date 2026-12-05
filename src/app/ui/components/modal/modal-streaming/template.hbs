@@ -80,8 +80,8 @@
 					}}
 					{{form-button
 						action=(action "toggleLog")
-						classNameBindings=":btn-log modalContext.warning:btn-danger:btn-info modalContext.isWatching::invisible"
-						icon=(if modalContext.warning "fa-exclamation" "fa-ellipsis-v")
+						classNameBindings=":btn-log :btn-info modalContext.isWatching::invisible"
+						icon="fa-ellipsis-v"
 						title=(hotkey-title
 							context=this
 							action="log"

@@ -99,7 +99,6 @@ export default Model.extend( /** @class Stream */ {
 
 	/** @property {Error} error */
 	error: null,
-	warning: false,
 
 	/** @property {Object[]} log */
 	log: null,
