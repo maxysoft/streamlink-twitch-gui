@@ -143,7 +143,9 @@ module( "utils/sanitizeHtml", function() {
 			"Clobbered body element"
 		);
 		assert.strictEqual(
-			sanitizeHtml( "<form><input name=\"childNodes\">a<input name=\"localName\"></form><b>b</b>" ),
+			sanitizeHtml(
+				"<form><input name=\"childNodes\">a<input name=\"localName\"></form><b>b</b>"
+			),
 			"a<b>b</b>",
 			"Clobbered form properties"
 		);
