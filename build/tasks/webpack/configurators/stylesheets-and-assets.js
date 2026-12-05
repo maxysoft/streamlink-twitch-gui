@@ -1,4 +1,4 @@
-const { arch } = require( "process" );
+const { platform } = require( "process" );
 const { resolve: r, posix: { join: j } } = require( "path" );
 const { pRoot, pDependencies } = require( "../paths" );
 
@@ -91,7 +91,7 @@ module.exports = {
 		);
 
 		// snoretoast
-		if ( target === "prod" || target === "dev" && arch === "win32" ) {
+		if ( target === "prod" || target === "dev" && platform === "win32" ) {
 			config.plugins.push(
 				new CopyWebpackPlugin({
 					patterns: [
