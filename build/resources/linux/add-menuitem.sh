@@ -4,6 +4,7 @@ APP="streamlink-twitch-gui"
 
 DIR=$(readlink -f "${0}")
 HERE=$(dirname "${DIR}")
+EXEC=$(sed -e 's/[\\"`$]/\\&/g; s/\\/\\\\/g; s/%/%%/g' <<< "${HERE}/${APP}")
 
 TMP=$(mktemp --directory)
 DESKTOP="${TMP}/${APP}.desktop"
@@ -17,7 +18,7 @@ Comment=Browse Twitch.tv and watch streams in your videoplayer of choice
 Keywords=streamlink;twitch;
 Categories=AudioVideo;Network;
 StartupWMClass=streamlink-twitch-gui
-Exec=${HERE}/${APP}
+Exec="${EXEC}"
 Icon=${APP}
 EOF
 
