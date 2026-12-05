@@ -40,11 +40,20 @@ install_dependencies() {
   ( set -x; mkdir -p "${LIBDIR}" )
   for lib in "${!DEPS[@]}"; do
     ( set -x; install -m755 -t "${LIBDIR}" "${lib}" )
-    for path in $(dnf -q repoquery --list "${DEPS["${lib}"]}" \
+    # split packages like libatomic ship their licenses in a sibling package from the same source RPM
+    srpm=$(rpm -q --qf '%{SOURCERPM}' "${DEPS["${lib}"]}")
+    found=
+    for path in $(rpm -qa --qf '%{NAME}\t%{SOURCERPM}\n' \
+      | awk -F '\t' -v srpm="${srpm}" '$2 == srpm { print $1 }' \
+      | xargs rpm -ql \
       | grep -Ei '^/usr/share/(doc|licenses)/.*(copying|licen[cs]e|readme|terms).*'
     ); do
-      ( set -x; install -Dm644 -t "${APPDIR}${path}" "${path}" )
+      # packages preinstalled with tsflags=nodocs list doc files that are not on disk
+      [[ -f "${path}" ]] || continue
+      ( set -x; install -Dm644 "${path}" "${APPDIR}${path}" )
+      found=1
     done
+    [[ -n "${found}" ]] || err "No license files found for ${DEPS["${lib}"]}"
   done
 }
 
