@@ -112,3 +112,22 @@ test( "Redact secrets in the debug log", assert => {
 	assert.deepEqual( spawnArgs[0][1], params, "Spawns with the original parameters" );
 
 });
+
+test( "Redact long lines without backtracking", assert => {
+
+	const { redact } = spawnInjector({
+		"./logger": {
+			logDebug() {}
+		},
+		"utils/node/child_process/spawn": () => {}
+	});
+
+	const line = "token ".repeat( 1000 );
+	const start = Date.now();
+	assert.deepEqual(
+		redact([ line, "a=b token=secret" ]),
+		[ line, "a=b token=<redacted>" ],
+		"Keeps lines without a value and redacts values after any equals sign"
+	);
+	assert.ok( Date.now() - start < 1000, "Finishes quickly on a long line" );
+});

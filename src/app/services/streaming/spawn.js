@@ -6,7 +6,7 @@ const { assign } = Object;
 
 const secretWords = "header|token|auth|cookie|password|secret|query-param|api-?key";
 const reSecretParam = new RegExp( `^--?[\\w-]*(?:${secretWords})[\\w-]*$`, "i" );
-const reSecretValue = new RegExp( `([^=]*(?:${secretWords})[^=]*=)[\\s\\S]*`, "i" );
+const reSecretValue = new RegExp( `(?<=^|=)([^=]*(?:${secretWords})[^=]*=)[\\s\\S]*`, "i" );
 const reUserInfo    = /\/\/[^/@\s]*@/g;
 const reUrlQuery    = /(\bhttps?:\/\/[^?\s]*)\?\S*/gi;
 
