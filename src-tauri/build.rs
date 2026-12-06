@@ -6,7 +6,15 @@ fn main() {
             "start_login",
             "cancel_login",
             "import_legacy_data",
-            "set_close_to_tray",
+            "get_cli_args",
+            "show_window",
+            "set_gui_integration",
+            "set_tray_items",
+            "download_icon",
+            "clear_icons",
+            "token_keyring_get",
+            "token_keyring_set",
+            "token_keyring_delete",
         ]),
     ))
     .expect("failed to run tauri-build");

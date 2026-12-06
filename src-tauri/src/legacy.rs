@@ -37,7 +37,7 @@ pub fn read_profile(profile: &Path) -> Result<Option<LegacyData>, String> {
         return Ok(None);
     }
     let unreadable = |e: &dyn std::fmt::Display| format!("cannot read {}: {e}", source.display());
-    let copy = tempfile::tempdir().map_err(|e| format!("cannot create a temporary dir: {e}"))?;
+    let copy = private_dir().map_err(|e| format!("cannot create a temporary dir: {e}"))?;
     for file in fs::read_dir(&source).map_err(|e| unreadable(&e))? {
         let path = file.map_err(|e| unreadable(&e))?.path();
         let Some(name) = path.file_name() else {
@@ -63,6 +63,18 @@ pub fn read_profile(profile: &Path) -> Result<Option<LegacyData>, String> {
         profile: profile.display().to_string(),
         entries,
     }))
+}
+
+#[cfg(unix)]
+fn private_dir() -> std::io::Result<tempfile::TempDir> {
+    tempfile::Builder::new()
+        .permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700))
+        .tempdir()
+}
+
+#[cfg(not(unix))]
+fn private_dir() -> std::io::Result<tempfile::TempDir> {
+    tempfile::tempdir()
 }
 
 fn decode(key: &[u8], value: &[u8]) -> Option<Entry> {
@@ -121,6 +133,15 @@ mod tests {
             .collect();
         files.sort();
         files
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_copy_is_readable_by_the_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = private_dir().unwrap();
+        let mode = fs::metadata(dir.path()).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
     }
 
     #[test]

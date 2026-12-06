@@ -1,27 +1,34 @@
+mod cli;
+mod icons;
 mod legacy;
 mod login;
+mod secrets;
 mod stream;
+mod tray;
+mod window;
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use tauri::menu::{Menu, MenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
+use tauri_plugin_window_state::StateFlags;
 
+use cli::Cli;
 use legacy::LegacyData;
 use login::Login;
 use stream::{Event, Streams};
-
-#[derive(Default)]
-struct Tray {
-    created: AtomicBool,
-    close_to_tray: AtomicBool,
-}
+use tray::Tray;
+use window::Gui;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn emit(app: &AppHandle, event: &str, payload: impl Serialize + Clone) {
+    if let Err(e) = app.emit(event, payload) {
+        log::error!("Cannot emit {event}: {e}");
+    }
 }
 
 #[tauri::command]
@@ -54,28 +61,17 @@ fn kill_stream(streams: State<'_, Streams>, id: u32) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn start_login(app: AppHandle, login: State<'_, Login>, state: String) -> Result<(), String> {
-    login.start(state, move |url| {
-        if let Err(e) = app.emit("login:redirect", serde_json::json!({ "url": url })) {
-            log::error!("Cannot emit login:redirect: {e}");
-        }
-    })
-}
-
-#[tauri::command]
-fn cancel_login(login: State<'_, Login>) {
-    login.cancel();
-}
-
-#[tauri::command]
 async fn import_legacy_data(app: AppHandle) -> Result<Option<LegacyData>, String> {
     let profile = match std::env::var_os("STGUI_LEGACY_PROFILE") {
         Some(profile) => PathBuf::from(profile),
         None => legacy_profile(&app).map_err(|e| e.to_string())?,
     };
-    std::panic::catch_unwind(|| legacy::read_profile(&profile))
-        .unwrap_or_else(|_| Err(format!("cannot read {}: corrupt data", profile.display())))
-        .inspect_err(|e| log::warn!("Legacy data import failed: {e}"))
+    let corrupt = format!("cannot read {}: corrupt data", profile.display());
+    let data = tauri::async_runtime::spawn_blocking(move || legacy::read_profile(&profile))
+        .await
+        .unwrap_or(Err(corrupt))
+        .inspect_err(|e| log::warn!("Legacy data import failed: {e}"))?;
+    Ok(data)
 }
 
 fn legacy_profile(app: &AppHandle) -> tauri::Result<PathBuf> {
@@ -91,98 +87,100 @@ fn legacy_profile(app: &AppHandle) -> tauri::Result<PathBuf> {
     })
 }
 
-#[tauri::command]
-fn set_close_to_tray(tray: State<'_, Tray>, enabled: bool) -> Result<(), String> {
-    if enabled && !tray.created.load(Ordering::Relaxed) {
-        return Err("the tray icon is not available".into());
-    }
-    tray.close_to_tray.store(enabled, Ordering::Relaxed);
-    Ok(())
+fn second_launch(app: &AppHandle, argv: Vec<String>, _cwd: String) {
+    let cli = cli::parse(argv).unwrap_or_else(|e| {
+        log::warn!("Ignoring the arguments of a second launch: {}", e.kind());
+        Cli::default()
+    });
+    window::show(app, false);
+    emit(app, "cli:args", cli);
 }
 
-fn toggle_main_window(app: &AppHandle) {
-    let Some(window) = app.get_webview_window("main") else {
+#[cfg(unix)]
+async fn exit_on_signal(app: AppHandle) {
+    use tokio::signal::unix::{SignalKind, signal};
+
+    let (Ok(mut term), Ok(mut int), Ok(mut hup)) = (
+        signal(SignalKind::terminate()),
+        signal(SignalKind::interrupt()),
+        signal(SignalKind::hangup()),
+    ) else {
+        log::warn!("Cannot install the signal handlers");
         return;
     };
-    let result = if window.is_visible().unwrap_or(false) {
-        window.hide()
-    } else {
-        window
-            .show()
-            .and_then(|()| window.unminimize())
-            .and_then(|()| window.set_focus())
-    };
-    if let Err(e) = result {
-        log::warn!("Cannot toggle the main window: {e}");
+    tokio::select! {
+        _ = term.recv() => {}
+        _ = int.recv() => {}
+        _ = hup.recv() => {}
     }
-}
-
-fn create_tray(app: &AppHandle) -> tauri::Result<()> {
-    let toggle = MenuItem::with_id(app, "toggle", "Show / Hide", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let mut tray = TrayIconBuilder::with_id("main")
-        .menu(&Menu::with_items(app, &[&toggle, &quit])?)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            "toggle" => toggle_main_window(app),
-            "quit" => app.exit(0),
-            _ => {}
-        })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                toggle_main_window(tray.app_handle());
-            }
-        });
-    if let Some(icon) = app.default_window_icon() {
-        tray = tray.icon(icon.clone());
-    }
-    tray.build(app)?;
-    Ok(())
+    app.exit(0);
 }
 
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_log::Builder::new().build())
-        .plugin(tauri_plugin_window_state::Builder::new().build())
+    let cli = cli::parse(std::env::args_os().map(|arg| arg.to_string_lossy().into_owned()))
+        .unwrap_or_else(|e| e.exit());
+    let mut window_state = tauri_plugin_window_state::Builder::new()
+        .with_state_flags(StateFlags::all() - StateFlags::VISIBLE);
+    if cli.reset_window {
+        window_state = window_state.skip_initial_state("main");
+    }
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(second_launch))
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .level(cli.log_level())
+                .build(),
+        )
+        .plugin(window_state.build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Streams::default())
         .manage(Login::default())
+        .manage(Gui::default())
         .manage(Tray::default())
+        .manage(cli)
         .invoke_handler(tauri::generate_handler![
             launch_stream,
             kill_stream,
-            start_login,
-            cancel_login,
+            login::start_login,
+            login::cancel_login,
             import_legacy_data,
-            set_close_to_tray
+            cli::get_cli_args,
+            window::show_window,
+            window::set_gui_integration,
+            tray::set_tray_items,
+            icons::download_icon,
+            icons::clear_icons,
+            secrets::token_keyring_get,
+            secrets::token_keyring_set,
+            secrets::token_keyring_delete
         ])
+        .on_menu_event(window::on_menu_event)
+        .on_window_event(window::on_window_event)
         .setup(|app| {
-            match create_tray(app.handle()) {
-                Ok(()) => app.state::<Tray>().created.store(true, Ordering::Relaxed),
-                Err(e) => log::warn!("Cannot create the tray icon: {e}"),
-            }
+            let info = app.package_info();
+            let logs = app.path().app_log_dir().unwrap_or_default();
+            log::info!(
+                "{} {} starting, logs in {}",
+                info.name,
+                info.version,
+                logs.display()
+            );
+            #[cfg(unix)]
+            tauri::async_runtime::spawn(exit_on_signal(app.handle().clone()));
+            window::setup(app.handle());
             Ok(())
-        })
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event
-                && window.label() == "main"
-                && window.state::<Tray>().close_to_tray.load(Ordering::Relaxed)
-            {
-                api.prevent_close();
-                if let Err(e) = window.hide() {
-                    log::warn!("Cannot hide the main window: {e}");
-                }
-            }
-        })
+        });
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(window::app_menu);
+    builder
         .build(tauri::generate_context!())
         .expect("error while building the application")
         .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Reopen { .. } = event {
+                window::show(app, false);
+            }
             if let RunEvent::Exit = event {
                 app.state::<Streams>().kill_all();
             }
