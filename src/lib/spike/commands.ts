@@ -31,8 +31,8 @@ export const cancelLogin = () => invoke<void>("cancel_login");
 export const importLegacyData = () => invoke<LegacyData | null>("import_legacy_data");
 export const getCliArgs = () => invoke<Cli>("get_cli_args");
 export const showWindow = () => invoke<void>("show_window");
-export const setGuiIntegration = (integration: Integration, closeToTray: boolean) =>
-	invoke<void>("set_gui_integration", { integration, closeToTray });
+export const setGuiIntegration = (integration: Integration, closeToTray: boolean, minimizeToTray: boolean) =>
+	invoke<void>("set_gui_integration", { integration, closeToTray, minimizeToTray });
 export const setTrayItems = (items: TrayItem[]) => invoke<void>("set_tray_items", { items });
 export const downloadIcon = (url: string) => invoke<string>("download_icon", { url });
 export const clearIcons = () => invoke<void>("clear_icons");

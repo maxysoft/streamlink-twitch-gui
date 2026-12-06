@@ -1,3 +1,4 @@
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
 
 use serde::Deserialize;
@@ -30,6 +31,7 @@ impl Integration {
 struct GuiState {
     integration: Integration,
     close_to_tray: bool,
+    minimize_to_tray: bool,
     keep_tray: bool,
     shown: bool,
 }
@@ -44,7 +46,11 @@ fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
 pub fn setup(app: &AppHandle) {
     let cli = app.state::<Cli>();
     lock(&app.state::<Gui>().0).keep_tray = cli.tray;
-    if let Err(e) = tray::create(app) {
+    let created = catch_unwind(AssertUnwindSafe(|| {
+        tray::create(app).map_err(|e| e.to_string())
+    }))
+    .unwrap_or_else(|_| Err("the tray library panicked".into()));
+    if let Err(e) = created {
         log::warn!("Cannot create the tray icon: {e}");
         if cli.tray {
             show(app, false);
@@ -117,6 +123,7 @@ pub fn set_gui_integration(
     gui: State<'_, Gui>,
     integration: Integration,
     close_to_tray: bool,
+    minimize_to_tray: bool,
 ) -> Result<(), String> {
     if integration.tray() && app.tray_by_id(tray::ID).is_none() {
         return Err("the tray icon is not available".into());
@@ -125,26 +132,38 @@ pub fn set_gui_integration(
         let mut state = lock(&gui.0);
         state.integration = integration;
         state.close_to_tray = close_to_tray;
+        state.minimize_to_tray = minimize_to_tray;
     }
     apply(&app);
     Ok(())
 }
 
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
-    let WindowEvent::CloseRequested { api, .. } = event else {
+    if window.label() != "main" {
         return;
-    };
+    }
     let app = window.app_handle();
     let state = *lock(&app.state::<Gui>().0);
-    if window.label() == "main"
-        && state.close_to_tray
-        && state.integration.tray()
-        && app.tray_by_id(tray::ID).is_some()
-    {
-        api.prevent_close();
-        if let Err(e) = window.hide() {
-            log::warn!("Cannot hide the main window: {e}");
+    let to_tray =
+        |setting: bool| setting && state.integration.tray() && app.tray_by_id(tray::ID).is_some();
+    let result = match event {
+        WindowEvent::CloseRequested { api, .. } if to_tray(state.close_to_tray) => {
+            api.prevent_close();
+            window.hide()
         }
+        WindowEvent::Resized(_)
+            if to_tray(state.minimize_to_tray || !state.integration.taskbar())
+                && window.is_minimized().unwrap_or(false) =>
+        {
+            // macOS keeps a hidden minimized window in the Dock.
+            #[cfg(target_os = "macos")]
+            let _ = window.unminimize();
+            window.hide()
+        }
+        _ => Ok(()),
+    };
+    if let Err(e) = result {
+        log::warn!("Cannot hide the main window: {e}");
     }
 }
 

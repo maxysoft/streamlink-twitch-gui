@@ -18,10 +18,13 @@
 	const log = new Log();
 	let integration = $state<Integration>("both");
 	let closeToTray = $state(false);
+	let minimizeToTray = $state(false);
 	let paused = $state(false);
 
 	const apply = () =>
-		log.run(`set_gui_integration(${integration}, ${closeToTray})`, () => setGuiIntegration(integration, closeToTray));
+		log.run(`set_gui_integration(${integration}, ${closeToTray}, ${minimizeToTray})`, () =>
+			setGuiIntegration(integration, closeToTray, minimizeToTray),
+		);
 
 	const items = () =>
 		log.run("set_tray_items", () => setTrayItems([{ id: "pause", label: "Pause notifications", checked: paused }]));
@@ -64,6 +67,10 @@
 	<label>
 		<input type="checkbox" bind:checked={closeToTray} onchange={apply} />
 		close to tray
+	</label>
+	<label>
+		<input type="checkbox" bind:checked={minimizeToTray} onchange={apply} />
+		minimize to tray
 	</label>
 	<button onclick={items}>set tray items</button>
 	<button onclick={hide}>hide for 3 s</button>
