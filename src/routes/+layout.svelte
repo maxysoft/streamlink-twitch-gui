@@ -33,16 +33,21 @@
 	const route = (path: string) => () => void goto(path);
 
 	onMount(() => {
+		void loadLayoutMap().catch(() => {});
 		void (async () => {
 			try {
-				await Promise.all([startup(), loadLayoutMap()]);
-			} catch (error) {
-				console.error(error);
+				try {
+					await startup();
+					await setLanguage(settings.gui.language);
+				} catch (error) {
+					console.error(error);
+				}
+				started = true;
+				await tick();
+			} finally {
+				// The window starts hidden: this call must run on every path, or the app stays invisible.
+				await showWindow().catch(console.error);
 			}
-			started = true;
-			await tick();
-			// The window starts hidden: this call must run on every path, or the app stays invisible.
-			await showWindow().catch(console.error);
 		})();
 
 		return hotkeys.register(["navigation"], {

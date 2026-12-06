@@ -1,11 +1,7 @@
 <script lang="ts">
-	import * as authModule from "../../../lib/auth/index.svelte";
+	import { auth, cancelLogin, login, logout, setTokenStorage, tokenStorage } from "../../../lib/auth/index.svelte";
 	import { t } from "../../../lib/i18n/index.svelte";
 	import { confirmModal } from "../../../lib/modal/index.svelte";
-
-	const { auth, login, cancelLogin, logout } = authModule;
-	// Builder contract: the token storage select exists only when the auth module exports setTokenStorage.
-	const setTokenStorage = "setTokenStorage" in authModule ? authModule.setTokenStorage : null;
 
 	let busy = $state(false);
 	let failure = $state("");
@@ -53,22 +49,22 @@
 		<p class="error" role="alert">{t("routes.user.auth.fail")} {auth.error ?? failure}</p>
 	{/if}
 
-	{#if setTokenStorage}
-		<label class="field storage">
-			{t("tauri.auth.storage.title")}
-			<select
-				disabled={busy || auth.status === "pending"}
-				onchange={(event) => {
-					const { value } = event.currentTarget;
-					if (value === "file" || value === "keyring") void run(() => setTokenStorage(value));
-				}}
-			>
-				<option value="" selected disabled>{t("tauri.auth.storage.choose")}</option>
-				<option value="file">{t("tauri.auth.storage.file")}</option>
-				<option value="keyring">{t("tauri.auth.storage.keyring")}</option>
-			</select>
-		</label>
-	{/if}
+	<label class="field storage">
+		{t("tauri.auth.storage.title")}
+		<select
+			value={tokenStorage()}
+			disabled={busy || auth.status === "pending"}
+			onchange={(event) => {
+				const select = event.currentTarget;
+				const { value } = select;
+				if (value !== "file" && value !== "keyring") return;
+				void run(() => setTokenStorage(value)).finally(() => (select.value = tokenStorage()));
+			}}
+		>
+			<option value="file">{t("tauri.auth.storage.file")}</option>
+			<option value="keyring">{t("tauri.auth.storage.keyring")}</option>
+		</select>
+	</label>
 </div>
 
 <style>
