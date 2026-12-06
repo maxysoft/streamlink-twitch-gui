@@ -16,10 +16,16 @@ const INTEGRATIONS: Record<number, Integration> = { 1: "taskbar", 2: "tray", 3: 
 export const settings: Settings = $state(defaults());
 export const channelSettings: Record<string, ChannelSettings> = $state({});
 export const searchHistory: SearchEntry[] = $state([]);
-export const runtime: { themeOverride: string | null; ready: boolean; settingsError: string | null } = $state({
+export const runtime: {
+	themeOverride: string | null;
+	ready: boolean;
+	settingsError: string | null;
+	saveFailed: boolean;
+} = $state({
 	themeOverride: null,
 	ready: false,
 	settingsError: null,
+	saveFailed: false,
 });
 export const stored: { importedFrom: string | null; auth: { storage: TokenStorage; token: string | null } } = $state({
 	importedFrom: null,
@@ -104,4 +110,17 @@ export function saveSettings(): Promise<void> {
 		);
 	void applyGuiIntegration();
 	return queue;
+}
+
+export function commit(): void {
+	runtime.saveFailed = false;
+	saveSettings().catch((error) => {
+		console.error(error);
+		runtime.saveFailed = true;
+	});
+}
+
+export function update<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): void {
+	target[key] = value;
+	commit();
 }
