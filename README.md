@@ -37,6 +37,24 @@ This repository is a fork of [streamlink/streamlink-twitch-gui][Upstream].
 Please bear in mind that you bypass any ads run by Twitch by using this software. If you want to support [Twitch][Twitch] or a single broadcaster, please consider subscribing to the broadcaster's channel.
 
 
+## Changes from version 2
+
+Version 3 is a rewrite. It keeps the features, the 10 languages, the hotkeys and the command line parameters of version 2. On first start it imports the 2.x settings, per-channel settings, search history and login.
+
+- Uses the web view of the system (WebView2 on Windows, WebKit on macOS, WebKitGTK on Linux) instead of a bundled Chromium (NW.js). Downloads are 5 to 14 MB instead of 135 to 196 MB. The Linux AppImage brings its own WebKitGTK and is 84 MB.
+- Built-in updater: the Windows installer, the Linux AppImage and the macOS app download a signed update, install it and restart. The portable zip and the tar.gz link to the release page.
+- Native Apple Silicon build: the macOS download is a universal app for arm64 and x64.
+- The Twitch login can be stored in the system keyring instead of the settings file.
+- New interface with a new title bar and side menu, and a system theme next to the light and dark themes.
+- Settings save on change, without Apply and Discard. A changed executable, custom Streamlink parameters, player arguments or a custom chat command must be confirmed in a native dialog.
+- Stopping a stream also stops the player. Quitting the app always stops all streams.
+- Only links to Twitch, the Streamlink docs and the project on GitHub open in the browser.
+
+Removed: the Twitch emotes button, "Quit and keep streams" in the quit dialog, the file picker for executables (type or paste the path), the 32-bit Windows build, and the `--versioncheck` and `--logfile` parameters.
+
+See the [changelog][Changelog] for all changes.
+
+
 ## Download
 
 Get the file for your system from the [releases page][Releases]:
