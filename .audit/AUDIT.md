@@ -3,7 +3,7 @@
 - Date: 2026-11-30
 - Baseline: `35859bf3` (identical to `streamlink/streamlink-twitch-gui` master)
 - Fix commits (phase 0): 2b6197f7, 773b85ef, e194cdf6, c372b9a6
-- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 12, version 2.7.2.
+- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 14, version 2.7.3.
 - Process: update check only, no code changed. Outdated check with `npm-check-updates` 17.1.14, CVE scan with `osv-scanner` v2.2.4, both in Docker.
 
 ## Findings
@@ -477,9 +477,30 @@ Open items: unchanged from Round 11. Also not checked: NW2 mode on Linux and mac
 
 | id | path:line | final sev | raised by | outcome |
 |----|-----------|-----------|-----------|---------|
-| R13-PAKINFO | `build/tasks/configs/compile.js` (win32, win64, linux64 `after`) | LOW | main | open: NW.js ships `locales/*.pak.info`, Chromium grit metadata the runtime never reads. 228 files, 73.3 MB on win64 and 71.6 MB on linux64, about 8 MB of each download. Upstream 2.5.3 shipped 57 of them (55.7 MB). macOS has none. Fix: a `clean` target run after compile. |
-| R13-DXC | `build/tasks/configs/compile.js` (win32, win64) | LOW | main | open, optional: dxcompiler.dll + dxil.dll (25.7 MB, about 10 MB of the download) serve only WebGPU on D3D12, which the app does not use. Removal is untested on Windows. |
-| R13-LOCALES | `build/tasks/configs/compile.js` | LOW | main | open, needs a user decision: Chromium locale paks are 52 MB (about 13 MB of the download). Keeping only en-US plus the app's languages makes Chromium's own strings fall back to English for other system locales. |
-| R13-DEVDEPS | `build/tasks/webpack/configurators/ember/decorators.js`, `package.json` | LOW | main | open: build-time only, not shipped. No source imports `@ember-decorators/*`, so the decorators configurator and the `ember-decorators` and `@ember-decorators/argument` devDependencies are dead (upstream leftover). `loader-utils` has no user (upstream leftover). `js-yaml` (added in `9bda35c8`) has no direct user. |
+| R13-PAKINFO | `build/tasks/configs/compile.js` (win32, win64, linux64 `after`) | LOW | main | fixed in Round 14: NW.js ships `locales/*.pak.info`, Chromium grit metadata the runtime never reads. 228 files, 73.3 MB on win64 and 71.6 MB on linux64, about 8 MB of each download. Upstream 2.5.3 shipped 57 of them (55.7 MB). macOS has none. Fix: a `clean` target run after compile. |
+| R13-DXC | `build/tasks/configs/compile.js` (win32, win64) | LOW | main | fixed in Round 14 (user approved, Windows start test pending): dxcompiler.dll + dxil.dll (25.7 MB, about 10 MB of the download) serve only WebGPU on D3D12, which the app does not use. Removal is untested on Windows. |
+| R13-LOCALES | `build/tasks/configs/compile.js` | LOW | main | won't fix (user decision, Round 14): Chromium locale paks are 52 MB (about 13 MB of the download). Keeping only en-US plus the app's languages makes Chromium's own strings fall back to English for other system locales. |
+| R13-DEVDEPS | `build/tasks/webpack/configurators/ember/decorators.js`, `package.json` | LOW | main | fixed in Round 14, except `js-yaml`, which stays (see R14-JSYAML): build-time only, not shipped. No source imports `@ember-decorators/*`, so the decorators configurator and the `ember-decorators` and `@ember-decorators/argument` devDependencies are dead (upstream leftover). `loader-utils` has no user (upstream leftover). `js-yaml` (added in `9bda35c8`) has no direct user. |
 
 Open items: Round 12 items, plus R13-PAKINFO, R13-DXC, R13-LOCALES, R13-DEVDEPS.
+
+## Round 14 (2026-12-06): release trim, 2.7.3
+
+- Baseline: `3a6dc6d1` (2.7.2). Commits: d589fded, 56d5bf89, ae14f1ce, 6431d9ab. Version 2.7.3.
+- Process: main edits, 1 Fable 5.2 reviewer, 1 Jev call (845 input tokens), 1 Astra call ($0.027, installer severity only, Jev confidence 0.28), 4 Docker runs. User decisions: remove the DXC DLLs, keep all locale paks, remove the dead devDependencies.
+- Change: new `clean:trim_win32`, `clean:trim_win64`, `clean:trim_linux64` targets run first in each `compile` `after` list. They delete `locales/*.pak.info` and, on Windows, `dxcompiler.dll` + `dxil.dll`. Unpacked release size, measured in Docker from the cached NW.js 0.121.0 runtimes: win64 560 to 460 MB, win32 490 to 405 MB, linux64 525 to 456 MB. All 228 `.pak` files and the other 9 DLLs stay. macOS unchanged.
+- Verification: lint, 4339 assertions, i18n and prod build pass after `yarn remove`. `grunt compile:linux64` ran end to end with the trim. `compile:win64`/`win32` stop at `spawn wine ENOENT` (nw-builder's rcedit step; CI installs wine), so `clean:trim_win32` and `clean:trim_win64` ran directly on the extracted trees (230 paths each). The rendered win64 `installer.nsi` holds the three upgrade `Delete` lines and no trimmed file in its uninstaller list. The full suite did not rerun after the last change (installer template, version, CHANGELOG), which no test covers.
+- Jev: DLL removal safe 0.93; ship the installer fix now 0.71; installer severity cosmetic 0.52 / moderate 0.48 (confidence 0.28). Astra: MEDIUM, fix now (0.96). Recorded as MEDIUM.
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| R14-NSIS | `build/resources/installer/installer.nsi:89` | MEDIUM | Fable | fixed: `File /r` only overwrites, so an upgrade from 2.7.2 or older kept the old DLLs and 228 `locales\*.pak.info` (about 98 MB). The uninstaller list is built from the trimmed tree, so uninstall left them and `$INSTDIR` behind. The installer now deletes those files before `File /r`. Not built locally (no makensis). |
+| R14-VERSION | `package.json:3` | LOW | Fable | fixed: 2.7.3 with CHANGELOG entry. |
+| R14-JSYAML | `package.json` (`js-yaml`) | n/a | main | rejected-noise (R13-DEVDEPS part): `9bda35c8` added `js-yaml` 4 as a root devDependency on purpose. `js-yaml-js-types` requires it without declaring it, and without the hoisted copy the Gruntfile fails to load. |
+
+#### Dependency scan (Round 14)
+
+- Tool: `osv-scanner` v2.7.1 (image digest `sha256:a70ffffc2bfd...`) on `yarn.lock` after removing ember-decorators, @ember-decorators/argument and loader-utils, 2026-12-06.
+- Result: no issues found, 15 filtered by `osv-scanner.toml`.
+
+Open items: Round 12 items. Windows start test of 2.7.3 (GPU process starts, `chrome://gpu` shows no new errors without the DXC DLLs). Upgrade-over-2.7.2 install and uninstall on Windows.
