@@ -88,6 +88,19 @@ describe("poller", () => {
 		expect(onResult.mock.calls).toEqual([["streams", true]]);
 		expect(query).toHaveBeenCalledTimes(2);
 	});
+
+	it("changes its generation on every start and stop, not between polls", async () => {
+		const { poller } = setup();
+		poller.start();
+		const first = poller.generation();
+		await vi.advanceTimersByTimeAsync(INTERVAL_SUCCESS);
+		expect(poller.generation()).toBe(first);
+		poller.stop();
+		const stopped = poller.generation();
+		expect(stopped).not.toBe(first);
+		poller.start();
+		expect(poller.generation()).not.toBe(stopped);
+	});
 });
 
 describe("collectPages", () => {

@@ -66,5 +66,6 @@ export function createPoller<T>(options: {
 			void poll(run, true);
 		},
 		stop,
+		generation: () => run,
 	};
 }
