@@ -1,6 +1,36 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v3.0.0-beta.1](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v3.0.0-beta.1) (2026-12-06)
+
+First beta of 3.0. The app is rebuilt on Tauri 2 with SvelteKit and Rust and no longer uses NW.js. On first start it imports the 2.x settings, per-channel settings, search history and login. This build needs testing on Windows, macOS and Linux: please report bugs on the [issue tracker](https://github.com/maxysoft/streamlink-twitch-gui/issues). The builds are not code signed, so Windows SmartScreen and macOS Gatekeeper warn on first start.
+
+### Added
+
+- Updater: the Windows installer, the Linux AppImage and the macOS app download a signed update, install it and restart. Streams stop first. The portable zip and the tar.gz link to the release page instead
+- Native Apple Silicon build: the macOS download is a universal app for arm64 and x64
+- The Twitch login token can be stored in the system keyring instead of the settings file
+- A system theme next to the light and dark themes
+
+### Changed
+
+- New interface with a new title bar and side menu. All 10 languages, the hotkeys and the command line parameters `--tray`, `--min`, `--max`, `--reset-window`, `--loglevel`, `--theme`, `--launch` and `--goto` from 2.x are kept
+- Settings save on change, without Apply and Discard. A changed executable, custom Streamlink parameters, player arguments or a custom chat command must be confirmed in a native dialog
+- Links to Twitch, the Streamlink docs and the project on GitHub open in the browser. All other links show as plain text
+- Stopping a stream also stops the player, and quitting the app waits for all streams to stop
+- Notifications on Linux escape markup in stream titles, so a title cannot add links or images
+- Downloads per system: Windows x64 installer and portable zip, Linux x86_64 AppImage and tar.gz, macOS universal dmg
+
+### Removed
+
+- The Twitch emotes button
+- "Quit and keep streams" in the quit dialog: quitting always stops all streams
+- The file picker for executables in the settings: type or paste the path
+- The 32-bit Windows build
+- The `--versioncheck` and `--logfile` parameters
+- Platform, architecture, build date and NW.js version on the about page
+
+
 ## [v3.0.0-alpha.5](https://github.com/maxysoft/streamlink-twitch-gui/tree/tauri) (2026-12-06)
 
 Test build from the `tauri` branch, not a usable app yet. It adds packaging, the updater and CI from phase 4 of TAURI_PLAN.md. Nothing has run in a real window yet.
