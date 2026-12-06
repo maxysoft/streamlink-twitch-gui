@@ -3,7 +3,7 @@
 - Date: 2026-11-30
 - Baseline: `35859bf3` (identical to `streamlink/streamlink-twitch-gui` master)
 - Fix commits (phase 0): 2b6197f7, 773b85ef, e194cdf6, c372b9a6
-- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 19, version 3.0.0-alpha.2 on branch `tauri` (fixes from testing alpha 1 on Windows). The NW.js app on master stays at 2.7.3.
+- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 20, version 3.0.0-alpha.3 on branch `tauri` (phase 2 UI foundation). The NW.js app on master stays at 2.7.3.
 - Process: update check only, no code changed. Outdated check with `npm-check-updates` 17.1.14, CVE scan with `osv-scanner` v2.2.4, both in Docker.
 
 ## Findings
@@ -732,3 +732,72 @@ Open items: for branch `tauri`:
 - W5: honour `Retry-After` and do not block a notification on its icon in phase 2.
 - The icon in a real Windows and macOS toast, and the retry, are still unchecked. The patched Windows and macOS code was only compiled in CI and has not run.
 - Round 18 open items still apply: L14, S12, L15, L16, L17, R17-A4, and the manual desktop checks.
+
+## Round 20 (2026-12-06): Tauri migration, phase 2 (UI foundation)
+
+- Scope: phase 2 of `TAURI_PLAN.md` on branch `tauri`. Baseline: `0c4f1d54`. Version 3.0.0-alpha.3. Date: 2026-12-06.
+- Commits: deps `f9c7b179`. Builder A `883f9c13`, `858a8dca`, `38e5eca0`. Builder B `cace6f95`, `91c1b111`, `e85addd3`, `617b1a14`. Fix round 1: `ce6193cc` (settings), `0ad87378` (auth), `8c25677b` (twitch, streaming), `c6a15750` (ui), `01078464` (test). Fix round 2: `29f30475` (auth), `7f7563db` (twitch), `977c3c91` (settings). Release ``8b4abeda``.
+- Process: 2 Fable builders in worktrees. Sonnet risk hunt (20 risks, 17 forwarded to A, 4 to B, all handled). Opus + Fable review per builder, Opus arbiter, 3 Astra passes ($0.18, $0.09, $0.11), 4 Jev batches (storage choice + 3 triage rounds), Fable reviewer on fix round 1.
+- Planning: Jev chose an own atomic writer over `tauri-plugin-store` (0.93): the plugin JS API reaches `launch.json` and its save is not atomic. User: delete the spike page, fresh design, placeholder pages.
+- Verification: final full `scripts/tauri.sh` green: svelte-check 0 errors 0 warnings, Vitest 80 tests in 12 files, vite build, cargo fmt, clippy -D warnings, 108 Rust tests.
+
+Ids: `A` builder A (settings, auth, twitch, streaming), `B` builder B (ui), `S` security (Astra, arbiter), `V` main, `R` review of fix round 1, `X` Astra on fix round 1, `Y` Astra pass 3.
+
+| id | path:line (at review) | final sev | raised by | outcome |
+|----|-----------------------|-----------|-----------|---------|
+| A1 | `src/lib/settings/index.svelte.ts:67` | MEDIUM | Opus+Fable | fixed ce6193cc: failed 2.x import saves nothing at startup, retried next start (Jev fix 0.69) |
+| A2 | `src/lib/twitch/client.ts:96` | LOW | Opus (arbiter LOW) | fixed 8c25677b: paginate stops on empty page |
+| A3 | `src/lib/auth/index.svelte.ts:114` | LOW | Opus+Fable | fixed 0ad87378: cancel during startLogin opens no browser |
+| A4 | `src/lib/auth/index.svelte.ts:63` | MEDIUM | Fable, Opus LOW, Astra, arbiter MEDIUM | fixed 0ad87378: epoch guard, restore shows pending (Jev 0.78) |
+| A5 | `src/lib/auth/index.svelte.ts:141` | LOW | Opus+Fable, Astra | fixed 0ad87378: storage switch reads current store |
+| A6 | `src/lib/settings/index.svelte.ts:71` | LOW | Opus | fixed ce6193cc: corrupt file loads as {} after backup; read error disables saves |
+| A7 | `src/lib/twitch/client.ts:62` | LOW | Opus+Fable | fixed 8c25677b: 2xx empty/non-JSON body -> TwitchError |
+| A8 | `src/lib/twitch/client.ts:82` | LOW | Fable | deferred: any Helix 401 deletes token, also missing scope; unreachable while login requires all scopes (Jev fix 0.25) |
+| A9 | `src/lib/streaming/index.svelte.ts:86` | LOW | Fable | fixed 8c25677b: second changeQuality in flight refused |
+| S1 | `src/lib/auth/index.svelte.ts:92` | LOW (design) | Astra HIGH, arbiter LOW | open, user decision: page holds token by plan design (Helix client in page as 2.x); Jev confidence 0.00 |
+| S2 | `src/lib/auth/index.svelte.ts:138` | LOW | Astra MEDIUM, arbiter LOW | fixed 0ad87378: credential ops on one promise chain |
+| S3 | `src-tauri/src/settings.rs:34` | NOISE | Astra MEDIUM, arbiter NOISE | rejected-noise: symlink at .corrupt needs same user account |
+| S4 | `src-tauri/src/settings.rs:20` | LOW | Astra MEDIUM, arbiter LOW | deferred: unbounded read, same-user only (Jev 0.27) |
+| S5 | `src-tauri/src/settings.rs:59` | LOW | Astra MEDIUM, arbiter LOW | deferred: cap after IPC deserialise, compact vs pretty (Jev 0.22) |
+| S6/X5 | `src-tauri/src/settings.rs:45` | LOW-MEDIUM | Astra | open, user decision: .corrupt backup may keep plaintext token after logout (Jev fix 0.71 conf 0.43) |
+| S7 | `src/lib/startup.ts:47` | LOW | Astra | deferred: second-launch events unbounded, local user only (Jev 0.24) |
+| B1 | `src/lib/hotkeys/index.ts:16` | LOW | Opus+Fable | deferred: hotkey tooltips not reactive to overrides (Jev 0.38) |
+| B2 | `src/lib/i18n/messages.ts:43` | LOW | Fable | deferred: zh-HK/zh-Hant -> zh-cn (Jev 0.41) |
+| B3 | `src/lib/theme/theme.ts:6` | LOW | Fable | fixed c6a15750: invalid --theme ignored, as 2.x |
+| B4 | `src/routes/+layout.svelte:42` | LOW | Opus+Fable | fixed c6a15750: showWindow in finally, layout map not awaited |
+| B5 | `src/routes/+layout.svelte:42` | LOW | Opus | fixed c6a15750: saved language loaded before show |
+| B6 | `src/routes/user/auth/+page.svelte:8` | NOISE | Opus | fixed c6a15750 anyway: named imports, select shows tokenStorage() |
+| V1 | `vite.config.ts` | LOW | main | fixed 01078464: vitest include src/** |
+| R1 | `src/lib/auth/index.svelte.ts:162` | MEDIUM | Fable (fix review), regression of round 1 | fixed 29f30475: keyring->file works without keyring service |
+| R2 | `src/lib/settings/index.svelte.ts:85` | MEDIUM | Fable (fix review) | fixed 977c3c91: read-error banner, saves disabled visibly |
+| R3 | `src/lib/settings/index.svelte.ts:69` | LOW | Fable (fix review) | documented: import retry only until first save (TAURI_PLAN phase 2 results) |
+| R4 | `src/lib/auth/index.svelte.ts:75` | LOW | Fable (fix review) | fixed 29f30475: dropped tokens revoked best-effort |
+| X2 | `src/lib/auth/index.svelte.ts:68` | MEDIUM | Astra | fixed 29f30475: logout sets auth.error when deleting fails |
+| X3 | `src/lib/auth/index.svelte.ts:170` | MEDIUM | Astra | fixed 29f30475: file->keyring with no token clears keyring |
+| X4 | `src/lib/auth/index.svelte.ts:137` | LOW | Astra | fixed 29f30475: login error path re-checks epoch |
+| X6 | `src/lib/twitch/client.ts` | LOW | Fable (fix review) | fixed 7f7563db: 2xx without data array -> TwitchError |
+| Y1 | `src/lib/auth/index.svelte.ts:178` | LOW | Astra HIGH (pass 3) | deferred: needs two failed keyring deletes (Jev real 0.25) |
+| Y2 | `src/lib/auth/index.svelte.ts:78` | LOW | Astra MEDIUM (pass 3) | won't fix: file mode ignores keyring delete failure on purpose (Jev real 0.31) |
+| Y3 | `src/lib/auth/index.svelte.ts:160` | LOW | Astra MEDIUM (pass 3) | deferred: sub-ms window after cancel IPC (Jev real 0.35) |
+| Y4 | `src/lib/auth/index.svelte.ts:214` | LOW | Astra MEDIUM (pass 3) | deferred: logout during startup keyring read deletes but does not revoke (Jev real 0.43, fix 0.68 unsettled) |
+| Y5 | `src/lib/auth/index.svelte.ts:225` | NOISE | Astra MEDIUM (pass 3) | rejected-noise: restoreSession runs once (Jev real 0.05) |
+
+#### Dependency scan (Round 20)
+
+- Tool: `osv-scanner` v2.7.1 (image `sha256:a70ffffc2bfd...`) on `package-lock.json` and `src-tauri/Cargo.lock`, 2026-12-06.
+- Result: no issues. 4 accepted advisories filtered (RUSTSEC-2026-0543, -0370, -0371, -0372, unchanged).
+- New deps: vitest 5.1.2, intl-messageformat 12.2.1, @fontsource/roboto 5.3.1, @fortawesome/free-{solid,regular,brands}-svg-icons 7.3.1.
+- Locale check: all 10 converted JSON locales equal the 2.x YAML. The only diffs were PyYAML 1.1 boolean artifacts of the checker.
+
+UI check: none. No window run; the Linux Xvfb browser check is not set up for the shell yet.
+
+Process incident: a fix agent ran `npx prettier --write src` in Docker. It was restored with `git checkout` and the edits were re-applied. No reformatting reached a commit.
+
+Cost: Astra 3 calls, $0.38. TypeSafe: 4 batches.
+
+Open items: for branch `tauri`:
+
+- User decision S1: the page holds the token by plan design (Helix client in the page, as in 2.x). Astra rated HIGH, arbiter LOW, Jev confidence 0.00.
+- User decision S6/X5: the `.corrupt` backup may keep a plaintext token after logout (Jev fix 0.71, confidence 0.43).
+- Deferred: A8, S4, S5, S7, B1, B2, Y1, Y3, Y4. R3 is documented in `TAURI_PLAN.md`. Y2 is won't fix.
+- Round 18 and 19 open items still apply: L14, S12, L15, L16, L17, R17-A4, W5, and the manual desktop checks.
