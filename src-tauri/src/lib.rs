@@ -1,9 +1,11 @@
+mod atomic;
 mod cli;
 mod icons;
 pub mod launch;
 mod legacy;
 mod login;
 mod secrets;
+mod settings;
 mod stream;
 mod tray;
 mod window;
@@ -44,8 +46,8 @@ async fn import_legacy_data(app: AppHandle) -> Result<Option<LegacyData>, String
         .inspect_err(|e| log::warn!("Legacy data import failed: {e}"))?;
     if let Some(settings) = data
         .as_ref()
-        .and_then(|data| data.entries.iter().find(|entry| entry.key == "settings"))
-        && let Err(e) = launch::import_legacy_launch(&app, &settings.value)
+        .and_then(|data| legacy::settings(&data.entries))
+        && let Err(e) = launch::import_legacy_launch(&app, &settings)
     {
         log::warn!("Legacy launch settings import failed: {e}");
     }
@@ -117,6 +119,7 @@ pub fn run() {
         .manage(Login::default())
         .manage(Gui::default())
         .manage(Tray::default())
+        .manage(settings::SettingsFile::default())
         .manage(cli)
         .invoke_handler(tauri::generate_handler![
             launch::launch_settings_get,
@@ -137,7 +140,9 @@ pub fn run() {
             icons::clear_icons,
             secrets::token_keyring_get,
             secrets::token_keyring_set,
-            secrets::token_keyring_delete
+            secrets::token_keyring_delete,
+            settings::settings_load,
+            settings::settings_save
         ])
         .on_menu_event(window::on_menu_event)
         .on_window_event(window::on_window_event)

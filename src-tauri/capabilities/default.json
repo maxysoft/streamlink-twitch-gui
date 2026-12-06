@@ -37,6 +37,8 @@
 		"allow-token-keyring-get",
 		"allow-token-keyring-set",
 		"allow-token-keyring-delete",
+		"allow-settings-load",
+		"allow-settings-save",
 		"notification:default",
 		{
 			"identifier": "opener:allow-open-url",

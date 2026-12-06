@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::io::Write;
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -602,19 +601,7 @@ fn load_strict(path: &Path) -> Result<Settings, String> {
 }
 
 fn save(path: &Path, settings: &Settings) -> Result<(), String> {
-    let error = |e: std::io::Error| format!("cannot write {}: {e}", path.display());
-    let dir = path.parent().ok_or("invalid settings path")?;
-    std::fs::create_dir_all(dir).map_err(error)?;
-    let mut file = tempfile::Builder::new()
-        .prefix(".launch.")
-        .suffix(".tmp")
-        .tempfile_in(dir)
-        .map_err(error)?;
-    serde_json::to_writer_pretty(&mut file, settings).map_err(|e| e.to_string())?;
-    file.write_all(b"\n").map_err(error)?;
-    file.as_file().sync_all().map_err(error)?;
-    file.persist(path).map_err(|e| error(e.error))?;
-    Ok(())
+    crate::atomic::write_json(path, ".launch.", settings)
 }
 
 #[derive(Default)]

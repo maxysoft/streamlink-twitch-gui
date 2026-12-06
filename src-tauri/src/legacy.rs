@@ -65,6 +65,38 @@ pub fn read_profile(profile: &Path) -> Result<Option<LegacyData>, String> {
     }))
 }
 
+pub fn settings(entries: &[Entry]) -> Option<String> {
+    let mut origins: Vec<&str> = Vec::new();
+    for entry in entries {
+        if !origins.contains(&entry.origin.as_str()) {
+            origins.push(&entry.origin);
+        }
+    }
+    origins.into_iter().find_map(|origin| {
+        let value = |key| {
+            entries
+                .iter()
+                .find(|entry| entry.origin == origin && entry.key == key)
+                .map(|entry| entry.value.as_str())
+        };
+        let settings = value("app")
+            .and_then(|app| serde_json::from_str::<serde_json::Value>(app).ok())
+            .and_then(|app| {
+                let (_, settings) = app
+                    .as_object()?
+                    .iter()
+                    .find(|(namespace, _)| namespace.to_lowercase() == "settings")?;
+                Some(settings.to_string())
+            })
+            .or_else(|| value("settings").map(str::to_owned))?;
+        serde_json::from_str::<serde_json::Value>(&settings)
+            .ok()?
+            .pointer("/settings/records/1")?
+            .is_object()
+            .then_some(settings)
+    })
+}
+
 #[cfg(unix)]
 fn private_dir() -> std::io::Result<tempfile::TempDir> {
     tempfile::Builder::new()
@@ -193,5 +225,42 @@ mod tests {
             }))
         );
         assert_eq!(snapshot(&dir), before);
+    }
+
+    #[test]
+    fn picks_the_settings_of_the_first_origin_with_a_record() {
+        let entry = |origin: &str, key: &str, value: &str| Entry {
+            origin: origin.into(),
+            key: key.into(),
+            value: value.into(),
+        };
+        let record =
+            |theme: &str| format!(r#"{{"settings":{{"records":{{"1":{{"theme":"{theme}"}}}}}}}}"#);
+        assert_eq!(settings(&[]), None);
+        assert_eq!(settings(&[entry("a", "settings", "{}")]), None);
+        assert_eq!(
+            settings(&[
+                entry("a", "settings", r#"{"settings":{"records":{}}}"#),
+                entry("b", "auth", "{}"),
+                entry("b", "settings", &record("b")),
+                entry("c", "settings", &record("c")),
+            ]),
+            Some(record("b"))
+        );
+        let app = format!(r#"{{"Settings":{},"Auth":{{}}}}"#, record("app"));
+        assert_eq!(
+            settings(&[
+                entry("a", "app", &app),
+                entry("a", "settings", &record("direct")),
+            ]),
+            Some(record("app"))
+        );
+        assert_eq!(
+            settings(&[
+                entry("a", "app", "not json"),
+                entry("a", "settings", &record("direct")),
+            ]),
+            Some(record("direct"))
+        );
     }
 }
