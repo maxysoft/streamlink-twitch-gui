@@ -18,6 +18,9 @@ Status 2026-12-06. Baseline `7bea74ba`, version 2.7.3, NW.js 0.121.0, Ember 3.7.
 | Styles | Plain modern CSS, component-scoped. Less and Bootstrap 3 go. | Jev 0.95 |
 | Package manager | npm | Jev 0.54, Astra 0.74 |
 | End-to-end tests | Small `tauri-driver` + WebdriverIO smoke suite (Linux, Windows) | Astra 0.85, Jev 0.56 |
+| Launch command line | Built in Rust from `launch.json`, which only Rust reads and writes. The page sends the channel, the quality and Twitch metadata for the player title. | user (phase 1 review carry-over) |
+| Risky launch settings | Executables, custom Streamlink parameters, player arguments and custom chat arguments change only after a native OS confirm dialog | user |
+| Twitch token storage | The user chooses: settings file (default) or OS keyring | user |
 
 ## Can the app keep Chromium?
 
@@ -34,7 +37,7 @@ Versions are the latest stable on 2026-12-06. Pin exact versions at the start of
 
 | Part | Choice |
 |---|---|
-| Shell | `tauri` 2.13.0, `@tauri-apps/api` and `@tauri-apps/cli` 2.13.0. Rust MSRV 1.92, built with stable Rust 1.100. |
+| Shell | `tauri` 2.13.0, `@tauri-apps/api` and `@tauri-apps/cli` 2.13.0. Rust MSRV 1.94 (needed by `tauri-plugin-dialog` 2.9.0), built with stable Rust 1.100. |
 | Tauri plugins | `single-instance` 2.5.5, `window-state` 2.5.1, `log` 2.10.2, `store` 2.5.1, `opener` 2.7.3, `clipboard-manager` 2.5.0, `dialog` 2.9.0, `notification` 2.8.1, `updater` 2.14.1, `process` 2.4.0 (relaunch after update). Tray and menus come from Tauri core (`tray-icon` feature). |
 | Not used | `shell` and `fs` plugins (too broad for a webview that renders Twitch content), `http` plugin (only as a fallback if a Twitch endpoint blocks CORS, see phase 0). |
 | Rust crates | `tokio` (through Tauri) for processes, `serde`, `clap` for the command line, `which` for PATH lookup, a pure-Rust LevelDB reader for the data import (`rusty-leveldb` 4.0.2, maintained; it pulls `fs2`, which is unmaintained). |
@@ -58,14 +61,16 @@ Removed completely: `ember-source`, `ember-data`, `ember-data-model-fragments`, 
 
 | Command / event | Replaces | Notes |
 |---|---|---|
-| `resolve_provider(settings) -> ResolvedExec` | `services/streaming/provider/resolve.js`, `find-pythonscript-interpreter.js`, `utils/node/fs/which*.js` | PATH lookup, platform defaults from `src/config/streaming.json`, shebang and bash wrapper parsing, Python interpreter search. |
-| `resolve_player(settings) -> ResolvedExec` | `services/streaming/player/resolve.js` | Same lookup rules, `src/config/players.json`. |
-| `launch_stream(id, exec, args) -> ()`, events `stream:output`, `stream:exit` | `services/streaming/launch/*`, `spawn.js` | `tokio::process`, stdout and stderr streamed line by line, exit code and signal. Arguments are built in TypeScript (port of `provider/parameters.js`) and passed as an array, never through a shell. Redaction of the auth token in logs stays. |
-| `kill_stream(id)` | `child.kill()` | Kills the process. |
-| `launch_chat(exec, args)` | `services/chat/launch.js` | Detached, `stdio` ignored. Argument building per provider stays in TypeScript. |
-| `download_icon(url) -> path`, `clear_icons()` | `services/notification/icons.js`, `utils/node/fs/download.js`, `clearfolder.js` | Allowed hosts only (Twitch image CDN). Cache in the app cache dir. |
-| `start_login(state)`, `cancel_login()`, event `login:redirect` | `utils/node/http/HttpServer.js`, auth service server part | Own tokio listener on `127.0.0.1` and `::1` port 65432 with the existing `oauth-redirect.html`. Accepts `/token` only with the expected `state`, answers 400 and keeps listening otherwise, read timeout and size cap. The `state` check stays, generated with Web Crypto. |
-| `import_legacy_data() -> Option<LegacyData>` | none (new) | See "User data import". |
+| `launch_settings_get()`, `launch_settings_set(settings)` | settings model `streaming`, `chat` | Safe fields only (numbers, booleans, enums, presets), range-checked, unknown keys rejected. Risky values from the page are ignored. |
+| `launch_settings_set_risky(field, value) -> saved \| cancelled` | same | Native confirm dialog showing the full value with invisible characters escaped. One dialog at a time, refused for 3 s after a Cancel. |
+| `launch_stream(id, request)`, `kill_stream(id)`, events `stream:output`, `stream:exit` | `services/streaming/**`, `utils/parameters/**`, `utils/node/fs/which*.js` | Provider, player and Python interpreter lookup, `--version` check (cached until a settings change or a failure), arguments as `--opt=value` with URL and quality after `--`, player-args substitution as in 2.7.1. Process group (Unix) or job object (Windows), SIGTERM then SIGKILL after 5 s. Output lines capped at 4 KiB and 100 per second. `stream:exit` carries the classified error. |
+| `launch_chat(request)` | `services/chat/**` | Arguments built in Rust per provider. The browser provider goes through `opener`. |
+| `launch_setup_check()` | provider and player resolve | Resolved paths and the Streamlink version, for the settings page. |
+| `download_icon(url) -> path`, `clear_icons()` | `services/notification/icons.js`, `utils/node/fs/download.js`, `clearfolder.js` | https on `static-cdn.jtvnw.net` only, no redirects, no query or fragment, 1 MiB, 10 s, 4 downloads at a time. `clear_icons` removes files older than 7 days. |
+| `start_login(state)`, `cancel_login()`, event `login:redirect` | `utils/node/http/HttpServer.js`, auth service server part | Own listener on `127.0.0.1` and `::1` port 65432. The page POSTs the fragment to `/token`; the `state` must match. 5 s per request, 8 KiB head, 4 KiB body, 32 connections, 10 min overall (`url: null` on timeout). |
+| `import_legacy_data() -> Option<LegacyData>` | none (new) | See "User data import". Also writes the 2.x streaming and chat settings to `launch.json` if it does not exist yet. |
+| `token_keyring_get()`, `token_keyring_set(token)`, `token_keyring_delete()` | none (new) | Keyring backend of the token setting. |
+| `get_cli_args()`, `show_window()`, `set_gui_integration(integration, closeToTray, minimizeToTray)`, `set_tray_items(items)`, events `tray:action`, `menu:action` | `nwjs/**` | See "Window, tray and menus" below. |
 | event `cli:args` | `App.on("open")`, `nwjs/argv.js` | `single-instance` forwards the second instance's argv. `clap` parses both launches with the same flags (`--tray`, `--min`, `--max`, `--reset-window`, `--loglevel`, `--theme`, `--launch`, `--goto`). `--versioncheck` and `--logfile` go away (the updater and log plugin replace them). |
 
 Window, tray and menus are handled in Rust at startup plus the JS window API:
@@ -161,10 +166,37 @@ Carried over to phase 1 from the spike reviews:
 - Port the logic covered by the current Node-mocking tests to `cargo test`: provider and player resolution, Python-script interpreter search, launch error parsing (`launch/parse-error.js`), process lifecycle, import decoding.
 - A fake Streamlink executable as a test fixture: prints known output and exits with a chosen code.
 
+### Phase 1 results (2026-12-06)
+
+Version 3.0.0-alpha.1. Two builders, each reviewed by two readers (Opus and Fable) plus an Astra security pass; 25 findings fixed, see `.audit/AUDIT.md` round 18. 96 Rust tests (13 before), clippy, fmt and svelte-check clean in Docker. Nothing ran on a real desktop yet.
+
+Backend reference:
+
+- `launch.json` in `app_config_dir()`: pretty JSON, mode 0600, temp file, fsync and rename under one lock. Its shape follows the 2.x `streaming` and `chat` settings. A corrupt file reads as defaults but is never overwritten by a save.
+- Confirm dialog: warning style, OK/Cancel, modal to the main window, titled "Confirm a launch setting". No dialog when the value is unchanged. Chat arguments with `{token}`, and Chatty executables, warn that the token is visible on the command line.
+- Command line: `--tray` (`--hide`, `--hidden`), `--min` (`--minimize`, `--minimized`), `--max` (`--maximize`, `--maximized`), `--reset-window`, `--loglevel` (`-l`: none, error, warn, info, debug, trace), `--theme`, `--launch`, `--goto`. Unknown arguments are dropped and a bad one does not swallow the rest; the last value wins. `--help` and `--version` print nothing in a Windows GUI build.
+- Logs go to Tauri's `app_log_dir`. The first line names the version and the log dir.
+- Icon cache: `app_cache_dir()/icons/<SipHash of the URL>.<ext>`.
+- Keyring entry: service `streamlink-twitch-gui`, user `twitch-access-token`. Pure-Rust backends (Secret Service over zbus, Windows Credential Manager, macOS Keychain). Without a Secret Service the commands return an error; a Secret Service started later needs an app restart.
+- Window: hidden until the page calls `show_window()` (never with `--tray` until the tray is used). `--reset-window` skips the `window-state` restore. Without a tray (no appindicator library on Linux) the window is shown instead.
+- Signals: SIGTERM, SIGINT and SIGHUP run the normal exit, which stops streams. A second signal does not force the exit.
+
+Open items:
+
+- Windows and macOS code was never compiled (Docker builds Linux only): job object, `taskkill` fallback, chat spawn flags, the macOS menu and `Reopen`. Run the manual "Tauri" workflow before phase 2.
+- Chatty receives the token as `-token` on the command line (as in 2.x; the only way Chatty takes it). Other local users can read it. Kept with a warning in the confirm dialog; dropping Chatty login is a product decision.
+- Deferred LOW items: no rate limit on `launch_chat` and `launch_setup_check`; `shutdown()` does not abort launches still resolving; a kill during the 1 s output grace after Streamlink exits is not escalated; a SIGKILL or crash of the app leaves stream groups running on Unix (no `PR_SET_PDEATHSIG`); the import does not yet accept `auth` only from the NW.js origin (needs real profiles).
+- The keyring, the icon download over TLS, the dialogs, the tray and the real Streamlink launch still need the manual checks on each OS from phase 0.
+
 ### Phase 2: UI foundation (1-2 weeks)
 
 - App shell: title bar, navigation, modals, themes, i18n, settings store and schema, Twitch client, login and logout, hotkey service, `cli:args` handling (`--goto`, `--launch`).
-- Vitest for the Twitch client, settings migrations, `provider/parameters.js` port and chat argument builders.
+- Vitest for the Twitch client and the settings migrations of the non-launch settings.
+- Call `import_legacy_data` before the first launch settings write, or the 2.x launch settings import is skipped (it only runs while `launch.json` does not exist).
+- Act on `cli:args` `--launch` and `--goto` only with the advanced and external commands settings on, as 2.x did, and check `--goto` against the routes.
+- Handle `stream:exit` arriving before `launch_stream` resolves. A quality change is kill, wait for `stream:exit`, launch.
+- Before wiring `tauri-plugin-store`, check that the page cannot reach `launch.json` through it.
+- Call `show_window()` after the first render.
 
 ### Phase 3: routes (4-6 weeks)
 
@@ -201,7 +233,6 @@ Port in this order, each group with Vitest tests and a parity checklist against 
 ## Not decided yet
 
 - The Tauri identifier `io.github.maxysoft.streamlink-twitch-gui`. It sets the app's data and settings folders, so it can only change before the first beta.
-- Where the Twitch token lives: the settings store file (as planned) or the OS keyring.
 - Code signing certificates for Windows and macOS (paid, needed to remove OS warnings).
 - Extra Linux packages: deb and rpm (one bundler setting each) and Flatpak (separate manifest).
 - Twitch device code login as a replacement for the local redirect server. It needs the Twitch app to be registered as a public client.
