@@ -1,6 +1,13 @@
+<script module lang="ts">
+	let asking = false;
+	let leaving = false;
+</script>
+
 <script lang="ts">
+	import { beforeNavigate, goto } from "$app/navigation";
 	import type { RiskyField } from "../commands";
 	import { t } from "../i18n/index.svelte";
+	import { confirmModal } from "../modal/index.svelte";
 	import { riskyValue } from "../settings/launch";
 	import { launch, saveRisky } from "../settings/launch.svelte";
 
@@ -17,6 +24,22 @@
 
 	$effect(() => {
 		draft = saved;
+	});
+
+	beforeNavigate((navigation) => {
+		if (draft === saved || leaving || navigation.willUnload) return;
+		navigation.cancel();
+		const to = navigation.to;
+		if (asking || !to) return;
+		asking = true;
+		void confirmModal({ text: t("modal.confirm.body"), confirmLabel: t("modal.confirm.action.discard") }).then(
+			async (discard) => {
+				asking = false;
+				if (!discard) return;
+				leaving = true;
+				await goto(to.url).finally(() => (leaving = false));
+			},
+		);
 	});
 
 	async function submit(event: SubmitEvent) {
