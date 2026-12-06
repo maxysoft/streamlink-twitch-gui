@@ -14,7 +14,7 @@ Status 2026-12-06. Baseline `7bea74ba`, version 2.7.3, NW.js 0.121.0, Ember 3.7.
 | System code | Typed Rust commands; the webview gets no generic spawn, fs or shell access | Jev 1.0 |
 | Settings storage | JSON file through `tauri-plugin-store` | Jev 1.0 |
 | Notifications | Official notification plugin, click through `onAction` | Jev 1.0 |
-| Twitch login | Implicit grant on `http://localhost:65432/redirect` (unchanged), served by `tauri-plugin-oauth` | Jev 0.80 |
+| Twitch login | Implicit grant on `http://localhost:65432/redirect` (unchanged), served by an own loopback listener in Rust (`tauri-plugin-oauth` failed phase 0 review) | Jev 0.80; listener Jev 0.86 |
 | Styles | Plain modern CSS, component-scoped. Less and Bootstrap 3 go. | Jev 0.95 |
 | Package manager | npm | Jev 0.54, Astra 0.74 |
 | End-to-end tests | Small `tauri-driver` + WebdriverIO smoke suite (Linux, Windows) | Astra 0.85, Jev 0.56 |
@@ -35,10 +35,10 @@ Versions are the latest stable on 2026-12-06. Pin exact versions at the start of
 | Part | Choice |
 |---|---|
 | Shell | `tauri` 2.13.0, `@tauri-apps/api` and `@tauri-apps/cli` 2.13.0. Rust MSRV 1.92, built with stable Rust 1.100. |
-| Tauri plugins | `single-instance` 2.5.5, `window-state` 2.5.1, `log` 2.10.2, `store` 2.5.1, `opener` 2.7.3, `clipboard-manager` 2.5.0, `dialog` 2.9.0, `notification` 2.8.1, `updater` 2.14.1, `process` 2.4.0 (relaunch after update). Community: `tauri-plugin-oauth` 2.1.0. Tray and menus come from Tauri core (`tray-icon` feature). |
+| Tauri plugins | `single-instance` 2.5.5, `window-state` 2.5.1, `log` 2.10.2, `store` 2.5.1, `opener` 2.7.3, `clipboard-manager` 2.5.0, `dialog` 2.9.0, `notification` 2.8.1, `updater` 2.14.1, `process` 2.4.0 (relaunch after update). Tray and menus come from Tauri core (`tray-icon` feature). |
 | Not used | `shell` and `fs` plugins (too broad for a webview that renders Twitch content), `http` plugin (only as a fallback if a Twitch endpoint blocks CORS, see phase 0). |
-| Rust crates | `tokio` (through Tauri) for processes, `serde`, `clap` for the command line, `which` for PATH lookup, a pure-Rust LevelDB reader for the data import (`rusty-leveldb`; check maintenance in phase 0). |
-| UI | Svelte 5.60, SvelteKit 3.5 with `adapter-static` 4.0 (SPA fallback, `ssr = false`), Vite 8.4, TypeScript. Use the newest TypeScript that `svelte-check` supports: 7.0 if it works, otherwise the last 6.x. |
+| Rust crates | `tokio` (through Tauri) for processes, `serde`, `clap` for the command line, `which` for PATH lookup, a pure-Rust LevelDB reader for the data import (`rusty-leveldb` 4.0.2, maintained; it pulls `fs2`, which is unmaintained). |
+| UI | Svelte 5.60, SvelteKit 3.5 with `adapter-static` 4.0 (SPA fallback, `ssr = false`), Vite 8.4, TypeScript 6.0.3 (`svelte-check` 4.7.9 accepts only TypeScript 5 and 6). SvelteKit 3 reads its config from `sveltekit({...})` in `vite.config.ts` (no `svelte.config.js`), `tsconfig.json` extends `$app/tsconfig`, and the `$lib` alias is gone (`#lib` through `package.json` `imports`, or an explicit alias). |
 | i18n | `intl-messageformat` (FormatJS, the library inside ember-intl), so all 10 locales and their ICU messages are kept. The YAML files are converted once to JSON. |
 | Assets | `flag-icons` stays. Font Awesome 4.7 font is replaced by current Font Awesome Free SVG icons, imported per icon. `roboto-fontface` 0.10 is replaced by `@fontsource/roboto`. |
 | Tests | `cargo test` for Rust, Vitest for UI logic and components, WebdriverIO + `tauri-driver` smoke tests. |
@@ -64,7 +64,7 @@ Removed completely: `ember-source`, `ember-data`, `ember-data-model-fragments`, 
 | `kill_stream(id)` | `child.kill()` | Kills the process. |
 | `launch_chat(exec, args)` | `services/chat/launch.js` | Detached, `stdio` ignored. Argument building per provider stays in TypeScript. |
 | `download_icon(url) -> path`, `clear_icons()` | `services/notification/icons.js`, `utils/node/fs/download.js`, `clearfolder.js` | Allowed hosts only (Twitch image CDN). Cache in the app cache dir. |
-| `start_login() -> token`, `cancel_login()` | `utils/node/http/HttpServer.js`, auth service server part | `tauri-plugin-oauth` on port 65432 with the existing `oauth-redirect.html`. The `state` check stays, generated with Web Crypto. |
+| `start_login(state)`, `cancel_login()`, event `login:redirect` | `utils/node/http/HttpServer.js`, auth service server part | Own tokio listener on `127.0.0.1` and `::1` port 65432 with the existing `oauth-redirect.html`. Accepts `/token` only with the expected `state`, answers 400 and keeps listening otherwise, read timeout and size cap. The `state` check stays, generated with Web Crypto. |
 | `import_legacy_data() -> Option<LegacyData>` | none (new) | See "User data import". |
 | event `cli:args` | `App.on("open")`, `nwjs/argv.js` | `single-instance` forwards the second instance's argv. `clap` parses both launches with the same flags (`--tray`, `--min`, `--max`, `--reset-window`, `--loglevel`, `--theme`, `--launch`, `--goto`). `--versioncheck` and `--logfile` go away (the updater and log plugin replace them). |
 
@@ -126,6 +126,35 @@ On the `tauri` branch, scaffold with `create-tauri-app` 4.7.5 (Svelte, TypeScrip
 | Updater end-to-end with a test release on a test repo | none, required |
 | `svelte-check` with TypeScript 7 | TypeScript 6.x |
 
+### Phase 0 results (2026-12-06)
+
+The spike is in `src/lib/spike/` (one test page) and `src-tauri/src/` (`stream.rs`, `login.rs`, `legacy.rs`, tray and close-to-tray in `lib.rs`), version 3.0.0-alpha.0. Linux builds and tests run in Docker (`scripts/tauri.sh`). Windows and macOS builds come from the manual "Tauri" workflow. The desktop checks still need to be done by hand on real machines.
+
+| Check | Result |
+|---|---|
+| CORS | Passed on the server side. Helix, `oauth2/validate` and `oauth2/revoke` answer `access-control-allow-origin: *` for both origins, and the preflight allows `Authorization, Client-Id`. No `http` plugin needed. The spike page has a probe to confirm inside the webviews. |
+| `svelte-check` with TypeScript 7 | Failed. `svelte-check` 4.7.9 accepts TypeScript 5 and 6 only, and SvelteKit 3.5 wants 7.1 or newer (latest is 7.0.2). Fallback taken: TypeScript 6.0.3. |
+| Login through `tauri-plugin-oauth` | Failed in review. The fragment does arrive (the plugin injects a `fetch("/cb")` with the full URL), but any web page can stop the listener (`/exit`) or use up its single callback, and an idle connection blocks it. Fallback taken: an own listener (`login.rs`). Still to do: a real Twitch login on each OS. |
+| Notification click | Plugin 2.8.1 reports a click as action `tap` to JS `onAction` on all three OSes, but only if a listener exists before the notification is shown. Windows reports it only while the toast is on screen, Linux needs a notification server with the `default` action. Still to do: a real click on each OS. |
+| Frameless window, Linux under Xvfb | Renders with `WEBKIT_DISABLE_COMPOSITING_MODE=1`. Still to do: drag, resize and maximize on Windows 11, macOS, X11 and Wayland, NVIDIA included. |
+| `launch_stream`, kill | `cargo test` with a fake Streamlink script covers output order, exit code and kill. Unix kill sends SIGTERM, then SIGKILL after 5 s. Windows kills the process tree with `taskkill /T /F`, but this code was never compiled. Still to do: a real Streamlink and player on each OS. |
+| LevelDB import | `cargo test` covers the decoding against a database written in the Chromium format. Still to do: real 2.x profiles on each OS. Set `STGUI_LEGACY_PROFILE` to point the spike at a profile in an unusual place. |
+| Tray, close to tray, skip taskbar | Implemented. Still to do on each OS. On Linux a tray icon is created even without a StatusNotifier host, so the app cannot tell that the icon is invisible (same as the NW.js app). |
+| `window-state` after unplugging a monitor | Plugin wired. Still to do. |
+| Updater | Deferred until a test repository exists (Jev 0.68, Astra 0.80). The plugin fails at startup without a public key, so it is not wired yet. |
+
+Carried over to phase 1 from the spike reviews:
+
+- `launch_stream` takes any executable and arguments from the page, which breaks the rule that the page cannot run programs (MEDIUM). Rust must build the command from stored settings, and changing an executable path must not be possible through a plain settings write from the page.
+- Cap line length in the output reader and treat a lone `\r` as a line end.
+- Make the temporary LevelDB copy owner-only. Once real profiles show the NW.js origin, accept `auth` only from that origin.
+- On app exit, wait for streams to end after SIGTERM, then SIGKILL them, and use a process group so the player stops too.
+- Windows: call `taskkill` by its full path and not from a tokio worker thread. Make the tests compile on Windows (`libc::SIGTERM` is used outside `cfg(unix)`).
+- Run the LevelDB import through `spawn_blocking`. Emit `stream:exit` before removing the id. Wait 1 s for output after exit, as the NW.js app does (now 500 ms).
+- On the page: allow killing any running stream, not only the last one.
+- Login listener: send the token to `/token` in a POST body rather than the URL, set an overall login timeout, and stop accepting while 32 connections are open. A restart within milliseconds of a cancel could find the port still bound, but this did not reproduce on Linux.
+
+
 ### Phase 1: Rust backend (2-3 weeks)
 
 - All commands and events from the table above, `clap` CLI, single instance, tray, window, log plugin (log dir from Tauri), import module.
@@ -168,10 +197,11 @@ Port in this order, each group with Vitest tests and a parity checklist against 
 | Updater signing key lost | Existing installs can never update again | Keep a second offline copy of the key and password |
 | No code signing | Gatekeeper and SmartScreen warnings (as today) | Ad-hoc signing on macOS. Real certificates are a separate decision. |
 | Twitch changes CORS for an endpoint | Login check or API calls fail | `http` plugin fallback, limited to that host |
-| `tauri-plugin-oauth` is community-maintained | Unmaintained plugin | It is small. The fallback is about 60 lines of Rust. |
 
 ## Not decided yet
 
+- The Tauri identifier `io.github.maxysoft.streamlink-twitch-gui`. It sets the app's data and settings folders, so it can only change before the first beta.
+- Where the Twitch token lives: the settings store file (as planned) or the OS keyring.
 - Code signing certificates for Windows and macOS (paid, needed to remove OS warnings).
 - Extra Linux packages: deb and rpm (one bundler setting each) and Flatpak (separate manifest).
 - Twitch device code login as a replacement for the local redirect server. It needs the Twitch app to be registered as a public client.
