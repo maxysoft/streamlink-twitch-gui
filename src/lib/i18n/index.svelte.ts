@@ -13,6 +13,9 @@ export function t(key: string, values?: MessageValues): string {
 	return translate(current.locale, current.messages, en, key, values);
 }
 
+export const tLines = (key: string, values?: MessageValues): string =>
+	t(key, values).replace(/<br>\s*/g, "\n").trim();
+
 export function systemLocale(): string {
 	return matchLocale(navigator.languages, Object.keys(locales), localesConfig.default);
 }

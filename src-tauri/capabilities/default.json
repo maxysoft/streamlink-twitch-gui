@@ -42,7 +42,15 @@
 		"notification:default",
 		{
 			"identifier": "opener:allow-open-url",
-			"allow": [{ "url": "https://id.twitch.tv/*" }]
+			"allow": [
+				{ "url": "https://id.twitch.tv/*" },
+				{ "url": "https://www.twitch.tv/*" },
+				{ "url": "https://streamlink.github.io/*" },
+				{ "url": "https://github.com/maxysoft/streamlink-twitch-gui" },
+				{ "url": "https://github.com/maxysoft/streamlink-twitch-gui/*" },
+				{ "url": "https://github.com/streamlink/streamlink-twitch-gui" },
+				{ "url": "https://github.com/streamlink/streamlink-twitch-gui/*" }
+			]
 		}
 	]
 }
