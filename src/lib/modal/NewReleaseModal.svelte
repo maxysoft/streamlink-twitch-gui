@@ -26,7 +26,7 @@
 		installing = true;
 		error = "";
 		try {
-			await saveSettings().catch(() => {});
+			await saveSettings();
 			await updateInstall();
 		} catch (e) {
 			error = errorText(e);
@@ -36,7 +36,7 @@
 	}
 </script>
 
-<Modal title={t("modal.newrelease.header", { version })} {close}>
+<Modal title={t("modal.newrelease.header", { version })} close={() => void (installing || close())}>
 	{t("modal.newrelease.body", { version: update.version })}
 	{#if update.notes}
 		<p class="notes">{update.notes}</p>
@@ -49,12 +49,15 @@
 	{/if}
 	{#snippet footer()}
 		<button type="button" disabled={installing} onclick={ignore}>{t("modal.newrelease.action.ignore")}</button>
+		{#if error || !update.installable}
+			<button type="button" class={{ primary: !update.installable }} onclick={download}>
+				{t("modal.newrelease.action.download")}
+			</button>
+		{/if}
 		{#if update.installable}
 			<button type="button" class="primary" disabled={installing} onclick={install}>
 				{t(installing ? "tauri.update.installing" : "tauri.update.install")}
 			</button>
-		{:else}
-			<button type="button" class="primary" onclick={download}>{t("modal.newrelease.action.download")}</button>
 		{/if}
 	{/snippet}
 </Modal>

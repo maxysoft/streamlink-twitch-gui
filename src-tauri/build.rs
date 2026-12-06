@@ -23,6 +23,8 @@ fn main() {
             "token_keyring_delete",
             "settings_load",
             "settings_save",
+            "update_check",
+            "update_install",
         ]),
     ))
     .expect("failed to run tauri-build");

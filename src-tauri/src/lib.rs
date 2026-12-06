@@ -28,6 +28,10 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn window_state_flags() -> StateFlags {
+    StateFlags::all() - StateFlags::VISIBLE
+}
+
 fn emit(app: &AppHandle, event: &str, payload: impl Serialize + Clone) {
     if let Err(e) = app.emit(event, payload) {
         log::error!("Cannot emit {event}: {e}");
@@ -100,8 +104,8 @@ async fn exit_on_signal(app: AppHandle) {
 pub fn run() {
     let cli = cli::parse(std::env::args_os().map(|arg| arg.to_string_lossy().into_owned()))
         .unwrap_or_else(|e| e.exit());
-    let mut window_state = tauri_plugin_window_state::Builder::new()
-        .with_state_flags(StateFlags::all() - StateFlags::VISIBLE);
+    let mut window_state =
+        tauri_plugin_window_state::Builder::new().with_state_flags(window_state_flags());
     if cli.reset_window {
         window_state = window_state.skip_initial_state("main");
     }

@@ -94,7 +94,7 @@ export type Integration = "taskbar" | "tray" | "both";
 export type TrayItem = { id: string; label: string; checked?: boolean };
 export type TrayAction = { id: string; checked: boolean | null };
 export type MenuAction = { id: "preferences" | "refresh" };
-export type UpdateInfo = { version: string; notes: string | null; date: string | null; installable: boolean; url: string };
+export type UpdateInfo = { version: string; notes: string | null; installable: boolean; url: string };
 
 export const launchStream = (id: number, request: StreamRequest) => invoke<void>("launch_stream", { id, request });
 export const killStream = (id: number) => invoke<void>("kill_stream", { id });

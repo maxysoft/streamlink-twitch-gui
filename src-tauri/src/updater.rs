@@ -5,27 +5,41 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::Serialize;
-use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_window_state::AppHandleExt;
 
 use crate::launch::Launch;
 use crate::lock;
 
 const RELEASES: &str = "https://github.com/maxysoft/streamlink-twitch-gui/releases";
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
+const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
+const STALL_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 pub struct Updater {
     found: Mutex<Option<Update>>,
+    checking: AtomicBool,
     installing: AtomicBool,
+    stopped: AtomicBool,
+}
+
+struct Busy<'a>(&'a AtomicBool);
+
+impl Drop for Busy<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+fn claim(flag: &AtomicBool) -> Option<Busy<'_>> {
+    (!flag.swap(true, Ordering::AcqRel)).then(|| Busy(flag))
 }
 
 #[derive(Serialize)]
 pub struct UpdateInfo {
     version: String,
     notes: Option<String>,
-    date: Option<String>,
     installable: bool,
     url: String,
 }
@@ -34,6 +48,10 @@ fn endpoint(version: &str) -> String {
     let prerelease = version.split('+').next().unwrap_or(version).contains('-');
     let manifest = if prerelease { "beta" } else { "latest" };
     format!("{RELEASES}/download/updater/{manifest}.json")
+}
+
+fn trusted(download: &str) -> bool {
+    download.starts_with(&format!("{RELEASES}/download/"))
 }
 
 #[cfg(unix)]
@@ -71,9 +89,10 @@ fn installable(os: &str, exe: &Path, appimage: Option<&OsStr>, appdir: Option<&O
                 |name: &str| dirs.next().and_then(Path::file_name) == Some(OsStr::new(name));
             named("MacOS")
                 && named("Contents")
-                && dirs
-                    .next()
-                    .is_some_and(|bundle| bundle.extension() == Some(OsStr::new("app")))
+                && dirs.next().is_some_and(|bundle| {
+                    bundle.extension() == Some(OsStr::new("app"))
+                        && bundle.parent().is_some_and(writable)
+                })
         }
         _ => false,
     }
@@ -103,8 +122,14 @@ fn chain(error: &dyn std::error::Error) -> String {
 }
 
 fn stop(app: &AppHandle) {
+    app.state::<Updater>()
+        .stopped
+        .store(true, Ordering::Release);
     app.state::<Launch>().shutdown();
-    tauri_plugin_single_instance::destroy(app);
+    if let Err(e) = app.save_window_state(crate::window_state_flags()) {
+        log::warn!("Cannot save the window state: {e}");
+    }
+    app.cleanup_before_exit();
 }
 
 async fn check(app: &AppHandle) -> Result<Option<Update>, String> {
@@ -115,12 +140,27 @@ async fn check(app: &AppHandle) -> Result<Option<Update>, String> {
         .updater_builder()
         .endpoints(vec![url])
         .map_err(|e| chain(&e))?
-        .timeout(REQUEST_TIMEOUT)
+        .timeout(CHECK_TIMEOUT)
+        .configure_client(|client| {
+            client
+                .connect_timeout(CHECK_TIMEOUT)
+                .read_timeout(STALL_TIMEOUT)
+        })
         // On Windows the plugin starts the installer and calls std::process::exit: this hook is the only cleanup that runs.
         .on_before_exit(move || stop(&hook))
         .build()
         .map_err(|e| chain(&e))?;
-    updater.check().await.map_err(|e| chain(&e))
+    let mut update = updater.check().await.map_err(|e| chain(&e))?;
+    if let Some(update) = &mut update {
+        if !trusted(update.download_url.as_str()) {
+            return Err(format!(
+                "the update points to an untrusted download: {}",
+                update.download_url
+            ));
+        }
+        update.timeout = None;
+    }
+    Ok(update)
 }
 
 #[tauri::command]
@@ -131,17 +171,13 @@ pub async fn update_check(
     if cfg!(debug_assertions) {
         return Ok(None);
     }
+    let _busy = claim(&state.checking).ok_or("an update check is already running")?;
     let update = check(&app)
         .await
         .inspect_err(|e| log::warn!("Update check failed: {e}"))?;
     let info = update.as_ref().map(|update| UpdateInfo {
         version: update.version.clone(),
         notes: update.body.clone(),
-        date: update
-            .raw_json
-            .get("pub_date")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
         installable: can_install(),
         url: format!("{RELEASES}/tag/v{}", update.version),
     });
@@ -155,7 +191,14 @@ async fn install(app: AppHandle, update: Update) -> Result<(), String> {
         .await
         .map_err(|e| chain(&e))?;
     tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
-        update.install(bytes).map_err(|e| chain(&e))?;
+        if let Err(e) = update.install(bytes) {
+            let e = chain(&e);
+            if app.state::<Updater>().stopped.load(Ordering::Acquire) {
+                log::error!("Update failed after the streams were stopped, restarting: {e}");
+                app.restart();
+            }
+            return Err(e);
+        }
         app.state::<Launch>().shutdown();
         app.restart()
     })
@@ -169,14 +212,10 @@ pub async fn update_install(app: AppHandle, state: State<'_, Updater>) -> Result
         return Err("this build cannot update itself".into());
     }
     let update = lock(&state.found).clone().ok_or("no update was found")?;
-    if state.installing.swap(true, Ordering::AcqRel) {
-        return Err("an update is already being installed".into());
-    }
-    let result = install(app, update)
+    let _busy = claim(&state.installing).ok_or("an update is already being installed")?;
+    install(app, update)
         .await
-        .inspect_err(|e| log::error!("Update failed: {e}"));
-    state.installing.store(false, Ordering::Release);
-    result
+        .inspect_err(|e| log::error!("Update failed: {e}"))
 }
 
 #[cfg(test)]
@@ -190,6 +229,28 @@ mod tests {
         assert_eq!(endpoint("3.0.0-rc.1+build"), url("beta"));
         assert_eq!(endpoint("3.0.0"), url("latest"));
         assert_eq!(endpoint("3.0.0+build-1"), url("latest"));
+    }
+
+    #[test]
+    fn only_downloads_from_the_own_releases_are_trusted() {
+        assert!(trusted(&format!("{RELEASES}/download/v3.0.0/app.AppImage")));
+        assert!(!trusted(&format!("{RELEASES}/tag/v3.0.0")));
+        assert!(!trusted(
+            "https://github.com/other/repo/releases/download/v1/app.AppImage"
+        ));
+        assert!(!trusted("https://example.com/app.AppImage"));
+        assert!(!trusted(&RELEASES.replace("https", "http")));
+    }
+
+    #[test]
+    fn a_claim_is_exclusive_until_dropped() {
+        let flag = AtomicBool::new(false);
+        let first = claim(&flag);
+        assert!(first.is_some());
+        assert!(claim(&flag).is_none());
+        assert!(claim(&flag).is_none());
+        drop(first);
+        assert!(claim(&flag).is_some());
     }
 
     #[test]
@@ -225,15 +286,14 @@ mod tests {
 
     #[test]
     fn macos_updates_only_inside_an_app_bundle() {
-        let macos = |exe: &str| installable("macos", Path::new(exe), None, None);
-        assert!(macos(
-            "/Applications/Streamlink Twitch GUI.app/Contents/MacOS/streamlink-twitch-gui"
-        ));
-        assert!(!macos("/usr/local/bin/streamlink-twitch-gui"));
-        assert!(!macos("/opt/app/Contents/MacOS/streamlink-twitch-gui"));
-        assert!(!macos(
-            "/Applications/X.app/Contents/Resources/streamlink-twitch-gui"
-        ));
+        let dir = tempfile::tempdir().unwrap();
+        let macos = |exe: &str| installable("macos", &dir.path().join(exe), None, None);
+        assert!(macos("Streamlink Twitch GUI.app/Contents/MacOS/app"));
+        assert!(!macos("bin/app"));
+        assert!(!macos("opt/Contents/MacOS/app"));
+        assert!(!macos("X.app/Contents/Resources/app"));
+        #[cfg(unix)]
+        assert!(!macos("read-only-volume/X.app/Contents/MacOS/app"));
     }
 
     #[test]
