@@ -3,7 +3,7 @@
 - Date: 2026-11-30
 - Baseline: `35859bf3` (identical to `streamlink/streamlink-twitch-gui` master)
 - Fix commits (phase 0): 2b6197f7, 773b85ef, e194cdf6, c372b9a6
-- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 17, version 3.0.0-alpha.0 on branch `tauri` (phase 0 of the Tauri migration). The NW.js app on master stays at 2.7.3.
+- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 19, version 3.0.0-alpha.2 on branch `tauri` (fixes from testing alpha 1 on Windows). The NW.js app on master stays at 2.7.3.
 - Process: update check only, no code changed. Outdated check with `npm-check-updates` 17.1.14, CVE scan with `osv-scanner` v2.2.4, both in Docker.
 
 ## Findings
@@ -697,3 +697,38 @@ Open items: for branch `tauri`:
 - The Chatty token product decision (L14): the token still goes on the Chatty command line.
 - Deferred findings: S12 (phase 2 constraint), L15, L16, L17, and R17-A4.
 - The manual desktop checks from phase 0 are still pending.
+
+## Round 19 (2026-12-06): fixes from testing alpha 1 on Windows
+
+- Scope: the fixes from the user testing alpha 1 on Windows, on branch `tauri`. Baseline: `d539ac5e`. Version 3.0.0-alpha.2.
+- Commits: `d00f75ae` (notification icon through a patched copy of the plugin), `f55f9622` (icon download retry and error cause chain), `2ac10be5` (version in the title bar), `97040688` (`TAURI_PLAN.md` notes), release `8d0bf3ac`.
+- Process: implemented by main. 1 Fable reviewer (the diff is below 200 lines; the plugin copy was checked verbatim with `diff -r`, one hunk differs) and 1 Astra security pass. 2 Jev batches: the implementation choice, then the triage.
+- Jev implementation choices: the vendored patched plugin over an own notification command (0.98); webview test-page probes stay a single attempt (retry noul 0.14); the retry policy is sound (0.80).
+- Verification in Docker: svelte-check 0 errors and 0 warnings, npm build ok, fmt, clippy `-D warnings` clean, 98 Rust tests. Break-proof: disabling the 5xx retry fails `only_transient_failures_are_retried`.
+
+Ids in this round carry the prefix `W`.
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| W1 | `src-tauri/src/icons.rs:337` | LOW | Fable | fixed, `f55f9622` (Jev fix-now 0.75): the new test freed an ephemeral port and then connected to it, so a parallel test could bind it (rare flake). It now connects to `127.0.0.1:1`. |
+| W2 | `src-tauri/src/icons.rs:53` | LOW | Fable | fixed, `f55f9622` (Jev 0.73): every reqwest error was transient, including builder errors. Now `transient: !e.is_builder()`. Timeouts stay transient; worst case is 33 s per icon holding 1 of 4 permits. |
+| W3 | `src-tauri/Cargo.toml` (`[patch.crates-io]`) | LOW | Fable | won't fix now (Jev more-action 0.31): the scheduled `osv-scanner` no longer reports advisories for `tauri-plugin-notification` itself (path dependency, no registry source). Documented in `TAURI_PLAN.md`. Drop the patch once upstream sets `image_path`. |
+| W4 | `src-tauri/src/icons.rs` (error chain) | LOW | Astra | rejected-noise (Jev real 0.22): DNS, proxy and TLS diagnostics appear in the app's own UI and local log, for the same local user, and are needed for diagnosis. |
+| W5 | `src-tauri/src/icons.rs` (retry) | LOW | Astra | deferred (Jev fix-now 0.56, unsettled): 429 retries ignore `Retry-After`, permits are held during waits, and queued callers are unbounded. Phase 2 must not block a notification on its icon. |
+
+Astra items "allow-list per attempt, no redirects" and "the vendored copy has no checksum": ok, no finding. The vendored files are tracked as first-party source.
+
+#### Dependency scan (Round 19)
+
+- Tool: `osv-scanner` v2.2.4 (image pinned by digest as in `.github/workflows/dependency-scan.yml`) on `package-lock.json` (95 packages) and `src-tauri/Cargo.lock` (539 packages), 2026-12-06.
+- Result: no issues. 4 previously accepted unmaintained-crate advisories are filtered by `osv-scanner.toml` (RUSTSEC-2026-0543, RUSTSEC-2026-0371, RUSTSEC-2026-0370, RUSTSEC-2026-0372).
+
+UI check: none by browser. The title bar version was checked only through svelte-check and the build.
+
+Cost: Astra 1 call, $0.054. TypeSafe 2 calls. Subagents: 1 Fable reviewer, 1 Sonnet merge agent.
+
+Open items: for branch `tauri`:
+
+- W5: honour `Retry-After` and do not block a notification on its icon in phase 2.
+- The icon in a real Windows and macOS toast, and the retry, are still unchecked. The patched Windows and macOS code was only compiled in CI and has not run.
+- Round 18 open items still apply: L14, S12, L15, L16, L17, R17-A4, and the manual desktop checks.
