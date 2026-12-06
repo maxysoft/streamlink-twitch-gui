@@ -74,7 +74,8 @@ mod tests {
         if cfg!(target_os = "linux") && std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_none() {
             let error = block_on(token_keyring_get()).unwrap_err();
             assert!(
-                error.starts_with("the system keyring is not available: "),
+                error.starts_with("the system keyring is not available: ")
+                    && error.contains("zbus error"),
                 "{error}"
             );
             assert!(block_on(token_keyring_delete()).is_err());
