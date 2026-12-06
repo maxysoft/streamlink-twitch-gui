@@ -1,5 +1,6 @@
 use std::io::{self, ErrorKind};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -23,7 +24,10 @@ const MAX_CONNECTIONS: usize = 32;
 
 type OnRedirect = Box<dyn FnOnce(Option<String>) + Send>;
 
+static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+
 struct Running {
+    id: u64,
     state: String,
     on_redirect: OnRedirect,
     tasks: Vec<JoinHandle<()>>,
@@ -32,6 +36,11 @@ struct Running {
 impl Running {
     fn stop(&self) {
         self.tasks.iter().for_each(JoinHandle::abort);
+    }
+
+    fn finish(self, url: Option<String>) {
+        self.stop();
+        (self.on_redirect)(url);
     }
 }
 
@@ -74,16 +83,18 @@ impl Login {
         if current.is_some() {
             return running();
         }
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let mut tasks: Vec<_> = listeners
             .into_iter()
-            .map(|listener| spawn(serve(listener, self.clone())))
+            .map(|listener| spawn(serve(listener, self.clone(), id)))
             .collect();
         let login = self.clone();
         tasks.push(spawn(async move {
             sleep(limit).await;
-            login.end(None);
+            login.end(id, None);
         }));
         *current = Some(Running {
+            id,
             state,
             on_redirect: Box::new(on_redirect),
             tasks,
@@ -97,21 +108,20 @@ impl Login {
         }
     }
 
-    fn end(&self, url: Option<String>) {
-        let running = lock(&self.0).take();
+    fn end(&self, id: u64, url: Option<String>) {
+        let running = lock(&self.0).take_if(|running| running.id == id);
         if let Some(running) = running {
-            running.stop();
-            (running.on_redirect)(url);
+            running.finish(url);
         }
     }
 
-    fn accepts(&self, form: &str) -> bool {
-        let running = lock(&self.0);
-        let Some(expected) = running.as_ref().map(|running| running.state.as_str()) else {
-            return false;
-        };
-        let mut states = form.split('&').filter_map(|p| p.strip_prefix("state="));
-        states.next() == Some(expected) && states.next().is_none()
+    fn take(&self, id: u64, form: &str) -> Option<Running> {
+        lock(&self.0).take_if(|running| {
+            let mut states = form.split('&').filter_map(|p| p.strip_prefix("state="));
+            running.id == id
+                && states.next() == Some(running.state.as_str())
+                && states.next().is_none()
+        })
     }
 }
 
@@ -156,7 +166,7 @@ fn no_ipv6(e: &io::Error) -> bool {
     ) || e.raw_os_error() == Some(EAFNOSUPPORT)
 }
 
-async fn serve(listener: TcpListener, login: Login) {
+async fn serve(listener: TcpListener, login: Login, id: u64) {
     let mut connections = JoinSet::new();
     loop {
         if connections.len() >= MAX_CONNECTIONS {
@@ -166,7 +176,7 @@ async fn serve(listener: TcpListener, login: Login) {
         tokio::select! {
             accepted = listener.accept() => match accepted {
                 Ok((stream, _)) => {
-                    connections.spawn(handle(stream, login.clone()));
+                    connections.spawn(handle(stream, login.clone(), id));
                 }
                 Err(_) => sleep(Duration::from_millis(100)).await,
             },
@@ -175,7 +185,7 @@ async fn serve(listener: TcpListener, login: Login) {
     }
 }
 
-async fn handle(mut stream: TcpStream, login: Login) {
+async fn handle(mut stream: TcpStream, login: Login, id: u64) {
     let Ok(Ok(request)) = timeout(REQUEST_TIMEOUT, read_request(&mut stream)).await else {
         return;
     };
@@ -183,13 +193,13 @@ async fn handle(mut stream: TcpStream, login: Login) {
     let path = target
         .split_once('?')
         .map_or(target.as_str(), |(path, _)| path);
-    let form = match (method.as_str(), path) {
+    let accepted = match (method.as_str(), path) {
         ("POST", "/token") => String::from_utf8(body)
             .ok()
-            .filter(|form| login.accepts(form)),
+            .and_then(|form| Some((login.take(id, &form)?, form))),
         _ => None,
     };
-    let (status, page) = match (method.as_str(), path, &form) {
+    let (status, page) = match (method.as_str(), path, &accepted) {
         ("GET", "/redirect", _) => ("200 OK", PAGE),
         (_, "/token", Some(_)) => ("200 OK", ""),
         (_, "/token" | "", _) => ("400 Bad Request", ""),
@@ -201,8 +211,8 @@ async fn handle(mut stream: TcpStream, login: Login) {
     );
     let _ = stream.write_all(response.as_bytes()).await;
     let _ = stream.shutdown().await;
-    if let Some(form) = form {
-        login.end(Some(format!("http://localhost:{PORT}/token?{form}")));
+    if let Some((running, form)) = accepted {
+        running.finish(Some(format!("http://localhost:{PORT}/token?{form}")));
     }
 }
 
@@ -411,6 +421,25 @@ mod tests {
             login.cancel();
             block_on(login.start_on(port, LOGIN_TIMEOUT, "xyz".into(), |_| {})).unwrap();
         }
+        login.cancel();
+    }
+
+    #[test]
+    fn an_old_login_does_not_end_a_new_one() {
+        let (login, port, _rx) = start();
+        let old = lock(&login.0).as_ref().unwrap().id;
+        login.cancel();
+        let (tx, rx) = mpsc::channel();
+        block_on(
+            login.start_on(port, LOGIN_TIMEOUT, "xyz".into(), move |url| {
+                tx.send(url).unwrap()
+            }),
+        )
+        .unwrap();
+        login.end(old, None);
+        assert!(login.take(old, FORM).is_none());
+        assert!(lock(&login.0).is_some());
+        assert!(rx.try_recv().is_err());
         login.cancel();
     }
 
