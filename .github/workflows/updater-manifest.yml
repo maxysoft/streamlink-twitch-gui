@@ -1,0 +1,90 @@
+name: Updater manifest
+
+on:
+  release:
+    types:
+      - published
+      - released
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of a published release with a latest.json asset
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: updater-manifest
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update
+    if: github.event_name == 'workflow_dispatch' || github.event.release.tag_name != 'updater'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the manifest of the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$TAG" == updater ]]; then
+            echo "::error::the updater release holds the manifests and is not a source"
+            exit 1
+          fi
+          gh release view "$TAG" --json isDraft,isPrerelease,assets > release.json
+          if [[ "$(jq .isDraft release.json)" != false ]]; then
+            echo "::error::release ${TAG} is a draft, its download links do not work yet"
+            exit 1
+          fi
+          if ! jq -e '.assets | any(.name == "latest.json")' release.json > /dev/null; then
+            echo "Release ${TAG} has no latest.json, nothing to do"
+            exit 0
+          fi
+          gh release download "$TAG" --pattern latest.json --dir new
+          echo "prerelease=$(jq .isPrerelease release.json)" >> "$GITHUB_OUTPUT"
+      - name: Download the published manifests
+        if: steps.release.outputs.prerelease != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir current
+          if ! gh release view updater --json assets --jq '.assets[].name' > assets.txt 2>view.err; then
+            if ! grep -q 'release not found' view.err; then
+              cat view.err >&2
+              exit 1
+            fi
+            gh release create updater --prerelease --title "Updater manifests" \
+              --notes "Holds latest.json and beta.json for the auto-updater of the app. Not a version of the app."
+          fi
+          for name in latest.json beta.json; do
+            if grep -qxF "$name" assets.txt; then
+              gh release download updater --pattern "$name" --dir current
+            fi
+          done
+      - name: Choose the manifests to replace
+        if: steps.release.outputs.prerelease != ''
+        env:
+          PRERELEASE: ${{ steps.release.outputs.prerelease }}
+        run: node scripts/updater-manifest.mjs channels new/latest.json "$PRERELEASE" current out
+      - name: Upload the manifests
+        if: steps.release.outputs.prerelease != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(out/*.json)
+          if (( ${#files[@]} )); then
+            gh release upload updater "${files[@]}" --clobber
+          fi
