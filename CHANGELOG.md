@@ -1,6 +1,15 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v3.0.0-alpha.0](https://github.com/maxysoft/streamlink-twitch-gui/tree/tauri) (2026-12-06)
+
+Test build from the `tauri` branch, not a usable app. It is the first build on Tauri 2 and SvelteKit and replaces the app with one test page for the phase 0 checks in TAURI_PLAN.md: frameless window, tray and close to tray, notification clicks, Twitch login, launching Streamlink, importing settings from 2.x, and the restored window position.
+
+- Added a Tauri 2.13 shell with SvelteKit 3.5, Svelte 5 and TypeScript 6
+- Added a Docker toolchain image and a CI workflow that builds test binaries for Windows, macOS and Linux on manual dispatch
+- Moved the NW.js app to `legacy/`; 2.7.x releases continue from `master`
+
+
 ## [v2.7.3](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.7.3) (2026-12-06)
 
 - Smaller releases: unused NW.js files are no longer shipped. Chromium's `locales/*.pak.info` build metadata is gone on Windows and Linux, and so are `dxcompiler.dll` and `dxil.dll` (only used by WebGPU) on Windows. Unpacked size drops by about 100 MB on win64, 85 MB on win32 and 70 MB on linux64

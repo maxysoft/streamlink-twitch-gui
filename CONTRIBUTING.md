@@ -30,119 +30,52 @@ Please see the detailed translation guidelines on the project's [wiki][wiki].
 
 ## Developing and building
 
-Streamlink Twitch GUI is built on top of [NW.js][NW.js] (formerly known as node-webkit).  
-Please visit the [NW.js website][NW.js-website] if you want to know more about NW.js apps.
+The `tauri` branch rebuilds the app on [Tauri 2](https://tauri.app) and SvelteKit, see [TAURI_PLAN.md](TAURI_PLAN.md). The NW.js app lives in `legacy/` as the porting reference until the cutover. Build and test it as described in CONTRIBUTING.md on `master`; `legacy/scripts/test.sh` runs its CI steps in Docker.
 
-Building the application is simple. Please make sure that the latest stable versions of [Git][Git], [Node.js][Node.js] and [Yarn][Yarn] are properly set up on your system, so all dependencies can be installed and the application be tested, built, compiled and optionally packaged.
+### Layout
 
-Unlike other [Ember.js][Ember] based projects which are built with ember-cli, Streamlink Twitch GUI uses [Grunt][Gruntjs] and [Webpack][Webpack] as build tools.
+- `src/`: SvelteKit app (Svelte 5, TypeScript), built as a static SPA. SvelteKit 3 reads its config from `vite.config.ts`.
+- `src-tauri/`: Rust crate, `tauri.conf.json`, and `capabilities/`, which list the only permissions the page gets.
+- `scripts/tauri.Dockerfile`, `scripts/tauri.sh`: toolchain image and runner.
 
-### Setup
+### Building and testing in Docker
 
-```bash
-# clone the repository
-git clone https://github.com/streamlink/streamlink-twitch-gui.git
-cd streamlink-twitch-gui
-
-# install the project's dependencies
-yarn install
-```
-
-### Grunt
-
-In order to be able to run `grunt` from the command line shell, `grunt-cli` has to be installed.
-
-If your system does not have a `grunt-cli` / `node-grunt-cli` / etc package available in its native package management system, or if you don't want to [install `grunt-cli` globally via yarn][Yarn-global] (`yarn global add grunt-cli`), then you'll have to use the version which comes bundled with Streamlink Twitch GUI's build-dependencies. This bundled version requires you to either wrap its executable with the yarn run command (`yarn run grunt`) or to execute it directly from `./node_modules/.bin/grunt`. If you're choosing the second option, `./node_modules/.bin/` can also be added to the `PATH` environment variable for quicker access, so you can just run `grunt` instead.
-
-To get a list of all available grunt tasks, run `grunt --help`.  
-Task configs and custom task modules can be found in `build/tasks/{configs,custom}`.
-
-#### Task aliases
-
-Executing `grunt` without parameters is an alias for `grunt build`, which itself is an alias for `grunt build:dev`, which is again an alias for the task list for building and launching a development build.  
-See `build/tasks/configs/aliases.yml` for all available aliases.
-
-### Developing
+`scripts/tauri.sh` runs a command in the toolchain container (Rust 1.100.1, Node 26.14.0, WebKitGTK 4.1, Xvfb, `tauri-driver`, `WebKitWebDriver`), so only Docker is needed on the host.
 
 ```bash
-grunt build
-```
-
-This will create a development build and will run NW.js afterwards. If NW.js has not been downloaded yet, it will do this automatically.  
-Since NW.js is based on Chromium, you will find all the usual debugging tools. These can be accessed by clicking the button in the titlebar of the application or by opening `http://localhost:8888/` in your web browser. IDEs with internal Node/Chromium/NW.js debugging support can be used as well.  
-Once NW.js has been launched, file watchers will look for any changes being made to the source files and will then rebuild those parts of the application.  
-Closing NW.js while grunt is still running will automatically re-open it. To stop this, terminate/interrupt the grunt process with CTRL+C.
-
-### Testing
-
-```bash
-# run tests
-grunt test
-
-# show the NW.js window while running tests and keep rebuilding tests on change
-grunt test:dev
-
-# test and build a code coverage report (see build/tmp/coverage)
-grunt test:coverage
-```
-
-### I18n coverage
-
-```bash
-# show missing, invalid or unused translation strings
-grunt webpack:i18n
-```
-
-### Testing in Docker
-
-`scripts/test.sh` runs the steps of the CI test job in a container (Node 26.12.1), so only Docker is needed on the host:
-
-```bash
-# yarn install --frozen-lockfile, grunt test:coverage, grunt webpack:i18n, grunt clean:tmp_prod webpack:prod
-scripts/test.sh
+# npm ci, svelte-check, vite build, cargo fmt --check, cargo clippy, cargo test
+scripts/tauri.sh
 
 # run any other command in the same container
-scripts/test.sh yarn run grunt test
-scripts/test.sh yarn install
+scripts/tauri.sh npm run check
+scripts/tauri.sh sh -c 'cd src-tauri && cargo test'
+
+# debug build with the frontend embedded, copied to dist/ on the host
+scripts/tauri.sh sh -c 'npx tauri build --debug --no-bundle && mkdir -p dist && cp src-tauri/target/debug/streamlink-twitch-gui dist/'
 ```
 
-- The image is built from `scripts/test.Dockerfile` on first use (Node pinned by digest, Yarn 1.22.22, `xvfb` and the NW.js system libraries). Its tag contains the hash of the Dockerfile, so editing the Dockerfile builds a new image.
-- `node_modules` lives in the named volume `stg-node-modules-<hash>`, where `<hash>` comes from the checkout path, so every git worktree has its own. Remove a worktree's volume together with the worktree, and remove it when switching Node versions. The downloaded NW.js archives (`build/cache`) and the Yarn cache are shared through the volumes `stg-cache` and `stg-yarncache`.
-- The container runs as root. When the command finishes, every root-owned file it left in the working tree is handed back to the host user. Under rootless Docker or Podman this step is skipped, because the files already belong to the host user.
-- Runs from all worktrees of the repository are serialized through the lock file `stgui-test.lock` in the git directory. A run waits up to 9 minutes for the lock, then fails.
-- Ctrl-C stops the running command. The container is named `stgui-test`; if a killed run leaves it running, remove it with `docker rm -f stgui-test`.
+- The image is tagged with the hash of `scripts/tauri.Dockerfile` and built on first use.
+- `node_modules` and `src-tauri/target` live in the named volumes `stgt-node-modules-<hash>` and `stgt-target-<hash>`, where `<hash>` comes from the checkout path, so every git worktree has its own. Remove them together with the worktree. The cargo registry and the npm cache are shared through `stgt-cargo-registry`, `stgt-cargo-git` and `stgt-npm-cache`.
+- Runs wait for each other through a lock file in the git directory (`stgui-tauri.lock`, 540 s timeout), so two builds never run at the same time.
+- A plain debug build (`cargo build`) loads the page from the Vite dev server on port 1420. Use `npx tauri build --debug` to embed the built frontend instead.
+- Under Xvfb, WebKitGTK shows a blank window unless compositing is off: `xvfb-run -a env WEBKIT_DISABLE_COMPOSITING_MODE=1 ./src-tauri/target/debug/streamlink-twitch-gui`.
+- The binary in `dist/` runs on a Linux desktop with WebKitGTK 4.1 installed (`webkit2gtk-4.1` on Arch, `libwebkit2gtk-4.1-0` on Debian and Ubuntu).
+
+### Spike builds for Windows and macOS
+
+The "Tauri" workflow runs its spike job on manual dispatch only: Actions tab, "Tauri", "Run workflow" on branch `tauri`, or `gh workflow run tauri.yml --ref tauri`. It uploads, for 14 days:
+
+- Windows: NSIS installer. SmartScreen warns because it is unsigned ("More info", "Run anyway").
+- macOS (arm64): ad-hoc signed `.app` in a `.tar.gz`. After unpacking, run `xattr -dr com.apple.quarantine "Streamlink Twitch GUI.app"` once.
+- Linux: the binary, built on Ubuntu 22.04, in a `.tar.gz`.
+
+Artifacts are named `streamlink-twitch-gui-<version>-spike-<os>-<arch>`.
 
 ### Version and dependency checks
 
-- `scripts/check-version.sh` (CI test job): the `package.json` version must match the newest `CHANGELOG.md` heading.
-- `.github/workflows/dependency-scan.yml` runs `osv-scanner` on `yarn.lock` every Monday, on manual dispatch, and on pushes and pull requests that change `yarn.lock` or `osv-scanner.toml`. It fails on any advisory not listed in `osv-scanner.toml`.
-- `osv-scanner.toml` lists advisories that were reviewed and accepted, each with a reason and an `ignoreUntil` date. After that date the scan reports the advisory again and it needs a new review. Remove entries once the fixed version is in `yarn.lock`.
-
-### Building and compiling
-
-```bash
-# create a production build and compile it afterwards
-grunt release
-# or run both build steps explicitly
-grunt build:prod compile
-```
-
-The final build can be found in the `build/releases` directory.
-
-Both the `release` and `compile` tasks support multiple *targets* for different platforms. Targets can be set by appending `:target` to the task name (eg. `grunt release:linux64:osx64`). See `build/tasks/common/platforms.js` for all available targets. By default, the currently used platform will be selected. Compiling a `win32` or `win64` build on Linux or macOS requires `wine` to be installed on the system.
-
-#### Archives, installers and packages
-
-Distribution files can optionally be built after successfully compiling a production build. For building archives, a *nix environment is required, for building tarballs, GNU tar has to be installed, and for building the Windows installers, NSIS has to be set up on the system.
-
-```bash
-# see the dist grunt task config for the available distribution targets
-grunt dist:all
-```
-
-#### Reproducible builds
-
-Reproducible builds are supported (excluding the NSIS installers). If you want to compare an official build with a local build, check out the tagged git commit first and then set the `SOURCE_DATE_EPOCH` environment variable to the value of `git show -s --format=%ct` before building, compiling and packaging.
+- `package.json` is the single version source; `tauri.conf.json` reads it. `scripts/check-version.sh` warns when `src-tauri/Cargo.toml` or the newest CHANGELOG.md heading differ. It runs as the first CI step and never fails the build.
+- `.github/workflows/tauri.yml` runs `scripts/tauri.sh` on every push and pull request to `tauri`.
+- `.github/workflows/dependency-scan.yml` runs `osv-scanner` on `package-lock.json` and `src-tauri/Cargo.lock` every Monday, on manual dispatch, and on pushes and pull requests that change them or `osv-scanner.toml`. It fails on any advisory not listed in `osv-scanner.toml`, where each accepted advisory has a reason and an `ignoreUntil` date.
 
 
 ## Pull requests
