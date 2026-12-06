@@ -1,0 +1,37 @@
+{
+	"name": "streamlink-twitch-gui",
+	"version": "3.0.0-alpha.0",
+	"license": "MIT",
+	"author": "Sebastian Meyer",
+	"homepage": "https://github.com/maxysoft/streamlink-twitch-gui",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/maxysoft/streamlink-twitch-gui.git"
+	},
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=26.0.0"
+	},
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"tauri": "tauri"
+	},
+	"dependencies": {
+		"@tauri-apps/api": "2.13.0",
+		"@tauri-apps/plugin-notification": "2.8.1",
+		"@tauri-apps/plugin-opener": "2.7.3"
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-static": "4.0.1",
+		"@sveltejs/kit": "3.5.0",
+		"@sveltejs/vite-plugin-svelte": "7.3.3",
+		"@tauri-apps/cli": "2.13.0",
+		"svelte": "5.60.2",
+		"svelte-check": "4.7.9",
+		"typescript": "6.0.3",
+		"vite": "8.4.1"
+	}
+}

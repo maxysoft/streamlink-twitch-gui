@@ -1,0 +1,39 @@
+{
+	"$schema": "https://schema.tauri.app/config/2",
+	"productName": "Streamlink Twitch GUI",
+	"version": "../package.json",
+	"identifier": "io.github.maxysoft.streamlink-twitch-gui",
+	"build": {
+		"frontendDist": "../build",
+		"devUrl": "http://localhost:1420",
+		"beforeDevCommand": "npm run dev",
+		"beforeBuildCommand": "npm run build"
+	},
+	"app": {
+		"windows": [
+			{
+				"label": "main",
+				"title": "Streamlink Twitch GUI",
+				"width": 960,
+				"height": 540,
+				"minWidth": 960,
+				"minHeight": 540,
+				"decorations": false
+			}
+		],
+		"security": {
+			"csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.twitch.tv https://id.twitch.tv; img-src 'self' data: https://static-cdn.jtvnw.net; style-src 'self'; script-src 'self'"
+		}
+	},
+	"bundle": {
+		"active": true,
+		"targets": ["nsis", "appimage", "app", "dmg"],
+		"icon": [
+			"icons/32x32.png",
+			"icons/128x128.png",
+			"icons/128x128@2x.png",
+			"icons/icon.icns",
+			"icons/icon.ico"
+		]
+	}
+}

@@ -6,12 +6,14 @@ on:
   workflow_dispatch: {}
   push:
     paths:
-      - yarn.lock
+      - package-lock.json
+      - src-tauri/Cargo.lock
       - osv-scanner.toml
       - .github/workflows/dependency-scan.yml
   pull_request:
     paths:
-      - yarn.lock
+      - package-lock.json
+      - src-tauri/Cargo.lock
       - osv-scanner.toml
       - .github/workflows/dependency-scan.yml
 
@@ -27,8 +29,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Scan yarn.lock
+      - name: Scan package-lock.json and Cargo.lock
         run: >-
           docker run --rm -v "${PWD}:/src:ro"
           ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
-          scan source --config /src/osv-scanner.toml --lockfile /src/yarn.lock
+          scan source --config /src/osv-scanner.toml --lockfile /src/package-lock.json --lockfile /src/src-tauri/Cargo.lock

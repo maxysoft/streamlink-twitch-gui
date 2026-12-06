@@ -1,0 +1,90 @@
+name: Tauri
+
+on:
+  push:
+    branches:
+      - tauri
+  pull_request:
+    branches:
+      - tauri
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Version check
+        run: ./scripts/check-version.sh
+      - name: Lint (line terminators)
+        run: "! grep 'with CRLF line terminators' <(git ls-files | file -nNf-)"
+      - name: Lint (unicode bidirectional control characters)
+        run: "! git grep -EIn $'[\\u2066\\u2067\\u2068\\u2069\\u202A\\u202B\\u202C\\u202D\\u202E]'"
+      - name: Check, lint, build and test
+        run: ./scripts/tauri.sh
+
+  spike:
+    name: Spike build (${{ matrix.os }})
+    if: github.event_name == 'workflow_dispatch'
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --bundles nsis
+            artifact: src-tauri/target/release/bundle/nsis/*.exe
+          - os: macos-latest
+            args: --bundles app
+            artifact: spike.tar.gz
+          - os: ubuntu-22.04
+            args: --no-bundle
+            artifact: spike.tar.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch
+        with:
+          toolchain: 1.100.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+          cache: npm
+      - name: Version
+        id: version
+        shell: bash
+        run: echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build
+        run: npm run tauri build -- ${{ matrix.args }}
+      - name: Archive (macOS)
+        if: runner.os == 'macOS'
+        run: tar -czf spike.tar.gz -C src-tauri/target/release/bundle/macos "Streamlink Twitch GUI.app"
+      - name: Archive (Linux)
+        if: runner.os == 'Linux'
+        run: tar -czf spike.tar.gz -C src-tauri/target/release streamlink-twitch-gui
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: streamlink-twitch-gui-${{ steps.version.outputs.version }}-spike-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 14
