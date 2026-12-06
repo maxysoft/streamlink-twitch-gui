@@ -41,13 +41,10 @@ fn load(path: &Path) -> Result<Option<Value>, String> {
         None => Ok(None),
         Some(Ok(value)) => Ok(Some(value)),
         Some(Err(reason)) => {
-            let kept = match backup(path) {
-                Ok(copy) => format!("copied to {}", copy.display()),
-                Err(e) => e,
-            };
-            let error = format!("{} is corrupt ({reason}), {kept}", path.display());
-            log::warn!("{error}");
-            Err(error)
+            let corrupt = format!("{} is corrupt ({reason})", path.display());
+            let copy = backup(path).map_err(|e| format!("{corrupt}, {e}"))?;
+            log::warn!("{corrupt}, copied to {}", copy.display());
+            Ok(Some(serde_json::json!({})))
         }
     }
 }
@@ -136,14 +133,13 @@ mod tests {
     }
 
     #[test]
-    fn a_corrupt_file_is_copied_before_it_is_reported_or_overwritten() {
+    fn a_corrupt_file_loads_as_empty_after_it_is_copied() {
         for corrupt in ["{\"version\": 1", "[1, 2]"] {
             let (_dir, path) = file();
             let copy = path.with_extension("json.corrupt");
             std::fs::write(&path, corrupt).unwrap();
 
-            let error = load(&path).unwrap_err();
-            assert!(error.contains("is corrupt"), "{error}");
+            assert_eq!(load(&path), Ok(Some(json!({}))));
             assert_eq!(std::fs::read_to_string(&copy).unwrap(), corrupt);
             assert_eq!(std::fs::read_to_string(&path).unwrap(), corrupt);
 
@@ -152,5 +148,17 @@ mod tests {
             assert_eq!(std::fs::read_to_string(&copy).unwrap(), corrupt);
             assert_eq!(load(&path), Ok(Some(json!({ "version": 1 }))));
         }
+    }
+
+    #[test]
+    fn a_corrupt_file_that_cannot_be_copied_fails_to_load() {
+        let (_dir, path) = file();
+        std::fs::write(&path, "[1, 2]").unwrap();
+        std::fs::create_dir(path.with_extension("json.corrupt")).unwrap();
+
+        let error = load(&path).unwrap_err();
+        assert!(error.contains("is corrupt"), "{error}");
+        assert!(error.contains("cannot copy"), "{error}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "[1, 2]");
     }
 }

@@ -73,6 +73,20 @@ describe("startup", () => {
 		expect(mocks.restoreSession).toHaveBeenCalledWith(false);
 	});
 
+	it("saves a fresh start, but not one whose 2.x import failed, so the next start retries it", async () => {
+		commands.settingsLoad.mockResolvedValue(null);
+		commands.importLegacyData.mockRejectedValueOnce("cannot read the profile");
+		await startup.startup();
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		expect(commands.importLegacyData).toHaveBeenCalledTimes(1);
+		expect(commands.settingsSave).not.toHaveBeenCalled();
+
+		vi.resetModules();
+		startup = await import("./startup");
+		await startup.startup();
+		await vi.waitFor(() => expect(commands.settingsSave).toHaveBeenCalledTimes(1));
+	});
+
 	it("applies the first launch arguments without the external commands setting", async () => {
 		commands.settingsLoad.mockResolvedValue(file(false, false));
 		commands.getCliArgs.mockResolvedValue(cli({ theme: "dark", goto: "settings.gui", launch: "Channel" }));

@@ -44,7 +44,7 @@ export async function applyGuiIntegration(): Promise<void> {
 	}
 }
 
-export type LoadResult = "loaded" | "imported" | "fresh" | "failed";
+export type LoadResult = "loaded" | "imported" | "fresh" | "importFailed" | "failed";
 
 export async function loadSettings(): Promise<LoadResult> {
 	let result: LoadResult = "loaded";
@@ -66,11 +66,12 @@ export async function loadSettings(): Promise<LoadResult> {
 				}
 			} catch (e) {
 				console.warn(`Legacy data import failed: ${errorText(e)}`);
+				result = "importFailed";
 			}
 		}
 	} catch (e) {
-		console.warn(`Cannot load the settings, using defaults: ${errorText(e)}`);
-		result = "failed";
+		console.warn(`Cannot load the settings, using defaults without saving: ${errorText(e)}`);
+		return "failed";
 	}
 	Object.assign(settings, file.settings);
 	replace(channelSettings, file.channels);

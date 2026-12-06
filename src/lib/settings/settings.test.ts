@@ -75,13 +75,13 @@ describe("settings", () => {
 	});
 
 	it("starts fresh, not flagged as imported, when there is nothing to import or the import fails", async () => {
-		for (const mock of [
-			() => commands.importLegacyData.mockResolvedValue(null),
-			() => commands.importLegacyData.mockResolvedValue(legacy({})),
-			() => commands.importLegacyData.mockRejectedValue("cannot read the profile"),
-		]) {
+		for (const [mock, result] of [
+			[() => commands.importLegacyData.mockResolvedValue(null), "fresh"],
+			[() => commands.importLegacyData.mockResolvedValue(legacy({})), "fresh"],
+			[() => commands.importLegacyData.mockRejectedValue("cannot read the profile"), "importFailed"],
+		] as const) {
 			mock();
-			expect(await state.loadSettings()).toBe("fresh");
+			expect(await state.loadSettings()).toBe(result);
 			expect(state.settings).toEqual(defaults());
 			expect(state.stored).toEqual({ importedFrom: null, auth: { storage: "file", token: null } });
 			await state.saveSettings();
@@ -95,9 +95,18 @@ describe("settings", () => {
 		}
 	});
 
-	it("uses defaults and skips the import when the file is corrupt", async () => {
-		commands.settingsLoad.mockRejectedValue("settings.json is corrupt");
+	it("uses defaults and never saves when the file cannot be loaded", async () => {
+		commands.settingsLoad.mockRejectedValue("cannot read settings.json");
 		expect(await state.loadSettings()).toBe("failed");
+		expect(commands.importLegacyData).not.toHaveBeenCalled();
+		expect(state.settings).toEqual(defaults());
+		await state.saveSettings();
+		expect(commands.settingsSave).not.toHaveBeenCalled();
+	});
+
+	it("uses defaults, skips the import and saves when a corrupt file was replaced by an empty one", async () => {
+		commands.settingsLoad.mockResolvedValue({});
+		expect(await state.loadSettings()).toBe("loaded");
 		expect(commands.importLegacyData).not.toHaveBeenCalled();
 		expect(state.settings).toEqual(defaults());
 		await state.saveSettings();
