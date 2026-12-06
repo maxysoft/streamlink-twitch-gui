@@ -466,3 +466,20 @@ Open items: unchanged from Round 10. Also, `v2.7.0` was never tagged, so the CHA
 | R12-NW1 | `src/app/package.json:26` | HIGH | user, Windows 2.7.1 | fixed, `c5276e73`: dropped `--disable-features=nw2`, so NW.js runs in its default NW2 mode. |
 
 Open items: unchanged from Round 11. Also not checked: NW2 mode on Linux and macOS desktops, and the minimize/restore event order (NWJS_ORDER). CI still does not start the release manifest.
+
+## Round 13 (2026-12-06): release size vs upstream
+
+- Baseline: `e13522c4` (2.7.2). Compared against upstream `v2.5.3` release assets. No code change.
+- Process: main only, 0 subagents, 0 Jev calls, 0 Astra calls, 0 Docker runs. Zip contents read through HTTP range requests on the central directory; the linux64 and macOS tar.gz files were streamed through `tar tzv`.
+- Release sizes, upstream v2.5.3 vs fork v2.7.1: win64 installer 90 vs 152 MB, win64 zip 130 vs 214 MB, linux64 tar.gz 151 vs 195 MB, macOS tar.gz 130 vs 193 MB, x86_64 AppImage 147 vs 175 MB.
+- Cause: the NW.js runtime, 0.83.0 (Chromium 120) to 0.121.0 (Chromium 158). The app bundle is the same size as upstream within 10 KB (vendor.js 697 vs 700 KB, main.js 219 vs 223 KB, translation.js 362 vs 359 KB). Unpacked win64 grew 368 to 563 MB: nw.dll +118.5 MB, `locales/` +31.8 MB, new dxcompiler.dll +24.3 MB and dxil.dll +1.4 MB, resources.pak +19.8 MB, node.dll +12.9 MB; libGLESv2.dll -7.3 MB, credits.html -8.9 MB. linux64 unpacked is 526 MB (libnw.so 304 MB, libnode.so 46 MB).
+- Dead code check: the graph `dead_code` mode lists 279 symbols, all Ember resolver hooks (adapter/serializer methods, services) and so false positives. No fork-added bloat in the shipped bundle.
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| R13-PAKINFO | `build/tasks/configs/compile.js` (win32, win64, linux64 `after`) | LOW | main | open: NW.js ships `locales/*.pak.info`, Chromium grit metadata the runtime never reads. 228 files, 73.3 MB on win64 and 71.6 MB on linux64, about 8 MB of each download. Upstream 2.5.3 shipped 57 of them (55.7 MB). macOS has none. Fix: a `clean` target run after compile. |
+| R13-DXC | `build/tasks/configs/compile.js` (win32, win64) | LOW | main | open, optional: dxcompiler.dll + dxil.dll (25.7 MB, about 10 MB of the download) serve only WebGPU on D3D12, which the app does not use. Removal is untested on Windows. |
+| R13-LOCALES | `build/tasks/configs/compile.js` | LOW | main | open, needs a user decision: Chromium locale paks are 52 MB (about 13 MB of the download). Keeping only en-US plus the app's languages makes Chromium's own strings fall back to English for other system locales. |
+| R13-DEVDEPS | `build/tasks/webpack/configurators/ember/decorators.js`, `package.json` | LOW | main | open: build-time only, not shipped. No source imports `@ember-decorators/*`, so the decorators configurator and the `ember-decorators` and `@ember-decorators/argument` devDependencies are dead (upstream leftover). `loader-utils` has no user (upstream leftover). `js-yaml` (added in `9bda35c8`) has no direct user. |
+
+Open items: Round 12 items, plus R13-PAKINFO, R13-DXC, R13-LOCALES, R13-DEVDEPS.
