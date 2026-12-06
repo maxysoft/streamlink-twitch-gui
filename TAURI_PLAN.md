@@ -183,7 +183,7 @@ Backend reference:
 
 Open items:
 
-- Windows and macOS code was never compiled (Docker builds Linux only): job object, `taskkill` fallback, chat spawn flags, the macOS menu and `Reopen`. Run the manual "Tauri" workflow before phase 2.
+- Windows and macOS builds compile (manual "Tauri" workflow, run 47672611493 on `3863d6ee`), including the job object, the `taskkill` fallback, the chat spawn flags, the macOS menu and `Reopen`. The Rust tests run on Linux only, so the Windows test code is still not compiled, and none of this code has run on Windows or macOS.
 - Chatty receives the token as `-token` on the command line (as in 2.x; the only way Chatty takes it). Other local users can read it. Kept with a warning in the confirm dialog; dropping Chatty login is a product decision.
 - Deferred LOW items: no rate limit on `launch_chat` and `launch_setup_check`; `shutdown()` does not abort launches still resolving; a kill during the 1 s output grace after Streamlink exits is not escalated; a SIGKILL or crash of the app leaves stream groups running on Unix (no `PR_SET_PDEATHSIG`); the import does not yet accept `auth` only from the NW.js origin (needs real profiles).
 - The keyring, the icon download over TLS, the dialogs, the tray and the real Streamlink launch still need the manual checks on each OS from phase 0.
