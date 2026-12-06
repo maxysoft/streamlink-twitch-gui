@@ -1352,7 +1352,24 @@
 			"lists": "Lists",
 			"label": "Settings pages",
 			"save-failed": "The settings could not be saved.",
-			"readError": "The settings could not be read. Changes will not be saved in this session. See the log for details."
+			"readError": "The settings could not be read. Changes will not be saved in this session. See the log for details.",
+			"launch-error": "The launch settings could not be loaded or saved: {error}",
+			"regexp-invalid": "This is not a valid regular expression.",
+			"notification-failed": "The notification could not be shown.",
+			"channel-invalid": "This is not a valid channel.",
+			"risky": {
+				"hint": "Press Apply and confirm the change in the dialog.",
+				"cancelled": "The change was cancelled.",
+				"error": "The value could not be saved: {error}"
+			},
+			"setup": {
+				"streamlink": "Found Streamlink {version}: {path}",
+				"player": "Found the player: {path}"
+			},
+			"hotkeys": {
+				"recording": "Press a key combination",
+				"conflict": "Also used by: {actions}"
+			}
 		},
 		"auth": {
 			"header": "Twitch account",
