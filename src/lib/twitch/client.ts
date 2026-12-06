@@ -1,6 +1,6 @@
 import config from "../../config/twitch.json";
 
-const ORIGIN: string | undefined = import.meta.env.VITE_TWITCH_ORIGIN;
+const ORIGIN: string | undefined = import.meta.env.MODE === "e2e" ? import.meta.env.VITE_TWITCH_ORIGIN : undefined;
 const { timeout: TIMEOUT, "max-ids": MAX_IDS } = config.api;
 const CLIENT_ID = config.oauth["client-id"];
 const BASE = ORIGIN ? `${ORIGIN}/helix/` : config.api["base-uri"];

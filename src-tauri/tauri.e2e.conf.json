@@ -1,4 +1,7 @@
 {
+	"build": {
+		"beforeBuildCommand": "npm run build -- --mode e2e"
+	},
 	"app": {
 		"security": {
 			"csp": "default-src 'self'; connect-src 'self' http://127.0.0.1:47811 ipc: http://ipc.localhost https://api.twitch.tv https://id.twitch.tv; img-src 'self' data: https://static-cdn.jtvnw.net; style-src 'self'; script-src 'self'"
