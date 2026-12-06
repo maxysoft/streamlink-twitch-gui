@@ -17,12 +17,18 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
-		"tauri": "tauri"
+		"tauri": "tauri",
+		"test": "vitest run"
 	},
 	"dependencies": {
+		"@fontsource/roboto": "5.3.1",
+		"@fortawesome/free-brands-svg-icons": "7.3.1",
+		"@fortawesome/free-regular-svg-icons": "7.3.1",
+		"@fortawesome/free-solid-svg-icons": "7.3.1",
 		"@tauri-apps/api": "2.13.0",
 		"@tauri-apps/plugin-notification": "2.8.1",
-		"@tauri-apps/plugin-opener": "2.7.3"
+		"@tauri-apps/plugin-opener": "2.7.3",
+		"intl-messageformat": "12.2.1"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-static": "4.0.1",
@@ -32,6 +38,7 @@
 		"svelte": "5.60.2",
 		"svelte-check": "4.7.9",
 		"typescript": "6.0.3",
-		"vite": "8.4.1"
+		"vite": "8.4.1",
+		"vitest": "5.1.2"
 	}
 }
