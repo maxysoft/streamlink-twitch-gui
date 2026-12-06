@@ -9,7 +9,6 @@ module.exports = {
 		require( "./source" )( config, grunt, isProd );
 		require( "./compatibility-helpers" )( config, grunt, isProd );
 		require( "./data" )( config, grunt, isProd );
-		require( "./decorators" )( config, grunt, isProd );
 		require( "./i18n" )( config, grunt, isProd );
 		require( "./tests" )( config, grunt, isProd );
 	}
