@@ -81,7 +81,12 @@ jobs:
   build:
     name: Build (${{ matrix.os }})
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    needs:
+      - test
+      - e2e-linux
+    environment: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && 'release' || '' }}
+    env:
+      SIGNED: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     strategy:
       fail-fast: false
       matrix:
@@ -121,10 +126,22 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Build
+        shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npm run tauri build -- ${{ matrix.args }}
+        run: |
+          if [[ -n "${VITE_TWITCH_ORIGIN+set}" ]]; then
+            echo "::error::VITE_TWITCH_ORIGIN is set, which would build the end-to-end API override into the app"
+            exit 1
+          fi
+          args=()
+          if [[ "$SIGNED" != true ]]; then
+            unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+            echo '{"bundle":{"createUpdaterArtifacts":false}}' > "$RUNNER_TEMP/unsigned.json"
+            args+=(--config "$RUNNER_TEMP/unsigned.json")
+          fi
+          npm run tauri build -- ${{ matrix.args }} "${args[@]}"
       - name: Reject a build with the end-to-end API override
         shell: bash
         run: "! grep -rIl -F 127.0.0.1 build"
@@ -132,7 +149,7 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: ./scripts/package-release.sh "$RUNNER_OS" "$VERSION"
+        run: ./scripts/package-release.sh "$RUNNER_OS" "$VERSION" "$SIGNED"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: streamlink-twitch-gui-${{ steps.version.outputs.version }}-${{ runner.os }}
