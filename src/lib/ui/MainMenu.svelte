@@ -5,7 +5,6 @@
 		faGamepad,
 		faGear,
 		faHeart,
-		faMagnifyingGlass,
 		faUser,
 		faUsers,
 		faVideo,
@@ -37,7 +36,6 @@
 		{
 			header: "components.main-menu.misc.header",
 			entries: [
-				{ href: "/search", label: "tauri.menu.search", icon: faMagnifyingGlass },
 				{ href: "/watching", label: "tauri.menu.watching", icon: faEye, hotkey: "routeWatching" },
 				{ href: "/settings", label: "components.main-menu.misc.settings", icon: faGear, hotkey: "routeSettings" },
 				{ href: "/about", label: "components.main-menu.misc.about", icon: faCircleInfo, hotkey: "routeAbout" },
