@@ -48,6 +48,16 @@ module.exports = {
 	release_osx64: [ "<%= dir.releases %>/<%= package.name %>/osx64/**" ],
 	release_linux64: [ "<%= dir.releases %>/<%= package.name %>/linux64/**" ],
 
+	trim_win32: [
+		"<%= dir.releases %>/<%= package.name %>/win32/locales/*.pak.info",
+		"<%= dir.releases %>/<%= package.name %>/win32/{dxcompiler,dxil}.dll"
+	],
+	trim_win64: [
+		"<%= dir.releases %>/<%= package.name %>/win64/locales/*.pak.info",
+		"<%= dir.releases %>/<%= package.name %>/win64/{dxcompiler,dxil}.dll"
+	],
+	trim_linux64: [ "<%= dir.releases %>/<%= package.name %>/linux64/locales/*.pak.info" ],
+
 	installer_win32: [ "<%= dir.tmp_installer %>/win32installer/**" ],
 	installer_win64: [ "<%= dir.tmp_installer %>/win64installer/**" ]
 };

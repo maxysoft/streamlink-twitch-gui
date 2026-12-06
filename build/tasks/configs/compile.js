@@ -4,13 +4,17 @@ module.exports = {
 			before: [
 				"clean:release_win32"
 			],
-			after: []
+			after: [
+				"clean:trim_win32"
+			]
 		},
 		win64: {
 			before: [
 				"clean:release_win64"
 			],
-			after: []
+			after: [
+				"clean:trim_win64"
+			]
 		},
 
 		osx64: {
@@ -28,6 +32,7 @@ module.exports = {
 				"clean:release_linux64"
 			],
 			after: [
+				"clean:trim_linux64",
 				"copy:scripts_linux64",
 				"copy:icons_linux64",
 				"copy:assets_linux64",
