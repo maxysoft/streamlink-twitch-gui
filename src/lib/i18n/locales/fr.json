@@ -1,0 +1,1291 @@
+{
+	"components": {
+		"channel-button": {
+			"title": "Suivre {name}"
+		},
+		"channel-item": {
+			"offline": "est hors ligne actuellement",
+			"no-status": "Pas de description de chaîne"
+		},
+		"documentation-link": {
+			"title": "Lire la documentation en ligne"
+		},
+		"drop-down-selection": {
+			"placeholder": "Choisissez"
+		},
+		"file-select": {
+			"placeholder": "Laissez vide pour le chemin par défaut"
+		},
+		"flag-icon": {
+			"channel": "La langue de la chaîne est {lang}",
+			"broadcaster": "La langue du diffuseur est {lang}"
+		},
+		"infinite-scroll": {
+			"error": "Erreur",
+			"loading": "Chargement",
+			"fetch": "Aller plus loin"
+		},
+		"main-menu": {
+			"browse": {
+				"header": "Parcourir",
+				"games": "Jeux",
+				"streams": "Streams"
+			},
+			"followed": {
+				"header": "Suivis",
+				"streams": "Streams",
+				"channels": "Chaînes"
+			},
+			"misc": {
+				"header": "Divers",
+				"settings": "Paramètres",
+				"about": "À propos"
+			}
+		},
+		"open-chat": {
+			"title": "Ouvrir le chat"
+		},
+		"quick-bar-homepage": {
+			"title": "Définir comme page d'accueil"
+		},
+		"search-bar": {
+			"placeholder": "Chercher",
+			"filter": "Filtrer les résultats",
+			"filters": {
+				"all": "Tous",
+				"games": "Jeux",
+				"channels": "Chaînes",
+				"streams": "Streams"
+			},
+			"recent": "Recherches récentes"
+		},
+		"settings-channel-item": {
+			"settings": "Paramètres",
+			"erase": "Désactiver",
+			"confirmation": "Désactiver les paramètres personnalisés ?",
+			"confirm": "Oui",
+			"decline": "Non"
+		},
+		"settings-hotkey": {
+			"empty": "Aucun raccourci clavier défini",
+			"edit": "Modifier ce raccourci clavier",
+			"delete": "Supprimer ce raccourci clavier personnalisé",
+			"discard": "Annuler",
+			"confirm": "Définir comme raccourci clavier",
+			"toggle": "Activer ou désactiver ce raccourci clavier"
+		},
+		"settings-row": {
+			"notes": "Notes",
+			"default": "Défaut",
+			"requires": "Requiert",
+			"example": "Exemple",
+			"variables": {
+				"title": "Variables disponibles",
+				"help": "Le contenu de chaque variable sera échappé. S'il est utilisé en dehors des chaînes de caractères citées, chaque caractère sera échappé. Certaines applications sont capables de lire les caractères inutilement échappés dans leur liste de paramètres et fonctionneront comme prévu, mais d'autres ne le feront pas. Assurez-vous de définir toutes les variables à l'intérieur de chaînes de caractères simples ou doubles.\n\nCorrect usage:\n-a \"'{a}'\" -b \"'{b1}{b2}'\" \"-c='{c}'\"\n"
+			}
+		},
+		"settings-submit": {
+			"apply": "Appliquer",
+			"discard": "Annuler"
+		},
+		"share-channel": {
+			"title": "Copier l'url de la chaîne dans le presse-papiers"
+		},
+		"stream-item": {
+			"details": {
+				"show": "Voir les détails du stream",
+				"lock": "Verrouiller la vue de détails",
+				"unlock": "Déverrouiller la vue de détails"
+			},
+			"vodcast": "Vodcast"
+		},
+		"team-item": {
+			"created-at": {
+				"title": "Date de création",
+				"format": "{created_at, date, full}"
+			},
+			"updated-at": {
+				"title": "Dernière modification",
+				"format": "{updated_at, date, full}"
+			}
+		},
+		"title-bar": {
+			"loggedout": "Non connecté(e)",
+			"loggedin": "Connecté(e) en tant que {name}\n{status}\n"
+		},
+		"twitch-emotes": {
+			"title": "Voir les émotes de la chaîne disponibles"
+		}
+	},
+	"contextmenu": {
+		"tray": {
+			"toggle": "Basculer la fenêtre",
+			"close": "Fermer l'application"
+		},
+		"macOS": {
+			"preferences": "Préférences",
+			"refresh": "Rafraîchir"
+		},
+		"channel-page": "Page de la chaîne",
+		"channel-settings": "Paramètres de la chaîne",
+		"change-quality": "Changer la qualité",
+		"close-stream": "Fermer le stream",
+		"copy": "Copier",
+		"copy-channel-url": "Copier l'URL de la chaîne",
+		"copy-link-address": "Copier l'adresse du lien",
+		"copy-selection": "Copier la sélection",
+		"launch-stream": "Lancer le stream",
+		"open-chat": "Ouvrir le chat",
+		"open-in-browser": "Ouvrir dans le navigateur",
+		"paste": "Coller"
+	},
+	"helpers": {
+		"hours-from-now": {
+			"now": "à l'instant",
+			"minutes": "{minutes}m",
+			"hours": {
+				"simple": "{hours}h",
+				"extended": "{hours}h{minutes}m"
+			},
+			"days": {
+				"simple": "{days}d",
+				"extended": "{days}d{hours}h"
+			}
+		}
+	},
+	"hotkeys": {
+		"modifiers": {
+			"altKey": "Alt",
+			"ctrlKey": "Ctrl",
+			"metaKey": "Meta",
+			"shiftKey": "Shift"
+		},
+		"codes": null
+	},
+	"languages": {
+		"ar": "Arabe",
+		"asl": "Langue des signes américaine",
+		"bg": "Bulgare",
+		"ca": "Catalan",
+		"cs": "Tchèque",
+		"da": "Danois",
+		"de": "Allemand",
+		"el": "Grec",
+		"en": "Anglais",
+		"en-gb": "Britannique",
+		"en-us": "Américain",
+		"es": "Espagnol",
+		"es-mx": "Méxicain",
+		"fi": "Finnois",
+		"fr": "Français",
+		"hi": "Hindi",
+		"hu": "Hongrois",
+		"ID": "Indonésien",
+		"it": "Italien",
+		"ja": "Japonais",
+		"ko": "Coréen",
+		"ms": "Malais",
+		"nl": "Néérlandais",
+		"no": "Norvégien",
+		"other": "\"Autre\"",
+		"pl": "Polonais",
+		"pt": "Portugais",
+		"pt-br": "Brésilien",
+		"ro": "Roumain",
+		"ru": "Russe",
+		"sk": "Slovaque",
+		"sv": "Suédois",
+		"tl": "Tagalog",
+		"th": "Thaï",
+		"tr": "Turque",
+		"uk": "Ukrainien",
+		"vi": "Vietnamien",
+		"zh": "Chinois",
+		"zh-cn": "Chinois Simplifié",
+		"zh-hk": "Cantonais",
+		"zh-tw": "Chinois Traditionnel"
+	},
+	"modal": {
+		"dialog": {
+			"action": {
+				"close": "Fermer"
+			}
+		},
+		"changelog": {
+			"header": "Vous avez mis à jour vers la version {version}",
+			"body": "Voulez-vous voir ce qu'il y a de nouveau et lire le changelog maintenant ?",
+			"action": {
+				"show": "Changelog"
+			}
+		},
+		"confirm": {
+			"header": "Confirmer",
+			"body": "Voulez-vous appliquer vos changements?",
+			"action": {
+				"apply": "Appliquer",
+				"discard": "Abandonner",
+				"cancel": "Annuler"
+			}
+		},
+		"debug": {
+			"header": "Version de débogage: {version}",
+			"body": "Vous exécutez une version de débogage de {name}.<br>\nSoyez prudent avec ce que vous faites et signalez tout problème que vous pourriez trouver.<br>\nMerci!\n",
+			"action": {
+				"close": "Okay"
+			}
+		},
+		"firstrun": {
+			"body": "Merci d'utiliser {name}!<br>\nVoulez-vous d'abord configurer l'application avant de commencer ?\n",
+			"action": {
+				"start": "Commencer maintenant",
+				"settings": "Paramètres"
+			}
+		},
+		"newrelease": {
+			"header": "Vous utilisez une version obsolète: {version}",
+			"body": "Voulez-vous télécharger la dernière version maintenant ? ({version})",
+			"action": {
+				"download": "Télécharger",
+				"ignore": "Ignorer"
+			}
+		},
+		"quit": {
+			"header": "Êtes-vous sûr de vouloir quitter ?",
+			"body": {
+				"streams": "En choisissant d'arrêter, tous les streams seront coupés.",
+				"no-streams": "Tous les streams ont été coupés. Voulez-vous quitter maintenant ?"
+			},
+			"action": {
+				"close": "Retour",
+				"shutdown": "Arrêter",
+				"quit": "Quitter"
+			}
+		},
+		"streaming": {
+			"header": {
+				"preparing": "Préparation, veuillez patienter",
+				"launching": "Lancement: {channel}",
+				"watching": "En visionnage: {channel}",
+				"ended": "Le stream est terminé: {channel}",
+				"error": {
+					"log": "Erreur: impossible de lancer le stream",
+					"provider": "Erreur: {provider} configuration incorrecte",
+					"player": "Erreur: Configuration incorrecte du lecteur",
+					"version": "Erreur: Version {provider} incorrecte",
+					"unable-to-open": "Erreur: Impossible d'ouvrir le stream",
+					"no-streams-found": "Erreur: Aucun sream trouvé",
+					"timeout": "Erreur: Timeout",
+					"internal": "Erreur"
+				}
+			},
+			"body": {
+				"launching": "En attente de {provider} de lancer le stream...",
+				"ended": "Voulez-vous relancer le stream maintenant ?",
+				"error": {
+					"provider": "Veuillez vérifier vos paramètres et/ou (ré)installer {provider}.",
+					"player": "Veuillez vérifier les paramètres du lecteur.",
+					"version": "La version v{version} ne remplit pas les exigences minimales. (v{required}).",
+					"unable-to-open": "{provider} n'a pas réussi à ouvrir le stream.",
+					"no-streams-found": "{provider} n'a pas réussi à trouver le stream.",
+					"timeout": "Soit {name} est hors ligne, soit votre connexion à Twitch a été interrompue.",
+					"internal": "Erreur interne"
+				}
+			},
+			"action": {
+				"abort": "Abandonner",
+				"continue": "Continuer",
+				"download": "Télécharger",
+				"log": "Activer/désactiver les logs {provider}",
+				"restart": "Redémarrer",
+				"shutdown": "Fermer le stream"
+			}
+		}
+	},
+	"models": {
+		"twitch": {
+			"stream": {
+				"started-at": {
+					"less-than-24h": "En ligne depuis le {started_at, time, medium}",
+					"more-than-24h": "En ligne depuis le {started_at, time, long}"
+				},
+				"viewer_count": "{count, plural,\n    one {Une personne est en train de regarder}\n    other {# personnes sont en train de regarder}\n}\n"
+			},
+			"search-channel": {
+				"started-at": {
+					"offline": "Hors ligne",
+					"less-than-24h": "En ligne depuis le {started_at, time, medium}",
+					"more-than-24h": "En ligne depuis le {started_at, time, long}"
+				}
+			}
+		}
+	},
+	"qualities": {
+		"source": "Source",
+		"high": "Haute",
+		"medium": "Moyenne",
+		"low": "Basse",
+		"audio": "Audio"
+	},
+	"routes": {
+		"error": {
+			"header": "Erreur",
+			"text": "Une erreur est survenue en tentant d'afficher cette page."
+		},
+		"about": {
+			"about": {
+				"header": "À propos",
+				"homepage": "Page d'accueil",
+				"author": "Auteur",
+				"version": "Version",
+				"nwjs": "NW.js",
+				"platform": "Plate-forme",
+				"arch": "Architecture",
+				"built": "Built",
+				"help": "Aide",
+				"wiki": "Wiki",
+				"bugs": "Bugs",
+				"issue-tracker": "Suivi des problèmes",
+				"support": "Support",
+				"gitter": "Gitter",
+				"changelog": "Changelog",
+				"contributors": "Contributeurs"
+			},
+			"donation": {
+				"header": "Donner & Soutenir",
+				"text": "Si vous pensez que cette application est utile, veuillez envisager de soutenir son créateur en faisant un don.<br>Merci beaucoup !"
+			},
+			"translations": {
+				"header": "Traductions"
+			},
+			"dependencies": {
+				"header": "Application tierces"
+			}
+		},
+		"games": {
+			"header": "Top Jeux",
+			"empty": "La liste des top jeux retournée est vide."
+		},
+		"game": {
+			"empty": "La liste des streams de ce jeu est vide."
+		},
+		"streams": {
+			"header": "Top Streams",
+			"empty": "La liste des top Streams retournée est vide."
+		},
+		"channel": {
+			"menu": {
+				"details": "Détails",
+				"teams": "Équipes",
+				"settings": "Paramètres"
+			},
+			"offline": "est hors ligne actuellement",
+			"no-status": "Pas de description de chaîne",
+			"details": {
+				"header": "Statistiques de la chaîne",
+				"name": {
+					"title": "Nom"
+				},
+				"created-at": {
+					"title": "Crée",
+					"format": "{created_at, date, long}"
+				},
+				"language": {
+					"title": "Langue"
+				},
+				"content": {
+					"title": "Contenu",
+					"mature": "Inadapté aux enfants",
+					"ffa": "Pas de restriction d'âge"
+				},
+				"delay": {
+					"title": "Délai",
+					"data": "{count, plural,\n    =0 {Pas de délai additionnel}\n    one {Une seconde}\n    other {# secondes}\n}\n"
+				},
+				"vodcast": {
+					"title": "Vodcast",
+					"data": "Le stream est un vodcast"
+				}
+			},
+			"teams": {
+				"empty": "La liste des équipes retournée est vide."
+			},
+			"settings": {
+				"stream": {
+					"header": "Stream",
+					"quality": {
+						"title": "Qualité",
+						"description": "Configurer la qualité d'un stream spécifique."
+					},
+					"low-latency": {
+						"title": "Streaming latence basse",
+						"description": "Remplacer les paramètres globaux de streaming en latence basse.",
+						"checkbox": "Activer le streaming en latence basse"
+					},
+					"chat": {
+						"title": "Chat",
+						"description": "Ouvrir automatiquement le chat.",
+						"checkbox": "Ouvrir le chat quand le stream commence"
+					}
+				},
+				"notifications": {
+					"header": "Notifications sur le Bureau",
+					"enabled": {
+						"title": "Notifications",
+						"description": "Quand le stream commence.",
+						"notes": "Il faut suivre la chaîne.",
+						"checkbox": "Activer les notifications sur le Bureau"
+					}
+				}
+			}
+		},
+		"team": {
+			"header": {
+				"members": "Membres de l'équipe: {num}",
+				"created-at": "Créée le: {created_at, date, full}",
+				"updated-at": "Dernière modification le: {updated_at, date, full}"
+			},
+			"menu": {
+				"live": "Membres en live",
+				"all": "Tous les membres",
+				"info": "Informations de l'équipe"
+			},
+			"live": {
+				"empty": "La liste des membres en live retournée est vide."
+			},
+			"all": {
+				"empty": "La liste de tous les membres retournée est vide."
+			},
+			"info": {
+				"header": "Infos"
+			}
+		},
+		"user": {
+			"index": {
+				"logged-in": "Connecté(e) en tant que {name}",
+				"since": "Depuis le {since, date, full}",
+				"sign-out": "Se déconnecter",
+				"token": {
+					"title": "Votre token d'accès",
+					"show": "Voir le token d'accès",
+					"copy": "Copier dans le presse-papiers",
+					"hint": {
+						"first": "Cette clé donne accès à votre compte Twitch.tv avec ces permissions :",
+						"second": "Connectez-vous à nouveau avec votre mot de passe pour l'invalider."
+					}
+				}
+			},
+			"auth": {
+				"abort": "Abandonner",
+				"sign-in": "Se connecter",
+				"token": {
+					"show-form": "Utiliser le token d'accès",
+					"placeholder": "Insérer le token d'accès",
+					"hint": {
+						"first": "Connectez-vous à votre compte Twitch.tv en utilisant un token d'accès.",
+						"second": "Assurez-vous qu'il correspond aux permissions suivantes :"
+					}
+				},
+				"fail": "L'authentification a échoué. Veuillez réessayer."
+			},
+			"followedStreams": {
+				"header": "Stream suivis",
+				"empty": {
+					"text": "La liste retournée des streams est vide",
+					"streams": "Regarder les top streams"
+				}
+			},
+			"followedChannels": {
+				"header": "Chaînes suivies",
+				"empty": "La liste retournée des chaînes suivies est vide."
+			}
+		},
+		"search": {
+			"header": {
+				"all": "Tous les résultats de la recherche",
+				"games": "Résultat de la recherche de jeux : ",
+				"channels": "Résultat de la recherche de chaînes : "
+			},
+			"subheader": {
+				"games": "Jeux",
+				"channels": "Chaînes"
+			},
+			"empty": "Votre requête n'a renvoyé aucun résultat..."
+		},
+		"watching": {
+			"header": "Vous regardez",
+			"buttons": {
+				"open": "Ouvrir la boite de dialogue",
+				"close": "Fermer le stream"
+			},
+			"empty": {
+				"header": "Tous les streams ont été fermés",
+				"next": "Que faire ensuite ?",
+				"streams": "Regarder les top streams",
+				"followed": "Regardez vos streams suivis"
+			}
+		}
+	},
+	"services": {
+		"auth": {
+			"expired": {
+				"title": "Déconnecté",
+				"message": "Votre connexion Twitch n'est plus valide. Veuillez vous reconnecter."
+			}
+		},
+		"notification": {
+			"dispatch": {
+				"single": "{name} a commencé un stream",
+				"group": "Certaines des chaînes que vous suivez ont commencé à streamer"
+			},
+			"status": {
+				"disabled": "Les notifications sur le Bureau sont désactivées",
+				"enabled": "Les notifications sur le Bureau sont activées",
+				"error": "Les notifications sur le Bureau sont hors ligne",
+				"paused": "Les notifications sur le Bureau sont suspendues"
+			},
+			"tray": {
+				"pause": {
+					"label": "Suspendre les notifications",
+					"tooltip": "Activer/désactiver rapidement les notifications sur le bureau"
+				}
+			}
+		}
+	},
+	"settings": {
+		"menu": {
+			"header": "Paramètres",
+			"main": "Principal",
+			"gui": "Interface",
+			"streaming": "Streaming",
+			"player": "Lecteur",
+			"streams": "Streams",
+			"chat": "Chat",
+			"languages": "Langages",
+			"hotkeys": "Raccourcis",
+			"notifications": "Notifications",
+			"channels": "Chaînes"
+		},
+		"main": {
+			"language": {
+				"title": "Langue",
+				"description": "Sélectionnez la langue de l'interface.",
+				"notes": "Parlez-vous une autre langue ? Aidez à traduire ! Lisez le Wiki pour plus d'informations.",
+				"labels": {
+					"auto": "Système ({label})"
+				}
+			},
+			"advanced": {
+				"title": "Réglages et fonctionnalités",
+				"description": "Activer les paramètres et fonctions cachés.<br>Ne s'applique pas seulement au menu Paramètres.",
+				"checkbox": "Activer les paramètres et fonctions avancés"
+			},
+			"homepage": {
+				"title": "Page d'accueil",
+				"description": "Menu à charger en premier ou en cliquant sur le logo.",
+				"text": {
+					"first": "Voir la barre de menu en haut à droite de chaque page.",
+					"second": "Cliquez sur le bouton Accueil pour en faire la nouvelle page d'accueil."
+				}
+			},
+			"theme": {
+				"title": "Thème",
+				"description": "Sélectionnez un thème de couleur pour l'interface.",
+				"notes-system": "Ceci doit être pris en charge par le système d'exploitation ou l'environnement de bureau."
+			},
+			"scrolling": {
+				"title": "Défilement",
+				"description": "Activer ou désactiver le défilement en douceur.",
+				"checkbox": "Activer le défilement en douceur"
+			},
+			"externalcommands": {
+				"title": "Actions en ligne de commande",
+				"description": "Écoutez les commandes envoyées par d'autres instances de l'application.",
+				"notes": "Voir le wiki pour une liste des actions et paramètres disponibles.",
+				"checkbox": "Autoriser les commandes externes"
+			}
+		},
+		"gui": {
+			"integration": {
+				"title": "Intégration avec l'OS",
+				"description": "À partir d'où accèder à l'interface.",
+				"values": {
+					"both": "Les deux barres",
+					"taskbar": "Barre des programmes",
+					"tray": "Barre des tâches"
+				}
+			},
+			"minimize": {
+				"title": "Réduire l'interface",
+				"values": {
+					"noop": "Ne rien faire",
+					"minimize": "Réduire",
+					"tray": "Dans la barre des tâches"
+				}
+			},
+			"hidebuttons": {
+				"title": "Masquer les boutons de fenêtre",
+				"description": "Masquer les boutons de réduction, d'agrandissement et de fermeture.",
+				"checkbox": "Masquer les boutons"
+			},
+			"minimizetotray": {
+				"title": "Bouton réduire",
+				"description": "Comportement lors d'un clic.",
+				"checkbox": "Réduire dans la barre des tâches"
+			},
+			"badgelabel": {
+				"title": "Badge d'application",
+				"description": "Sur l'icône de la barre des tâches.",
+				"notes": "Ceci doit être pris en charge par le système d'exploitation ou l'environnement de bureau.",
+				"requires": "L'intégration du système d'exploitation de la barre des tâches et les notifications sur le bureau doivent être activées.",
+				"checkbox": "Afficher le nombre de stream favoris"
+			},
+			"focusrefresh": {
+				"title": "Rafraîchir le contenu",
+				"description": "Rafraîchir automatiquement au retour sur l'application.",
+				"values": {
+					"none": "Ne pas rafraîchir",
+					"one": "Après une minute",
+					"two": "Après deux minutes",
+					"five": "Après cinq minutes"
+				}
+			}
+		},
+		"streaming": {
+			"provider": {
+				"title": "Fournisseur de streaming",
+				"description": "Choisissez un fournisseur de streaming et définissez des emplacements exécutables personnalisés.",
+				"notes": "Un chemin explicite doit être défini si le fichier ne peut pas être trouvé dans la variable d'environnement $PATH du système ou dans la liste des chemins de repli de l'interface.",
+				"executable": {
+					"streamlink": "Éxcutable Streamlink",
+					"streamlink-python": "Éxcutable Python"
+				},
+				"python-script": {
+					"streamlink-python": "Script python Streamlink"
+				},
+				"parameters": {
+					"title": "Paramètres personnalisés",
+					"placeholder": "Ajouter des paramètres personnalisés"
+				}
+			},
+			"playerinput": {
+				"title": "Entrée du lecteur",
+				"description": "Définit la méthode d'introduction des données de stream dans le lecteur.",
+				"notes": "Veuillez consulter le wiki pour plus d'informations sur cette option. Différents paramètres seront réglés en fonction de la sélection. Le lecteur doit prendre en charge la méthode sélectionnée.",
+				"values": {
+					"stdin": {
+						"label": "Entrée standard",
+						"description": "Écrit le flux sur le canal d'entrée standard du lecteur."
+					},
+					"fifo": {
+						"label": "Tube nommé",
+						"description": "Envoie le stream dans un pipe, depuis lequel le lecteur lit"
+					},
+					"http": {
+						"label": "HTTP",
+						"description": "Lance un serveur HTTP en local, depuis lequel le lecteur lit"
+					},
+					"passthrough": {
+						"label": "HLS (passthrough)",
+						"description": "Laisse le lecteur lui-même télécharger et mettre en tampon le stream"
+					}
+				}
+			},
+			"low-latency": {
+				"title": "Streaming en latence basse",
+				"description": "Reduit le délai du stream pour les chaînes qui streament avec le mode latence basse.",
+				"notes": "Soyez conscient que l'activation de cette option définira également la valeur de live-edge sur 2 si elle est supérieure, ce qui peut entraîner une mise en mémoire tampon pour les streams réguliers. Pour atteindre la latence la plus faible possible, il faut encore peaufiner les paramètres de mise en cache / mise en mémoire tampon du lecteur.",
+				"checkbox": "Enable low latency streaming"
+			},
+			"hls-live-edge": {
+				"title": "HLS live edge",
+				"description": "Diminuer la valeur réduira la latence du flux, mais peut également provoquer une mise en mémoire tampon. Selon la configuration du lecteur, il peut y avoir une autre couche de mémoire tampon."
+			},
+			"stream-segment-threads": {
+				"title": "Stream segment threads",
+				"description": "Nombre de threads utilisés pour le téléchargement et le traitement des segments de stream."
+			},
+			"player-no-close": {
+				"title": "Garder la fenêtre du lecteur",
+				"description": "Après la fin du stream.",
+				"notes": "Le lecteur lui-même peut empêcher {provider} de le fermer. Veuillez également consulter les paramètres du lecteur.",
+				"checkbox": "Ne pas fermer la fenêtre du lecteur"
+			},
+			"retry-open": {
+				"title": "Tentatives de lancement",
+				"description": "Nombre de tentatives de lancement de stream."
+			},
+			"retry-streams": {
+				"title": "Délai de réessai",
+				"description": "Temps en secondes entre chaque tentative."
+			}
+		},
+		"player": {
+			"preset": {
+				"title": "Préréglage du lecteur",
+				"description": "Utiliser une configuration de lecteur prédéfinie."
+			},
+			"executable": {
+				"default": {
+					"title": "Lecteur vidéo",
+					"description": "Si laissé vide, le lecteur défini dans le fichier de configuration sera utilisé.",
+					"default-value": "VLC (non-configuré)",
+					"placeholder": "Laisser vide pour le lecteur par défaut"
+				},
+				"preset": {
+					"title": "Exécutable du lecteur",
+					"description": "Un chemin explicite doit être défini si le fichier ne peut pas être trouvé dans la variable d'environnement $PATH du système ou dans la liste des chemins de secours de l'interface.",
+					"placeholder": "Laisser vide pour le chemin par défaut"
+				}
+			},
+			"args": {
+				"default": {
+					"title": "Paramètres",
+					"description": "Ajouter des paramètres spécifiques au lecteur."
+				},
+				"preset": {
+					"title": "Paramètres personnalisés.",
+					"description": "Définir d'autres paramètres de lecteur personnalisés"
+				},
+				"placeholder": "Ajouter des paramètres de lecteur personnalisés",
+				"substitutions": {
+					"channel": "Nom de la chaîne",
+					"status": "Statut de la chaîne",
+					"game": "Num du jeu joué",
+					"delay": "Délai additionnel du stream en secondes",
+					"created": "En ligne depuis",
+					"viewers": "Nombre de viewers actuel"
+				}
+			},
+			"players": {
+				"default": {
+					"label": "Par défaut"
+				},
+				"vlc": {
+					"label": "VLC media player",
+					"attributes": {
+						"instance": {
+							"title": "Mode single instance",
+							"description": "Regarder plusieurs stream dans différentes fenêtre de lecteur.",
+							"checkbox": "Empêcher le mode single instance"
+						},
+						"close": {
+							"title": "Fermer le lecteur",
+							"description": "Empêche l'empilement de fenêtres de lecteur vides.",
+							"checkbox": "Permet au lecteur d'être fermé"
+						},
+						"title": {
+							"title": "Titre de la fenêtre du lecteur",
+							"description": "Afficher le nom de la chaîne, le nom du jeu joué et le titre du stream.",
+							"checkbox": "Définir un titre personnalisé"
+						},
+						"minimal": {
+							"title": "Disposition",
+							"description": "Masquer les contrôles du lecteur. Peut aussi être activé/désactivé en appuyant sur CTRL+H.",
+							"checkbox": "Affichage lecteur minimal"
+						}
+					}
+				},
+				"mpv": {
+					"label": "MPV",
+					"attributes": {
+						"close": {
+							"title": "Fermer le lecteur",
+							"description": "Empêche l'empilement de fenêtres de lecteur vides.",
+							"checkbox": "Permet au lecteur d'être fermé"
+						},
+						"title": {
+							"title": "Titre de la fenêtre du lecteur",
+							"description": "Afficher le nom de la chaîne, le nom du jeu joué et le titre du stream.",
+							"checkbox": "Définir un titre de fenêtre personnalisé"
+						},
+						"media-title": {
+							"title": "Titre du média",
+							"description": "Afficher le nom de la chaîne, le nom du jeu joué et le titre du stream.",
+							"checkbox": "Définir un titre de média personnalisé"
+						},
+						"minimal": {
+							"title": "Disposition",
+							"description": "Ne montre pas les décorations des fenêtres des joueurs.",
+							"checkbox": "Affichage lecteur minimal"
+						},
+						"no-keepaspect-window": {
+							"title": "Rapport hauteur/largeur de la fenêtre",
+							"description": "Rajoute des bandes noires si les dimensions du stream ne correspondent pas à celles de la fenêtre.",
+							"checkbox": "Rapport hauteur/largeur de la fenêtre non restreint"
+						},
+						"window": {
+							"title": "Forcer la fenêtre",
+							"description": "Régle de potentiels problèmes avec les stream en audio uniquement.",
+							"checkbox": "Toujours afficher la fenêtre du lecteur"
+						},
+						"seeking": {
+							"title": "Avancer/Reculer",
+							"description": "Active la fonction avancer/reculer dans le cache du stream",
+							"checkbox": "Activer avancer/reculer"
+						},
+						"no-cache": {
+							"title": "Pas de cache lecteur",
+							"description": "Accélère la vitesse de lancement du stream.",
+							"checkbox": "Ne pas utiliser le cache additionnel du lecteur"
+						}
+					}
+				},
+				"mpc": {
+					"label": "Media Player Classic - Home Cinema",
+					"attributes": {
+						"instance": {
+							"title": "Mode single instance",
+							"description": "Afficher plusieurs streams dans différentes fenêtres.",
+							"checkbox": "Empêcher le mode single instance"
+						},
+						"close": {
+							"title": "Fermer le lecteur",
+							"description": "Empêche l'empilement de fenêtres de lecteur vides.",
+							"checkbox": "Permet au lecteur d'être fermé"
+						}
+					}
+				},
+				"potplayer": {
+					"label": "Daum PotPlayer"
+				}
+			}
+		},
+		"streams": {
+			"quality": {
+				"title": "Qualité préférée",
+				"description": "Choisissez la qualité par défaut"
+			},
+			"qualitypresets": {
+				"title": "Qualité prédéfinie",
+				"description": "Définissez des sélections de qualité précises par plage ou en utilisant des noms de qualité explicites.",
+				"notes": "La deuxième colonne affiche la sélection de la qualité réelle. Les qualités ou les plages de qualité de la première colonne seront exclues des alias de sélection \"best\" ou \"worst\". Veuillez consulter le wiki et la documentation de Streamlink avant d'apporter des modifications.",
+				"dont-exclude": "Ne pas exclure les qualités de streaming"
+			},
+			"modal-close-launch": {
+				"title": "Masquer la popup de stream",
+				"description": "Quand un stream commence.",
+				"checkbox": "Masquer la popup après le lancement d'un stream"
+			},
+			"modal-close-end": {
+				"title": "Fermer la popup de stream",
+				"description": "Quand un stream est terminé.",
+				"checkbox": "Fermer la popup d'un stream actif lorsqu'il se termine"
+			},
+			"channelname": {
+				"title": "Noms de chaînes personnalisés",
+				"description": "Traduction des noms de chaînes.",
+				"values": {
+					"custom": "Afficher les noms personnalisés",
+					"original": "Afficher les noms originaux",
+					"both": "Afficher les deux"
+				}
+			},
+			"show-flag": {
+				"title": "Drapeaux",
+				"description": "Indiquer la langue du streamer",
+				"checkbox": "Drapeaux toujours visibles"
+			},
+			"filter-vodcast": {
+				"title": "Griser les Vodcasts",
+				"description": "Rend les vodcasts moins visibles, comme indicateur supplémentaire.",
+				"checkbox": "Griser les Vodcasts"
+			},
+			"vodcast-regexp": {
+				"title": "Filtrage personnalisé des Vodcasts",
+				"description": "Trouver des Vodcast/Rebroadcasts non-taggés.",
+				"notes": "Une expression régulière conforme à JavaScript (insensible à la casse), appliquée au titre du stream. Pour désactiver le filtrage, entrez une chaîne vide ou une expression régulière invalide."
+			},
+			"show-info": {
+				"title": "Barre d'infos",
+				"description": "Barre du bas à l'intérieur de l'aperçu du stream.",
+				"checkbox": "Barre d'infos toujours visible"
+			},
+			"info": {
+				"title": "Contenu de la barre d'infos",
+				"description": "Quoi afficher ?",
+				"values": {
+					"game": "Le jeu joué",
+					"title": "Le titre du stream"
+				}
+			},
+			"uptime-hours-only": {
+				"title": "Format de durée du stream",
+				"description": "Afficher la durée du stream en heures ou jours.",
+				"checkbox": "Ignorer les jours et additionner les heures"
+			},
+			"click": {
+				"title": "Comportement du clic",
+				"description": "Actions supplémentaires lors du clic sur l'image du stream.",
+				"ctrl": "CTRL + clic gauche",
+				"cmd": "CMD + clic gauche",
+				"middle": "Clic molette de la souris",
+				"values": {
+					"noop": "Ne rien faire",
+					"launch": "Lancer le stream",
+					"chat": "Ouvrir le chat",
+					"channel": "Aller sur la page de la chaîne",
+					"settings": "Aller dans les paramètres de la chaîne"
+				}
+			}
+		},
+		"chat": {
+			"provider": {
+				"title": "Application de chat",
+				"description": "Choisissez l'application de chat.",
+				"notes-browser": "Le choix du navigateur par défaut peut entraîner des tailles de fenêtre non désirées et non minimales.",
+				"file-placeholder": "La définition d'un chemin vers l'exécutable est nécessaire",
+				"params-placeholder": "Définir des paramètres additionnels",
+				"url": {
+					"default": {
+						"label": "URL du chat par défaut",
+						"description": "L'URL du chat par défaut (popout)."
+					},
+					"popout": {
+						"label": "URL du chat popout",
+						"description": "Utilisé par le mode popout sur Twitch."
+					},
+					"embed": {
+						"label": "URL du chat intégré",
+						"description": "Conçu pour intégrer le chat dans d'autres sites web."
+					}
+				},
+				"providers": {
+					"browser": {
+						"label": "Navigateur par défaut",
+						"attributes": {
+							"url": {
+								"title": "URL du chat",
+								"description": "Quel URL du chat Twitch utiliser."
+							}
+						}
+					},
+					"basic": {
+						"substitutions": {
+							"url": "L'URL du chat de la chaîne sur twitch.tv",
+							"channel": "Le nom de la chaîne",
+							"user": "Votre login (si connecté)",
+							"token": "Votre token d'accès (si connecté)"
+						}
+					},
+					"chromium": {
+						"label": "Chromium",
+						"attributes": {
+							"exec": {
+								"title": "Exécutable de Chromium",
+								"description": "Définir un chemin personnalisé vers l'exécutable Chromium."
+							},
+							"args": {
+								"title": "Paramètres de Chromium",
+								"description": "Définir des paramères supplémentaires."
+							},
+							"url": {
+								"title": "URL du chat",
+								"description": "Quel URL du chat Twitch utiliser."
+							}
+						}
+					},
+					"chrome": {
+						"label": "Google Chrome",
+						"attributes": {
+							"exec": {
+								"title": "Exécutable Google Chrome",
+								"description": "Définir un chemin personnalisé vers l'exécutable Google Chrome."
+							},
+							"args": {
+								"title": "Paramètres de Google Chrome",
+								"description": "Définir des paramètres supplémentaires."
+							},
+							"url": {
+								"title": "URL du chat",
+								"description": "Quel URL du chat Twitch utiliser."
+							}
+						}
+					},
+					"chatterino": {
+						"label": "Chatterino",
+						"attributes": {
+							"exec": {
+								"title": "Exécutable Chatterino",
+								"description": "Définir un chemin personnalisé vers l'exécutable Chatterino."
+							}
+						}
+					},
+					"chatty": {
+						"label": "Chatty",
+						"attributes": {
+							"exec": {
+								"title": "Exécutable Java",
+								"description": "Définir un chemin personnalisé vers l'exécutable Java."
+							},
+							"jar": {
+								"title": "Fichier .jar de Chatty",
+								"description": "Définir un chemin personnalisé vers le .jar de Chatty."
+							},
+							"instance": {
+								"title": "Mode single instance",
+								"description": "Requiert au moins la version 0.8.2b2.",
+								"checkbox": "Activer le mode single instance"
+							},
+							"auth": {
+								"title": "S'authentifier",
+								"description": "Laisser Chatty ré-utiliser les données d'authentification.",
+								"checkbox": "Se connecter automatiquement"
+							},
+							"args": {
+								"title": "Paramètre Chatty personnalisés",
+								"description": "Définir des paramètres supplémentaires."
+							}
+						}
+					},
+					"chatty-standalone": {
+						"label": "Chatty (Standalone)",
+						"attributes": {
+							"exec": {
+								"title": "Exécutable Chatty",
+								"description": "Définir le chemin vers l'exécutable Chatty."
+							},
+							"instance": {
+								"title": "Mode single instance",
+								"description": "Requiert au moins la version 0.8.2b2.",
+								"checkbox": "Active le mode single instance"
+							},
+							"auth": {
+								"title": "S'authentifier",
+								"description": "Laisser Chatty re-utiliser les donnés d'authentification.",
+								"checkbox": "Se connecter automatiquement"
+							},
+							"args": {
+								"title": "Paramètres chatty personnalisés",
+								"description": "Définir des paramètres supplémentaires."
+							}
+						}
+					},
+					"custom": {
+						"label": "Application personnalisée",
+						"attributes": {
+							"exec": {
+								"title": "Exécutable de l'application",
+								"description": "Définir le chemin de l'exécutable"
+							},
+							"args": {
+								"title": "Paramètres de l'application",
+								"description": "Définir les paramètres de l'application."
+							},
+							"url": {
+								"title": "URL du chat",
+								"description": "Quelle URL du chat Twitch utiliser."
+							}
+						}
+					}
+				}
+			},
+			"chat-open": {
+				"title": "Ouvrir le chat",
+				"description": "En lançant un stream.",
+				"checkbox": "Ouvrir automatiquement le chat",
+				"checkbox-context": "Ne pas ouvrir le chat en lançant un stream via le menu contextuel"
+			},
+			"twitchemotes": {
+				"title": "Emotes Twitch",
+				"description": "Le bouton qui ouvre twitchemotes.com.",
+				"checkbox": "Afficher les boutons d'emotes dans la popup du stream"
+			}
+		},
+		"languages": {
+			"filter": {
+				"title": "Filtrer les streams",
+				"description": "Filtrer toutes les listes de streams selon la langue (sauf pour les streams suivis).",
+				"values": {
+					"fade": {
+						"text": "Griser les streams",
+						"description": "Afficher tous les streams, griser ceux qui ne correspondent pas au filtre de langage."
+					},
+					"filter": {
+						"text": "Cacher les streams",
+						"description": "N'afficher que les streams qui correspondent au filtre de langage."
+					}
+				}
+			},
+			"languages": {
+				"title": "Langages",
+				"description": "Langue du streamer, ou si non-défini, la langue de la chaîne.",
+				"uncheck-all": "Tout décocher"
+			}
+		},
+		"hotkeys": {
+			"navigation": {
+				"title": "Navigation",
+				"description": "Raccourcis clavier globaux de navigation.",
+				"notes": "Les raccourcis clavier sont classés en fonction des actions de leur composant respectif. Chaque action a un raccourci clavier principal et secondaire, qui peuvent être activés et désactivés individuellement, et peuvent également être modifiés via un raccourci clavier personnalisé. La fenêtre de l'application doit être focalisée pour que les raccourcis clavier se déclenchent.<br><br>\nVeuillez également noter que les raccourcis clavier ignorent actuellement la disposition du clavier du système (pour des raisons techniques). Cela signifie que tous les raccourcis clavier sont pour l'instant basés sur la disposition du clavier américain par défaut (QWERTY) et que les touches individuelles peuvent être affichées de manière incorrecte sur les systèmes utilisant une disposition différente.\n",
+				"actions": {
+					"refresh": "Actualiser la page actuelle",
+					"historyBack": "Reculer d'une page",
+					"historyForward": "Avancer d'une page",
+					"homepage": "Accéder à la page d'accueil",
+					"routeFeatured": "Accéder à la page des Chaînes mises en avant",
+					"routeGames": "Accéder à la page des Jeux",
+					"routeStreams": "Accéder à la page des Streams",
+					"routeUserFollowedStreams": "Accéder à la page des Streams suivis",
+					"routeUserFollowedChannels": "Accéder à la page des Chaînes suivies",
+					"routeUserAuth": "Accéder à la page Utilisateur",
+					"routeWatching": "Accéder à la page des Streams en cours de visualisation",
+					"routeSettings": "Accéder à la page des Paramètres",
+					"routeAbout": "Accéder à la page À propos"
+				}
+			},
+			"searchbar": {
+				"title": "Barre de recherche",
+				"description": "Barre de recherche en haut.",
+				"actions": {
+					"focus": "Focaliser"
+				}
+			},
+			"followbutton": {
+				"title": "Bouton Suivre",
+				"description": "Le bouton de suivi sur la page d'une chaîne ou dans la boîte de dialogue de streaming.",
+				"actions": {
+					"default": "Suivre ou Ne plus suivre",
+					"confirm": "Confirmer"
+				}
+			},
+			"openchatbutton": {
+				"title": "Bouton Ouvrir le chat",
+				"description": "Le bouton ouvrir le chat sur la page d'une chaîne ou dans la boîte de dialogue de streaming.",
+				"actions": {
+					"default": "Ouvrir le chat"
+				}
+			},
+			"sharechannelbutton": {
+				"title": "Bouton Partager la chaîne",
+				"description": "Le bouton partager sur la page d'une chaîne ou dans la boîte de dialogue de streaming.",
+				"actions": {
+					"default": "Copier l'URL de la chaîne dans le presse-papier"
+				}
+			},
+			"twitchemotesbutton": {
+				"title": "Bouton Twitch emotes",
+				"description": "Le bouton emotes sur la page d'une chaîne ou dans la boîte de dialogue de streaming.",
+				"actions": {
+					"default": "Ouvrir Twitchemotes.com"
+				}
+			},
+			"modaldialog": {
+				"title": "Boîte de dialogue modale",
+				"description": "Boîtes de dialogue contextuelles génériques.",
+				"actions": {
+					"close": "Fermer"
+				}
+			},
+			"modalconfirm": {
+				"title": "Confirmer la boîte de dialogue",
+				"description": "Quand une certaine action a besoin d'être confirmée.",
+				"actions": {
+					"confirm": "Confirmer"
+				}
+			},
+			"modalstreaming": {
+				"title": "Boîte de dialogue Streaming",
+				"description": "Quand un stream est en cours de visualisation.",
+				"actions": {
+					"shutdown": "Fermer le stream actuel",
+					"log": "Activer/Désactiver les logs Streamlink"
+				}
+			}
+		},
+		"notifications": {
+			"enabled": {
+				"title": "Notifications",
+				"description": "Quand les favoris commencent à streamer.",
+				"checkbox": "Activer les notification sur le bureau"
+			},
+			"provider": {
+				"title": "Type de notification",
+				"description": "Choisissez le type de notification.",
+				"test": {
+					"button": "Notification de test",
+					"message": "Ceci est une notification de test"
+				},
+				"providers": {
+					"auto": {
+						"name": "Sélection automatique",
+						"description": "Essaye de trouver le meilleur fournisseur de notifications",
+						"notes": "Essaye tous les fournisseurs de notification dans l'ordre décroissant"
+					},
+					"native": {
+						"name": "Notifications natives",
+						"description": "Utilise le système natif de notification du système",
+						"notes": "Les notification peuvent être configurées dans les paramètres système"
+					},
+					"snoretoast": {
+						"name": "Notifications Windows toast",
+						"description": "Notifications natives sur Windows 8+",
+						"notes": "L'option \\\"Afficher les bannières de notification\\\" doit être activée dans les préférences système"
+					},
+					"growl": {
+						"name": "Notification Growl",
+						"description": "Service tiers de notification pour Windows, macOS et Linux",
+						"notes": "Requiert que Growl soit installé et lancé sur le système"
+					},
+					"rich": {
+						"name": "Notifications Rich",
+						"description": "Notification rich de Chromium",
+						"notes": "Rendue par l'application elle-même"
+					}
+				}
+			},
+			"filter": {
+				"title": "Filtre de chaîne",
+				"description": "Les notifications peuvent être activées/désactivées individuellement dans les paramètres de la chaîne.",
+				"values": {
+					"blacklist": "Tout afficher sauf celles désactivées",
+					"whitelist": "Tout ignorer sauf celles activées"
+				}
+			},
+			"filter-vodcasts": {
+				"title": "Filtre des vodcast",
+				"description": "Inclure seulement les streams live.",
+				"checkbox": "Ignorer les vodcasts"
+			},
+			"grouping": {
+				"title": "Regrouper",
+				"description": "Regrouper les notifications multiples.",
+				"checkbox": "Ne montrer qu'une seule notification à la fois"
+			},
+			"click": {
+				"title": "Clic sur la notification",
+				"description": "Action de clic préférée.",
+				"values": {
+					"noop": "Ne rien faire",
+					"followed": "Aller aux favoris",
+					"stream": "Ouvrir le stream",
+					"stream-and-chat": "Ouvrir le stream et le chat"
+				}
+			},
+			"click-group": {
+				"title": "Clic groupé",
+				"description": "Action de clic groupé préférée",
+				"values": {
+					"noop": "Ne rien faire",
+					"followed": "Aller aux favoris",
+					"stream": "Ouvrir tous les streams",
+					"stream-and-chat": "Ouvrir tous les stream et les chats"
+				}
+			},
+			"click-restore": {
+				"title": "Restaurer l'interface",
+				"description": "Restaurer depuis la barre des tâches lors du clic sur une notification.",
+				"checkbox": "Restaurer lors du clic sur une notification"
+			}
+		},
+		"channels": {
+			"find": "Trouver des chaînes",
+			"none": "Aucun chaîne trouvée.",
+			"empty": "Aucun paramètre de chaîne défini."
+		}
+	},
+	"themes": {
+		"system": "Réglages du système",
+		"light": "Clair",
+		"dark": "Sombre"
+	}
+}
