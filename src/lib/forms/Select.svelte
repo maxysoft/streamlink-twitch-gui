@@ -12,17 +12,21 @@
 		disabled?: boolean;
 		onchange: (value: T) => void;
 	} = $props();
+
+	const all = $derived(
+		options.some((option) => option.id === value) ? options : [...options, { id: value, label: String(value) }],
+	);
 </script>
 
 <select
 	aria-label={label}
 	{disabled}
 	onchange={(event) => {
-		const option = options[event.currentTarget.selectedIndex];
+		const option = all[event.currentTarget.selectedIndex];
 		if (option) onchange(option.id);
 	}}
 >
-	{#each options as option (option.id)}
+	{#each all as option (option.id)}
 		<option selected={option.id === value}>{option.label}</option>
 	{/each}
 </select>
