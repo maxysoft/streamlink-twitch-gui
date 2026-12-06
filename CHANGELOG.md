@@ -1,6 +1,20 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v3.0.0-alpha.4](https://github.com/maxysoft/streamlink-twitch-gui/tree/tauri) (2026-12-06)
+
+Test build from the `tauri` branch, not a usable app yet. It ports all pages from phase 3 of TAURI_PLAN.md. Nothing has run in a real window yet.
+
+- Added the streams, games, game, search, followed streams, followed channels and team pages, with infinite scroll, a context menu and the search bar with history
+- Added the streaming dialog: launch status, errors, Streamlink output, quality change and stop. One stream runs per channel
+- Added the channel page with its teams, and the watching page
+- Added all settings pages and the per-channel settings. Settings save on change. Executables and arguments still need confirmation in a native dialog, and leaving a page with an unapplied one asks first
+- Added notifications for followed streams with tray items and click actions, the about page, and the first-run, changelog, debug and quit dialogs
+- Added link handling: links to Twitch, the Streamlink docs and the project on GitHub open in the browser, all other links show as plain text
+- Changed notification text on Linux: markup in stream titles is escaped, so titles cannot add links or images
+- Removed the Twitch emotes button (the site is not on the link list) and the new-release dialog (the phase 4 updater replaces it)
+
+
 ## [v3.0.0-alpha.3](https://github.com/maxysoft/streamlink-twitch-gui/tree/tauri) (2026-12-06)
 
 Test build from the `tauri` branch, not a usable app yet. It adds the UI foundation from phase 2 of TAURI_PLAN.md and replaces the phase 0 test page.

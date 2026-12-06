@@ -21,6 +21,9 @@ Status 2026-12-06. Baseline `7bea74ba`, version 2.7.3, NW.js 0.121.0, Ember 3.7.
 | Launch command line | Built in Rust from `launch.json`, which only Rust reads and writes. The page sends the channel, the quality and Twitch metadata for the player title. | user (phase 1 review carry-over) |
 | Risky launch settings | Executables, custom Streamlink parameters, player arguments and custom chat arguments change only after a native OS confirm dialog | user |
 | Twitch token storage | The user chooses: settings file (default) or OS keyring | user |
+| Twitch client and token | Stay in the page, as in 2.x; CSP and no raw HTML are the mitigations | user (phase 3 start) |
+| Corrupt settings backup | `settings.json.corrupt` stays as is; logout revokes the token | user (phase 3 start) |
+| External links | Allowlist: `www.twitch.tv`, `id.twitch.tv`, `streamlink.github.io`, the project on GitHub (`maxysoft` and `streamlink`). All other links show as plain text | user (phase 3 start) |
 
 ## Can the app keep Chromium?
 
@@ -225,9 +228,8 @@ UI reference:
 
 Open items:
 
-- Token at rest and in the page (Astra HIGH, arbiter LOW as design, Jev confidence 0.00): the page holds the Twitch token because the plan puts the Helix client in the page, as 2.x did. CSP `script-src 'self'`, no `{@html}` and a `connect-src` limited to Twitch are the mitigations. Moving all Twitch calls into Rust is the alternative; decision for the user.
-- A `settings.json.corrupt` backup can keep a plaintext token after logout (Jev fix 0.71 at confidence 0.43, Astra fix). Fixing it means deleting or redacting user backup data; decision for the user.
-- Deferred LOW: no hourly token re-validation (2.x `validate-interval`); a logout while the startup restore reads the keyring deletes but does not revoke that token; hotkey tooltips are not reactive to user overrides; `zh-HK`/`zh-Hant` resolve to `zh-cn`; any Helix 401 deletes the token, also for a missing scope; double-failure keyring cleanup cases; opener allows only `id.twitch.tv` (about page links are plain text; wanted rule `https://github.com/maxysoft/streamlink-twitch-gui/*`).
+- Token in the page and the token in `settings.json.corrupt`: decided by the user at the start of phase 3 (see "Decisions").
+- Deferred LOW: no hourly token re-validation (2.x `validate-interval`); a logout while the startup restore reads the keyring deletes but does not revoke that token; hotkey tooltips are not reactive to user overrides; `zh-HK`/`zh-Hant` resolve to `zh-cn`; any Helix 401 deletes the token, also for a missing scope; double-failure keyring cleanup cases.
 - Not run in a real window: layout, themes, dialog focus, hotkeys and the read-error banner are checked only by svelte-check, unit tests and the build.
 
 ### Phase 3: routes (4-6 weeks)
@@ -238,6 +240,36 @@ Port in this order, each group with Vitest tests and a parity checklist against 
 2. Channel page and per-channel settings.
 3. Settings pages: gui, streaming (provider, player, quality), streams, chat, notification, languages, hotkeys, channels.
 4. Watching list, notifications and tray items, about, user pages.
+
+### Phase 3 results (2026-12-06)
+
+Version 3.0.0-alpha.4. Three Fable builders in parallel (lists, settings, services), then a fourth (channel and watching) on the merged tree. Each unit reviewed by Opus and Fable, one Opus arbiter round, two Astra security passes, Jev for severity and fix-now, one fix round by fresh Fable fixers; see `.audit/AUDIT.md` round 21. 223 Vitest tests (31 files), 108 Rust tests plus 7 tests of the patched notification plugin, svelte-check, clippy and fmt clean in Docker. Nothing ran in a real window yet.
+
+UI reference:
+
+- `src/lib/links.ts` and the opener scope in `src-tauri/capabilities/default.json` hold the same allowlist; change both together. `src/lib/ui/ExternalLink.svelte` renders other links as plain text.
+- `src/lib/twitch/client.ts`: all Helix endpoints; `paginate` stops after 10 pages. Any 401 still logs out, so a new endpoint must fit the scopes in `src/config/twitch.json`.
+- `src/lib/content/`: list items, `ContentList` with infinite scroll (`pager.ts` drops repeated ids), quick buttons, context menu. Route data comes from `load()` through `whenLoggedIn`, which returns `null` until the login is restored; the root layout re-runs all loads on every login change.
+- `src/lib/streaming/start.ts`: `startStream` and the other stream actions, used by the lists, the channel and watching pages, notifications and `--launch`. One process per channel; quality changes run one at a time.
+- `src/lib/settings/`: settings save on change. Launch settings go through `launch.svelte.ts`: one shared state replaced by the answer from Rust, risky fields one at a time, and a page with an unapplied risky value asks before leaving. The `advanced` flag reaches `launch.json` only from the toggle on the main page (and from the 2.x import in Rust).
+- `src/lib/notifications/`: 2.x polling rules (first poll silent, fail counts, intervals), tray items and click actions. On Linux the patched notification plugin escapes markup in the body when the notification server supports markup, or cannot tell; this is the second change in the patch.
+- `is_debug_build` command: the 2.x debug dialog shows only in debug builds, at most once a day.
+- CSP `style-src 'self'` blocks inline style attributes: style with classes only.
+- `scripts/tauri.sh` also runs the tests of the patched notification plugin.
+
+Parity gaps (deliberate):
+
+- Lists: language flags are text badges; fixed page sizes; the Twitch emotes button is gone (site not on the allowlist); streaming errors do not tell provider and version errors apart and have no Download button; search history shows dates; no 60 s refresh of stream data while watching; no return to the previous page after login.
+- Channel: description links are URLs only (no `@user` or reddit shortcuts); no link context menu; `/channel/<login>` redirects to `/channel/<id>`; links with an all-digit login open in the browser; teams on one page.
+- Settings: autosave instead of Apply and Discard; no file picker for executables; no row icons or language flags; one notification provider; the 2.x streams page is split into streams and lists; channels page without infinite scroll; hotkeys are recorded on keydown, Tab cannot be recorded, and conflicts get a new warning.
+- Services: the quit dialog has no "quit and keep streams" (the Rust exit stops all streams); tray Quit exits without a dialog; no taskbar badge on Windows; the version record lives in `localStorage`; the about page has no platform, architecture or build date, and its donation and chat links are plain text; a grouped notification lists names only; the new-release dialog is left to the phase 4 updater.
+
+Open items (LOW unless noted, details in `.audit/AUDIT.md`):
+
+- "Copy link" from the native context menu may fail on WebKitGTK, because it runs without a user gesture (MEDIUM, not verified). Test on all three systems; if it fails, use `tauri-plugin-clipboard-manager`.
+- The page owns window close: a hung page makes the close button do nothing (2.x was the same), and the close-to-tray decision is read from `isVisible()`.
+- The sign-in hint flashes while the startup login restore runs; infinite scroll stops loading by itself after 4 pages; team pages fetch live members in serial chunks; abort and quality-change timing gaps of milliseconds; search history is not deduplicated on load; more than 500 live followed streams can repeat notifications; the user's vodcast regexp runs on stream titles (own pattern, titles up to 140 characters).
+- Not run in a real window: every page, layout, themes, context menus, clipboard, notifications and their clicks, tray items, dialogs, hotkey recording.
 
 ### Phase 4: packaging and CI (1-2 weeks)
 
