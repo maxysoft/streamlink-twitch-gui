@@ -18,7 +18,9 @@
 		"build": "vite build",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"tauri": "tauri",
-		"test": "vitest run"
+		"test": "vitest run",
+		"e2e:build": "node e2e/build.mjs",
+		"e2e": "node --test e2e/smoke.test.mjs"
 	},
 	"dependencies": {
 		"@fontsource/roboto": "5.3.1",
