@@ -3,7 +3,7 @@
 - Date: 2026-11-30
 - Baseline: `35859bf3` (identical to `streamlink/streamlink-twitch-gui` master)
 - Fix commits (phase 0): 2b6197f7, 773b85ef, e194cdf6, c372b9a6
-- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 15, version 2.7.3.
+- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 17, version 3.0.0-alpha.0 on branch `tauri` (phase 0 of the Tauri migration). The NW.js app on master stays at 2.7.3.
 - Process: update check only, no code changed. Outdated check with `npm-check-updates` 17.1.14, CVE scan with `osv-scanner` v2.2.4, both in Docker.
 
 ## Findings
@@ -526,3 +526,86 @@ Open items: as in Round 14.
 - User decisions: OS webviews on Tauri 2 (Chromium on Linux and macOS only via the Tauri 3 alpha CEF runtime), one rewrite shipped as 3.0.0, automatic NW.js localStorage import, drop Growl and 32-bit Windows, add the auto-updater.
 
 Open items: as in Round 14.
+
+## Round 17 (2026-12-06): Tauri migration, phase 0
+
+- Scope: phase 0 of `TAURI_PLAN.md` on branch `tauri`. Baseline: `e1a7dbf1`. Version 3.0.0-alpha.0.
+- Commits: `b68ae686` (NW.js app moved to `legacy/`), `8b26796c` (Tauri 2 + SvelteKit 3 scaffold, Docker image `scripts/tauri.Dockerfile`, `scripts/tauri.sh`, CI `.github/workflows/tauri.yml`), `57e487ec` (docs), `580e0442` (spike page), `7eb61df7` (page fixes), `ca36f81d` (Rust spike commands), `91ee732b` (own login listener), `166d129b` (login page and handler fixes), `d188bdc3` (scan exceptions), `4cf206fb` (plan results). Merges: `b2772004`, `fc34e937`.
+- Process: 2 Opus builders (Rust, frontend) in worktrees, 1 Sonnet risk hunt. Reviews by Fable: 2 readers per unit for frontend and Rust, 1 for the login fix. 2 Fable arbiters, 1 Fable fixer. Jev 5 calls (r1 decisions, r2-r5 triage). Astra 3 calls: r1 decisions $0.036, Rust security pass $0.157, login-fix final look $0.102, total $0.295.
+- Decisions (r1): two builders (Jev 0.97), TypeScript 6.0.3 (0.97), version 3.0.0-alpha.0 (0.90), spike CI workflow (0.83). Two Jev answers had low confidence and went to Astra: updater deferred (Jev 0.68, Astra 0.80), NW.js CI jobs dropped from the branch (Jev 0.62, Astra 0.97).
+- Phase 0 check results: see `TAURI_PLAN.md`, "Phase 0 results". CORS passed on the server side. TypeScript 7 failed, so 6.0.3 is used. The oauth plugin failed review, so the app has its own listener. The desktop checks are pending.
+- Verification: `scripts/tauri.sh` is green on a tree equivalent to `4cf206fb` (svelte-check 0 errors and 0 warnings, fmt, clippy `-D warnings`, 13 cargo tests). `tauri build --debug --no-bundle` passes. Xvfb run of the integrated app: the page renders, all event listeners register, 0 panic lines. Windows-only code was never compiled. No desktop checks have run yet.
+
+Ids in this round carry the prefix `R17-`, because earlier rounds already use `A1`, `P1` and similar ids.
+
+Frontend unit (spike page):
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| R17-F1 | `src/lib/spike/Login.svelte:29` | MEDIUM | both Fable readers | fixed, `7eb61df7`: `cancel_login` was missing on the error paths. |
+| R17-F2 | `src/lib/spike/Launch.svelte:10` | MEDIUM | both Fable readers | fixed, `7eb61df7`: the id counter was reset on reload. |
+| R17-F3 | `src/lib/spike/Login.svelte:44` | LOW (arbiter) | both Fable readers | fixed, `91ee732b`: a wrong state cancelled the login. Rust now accepts only the expected state. |
+| R17-F4 | `src/lib/spike/Notification.svelte:10` | n/a | both Fable readers | rejected-noise: the claim was that `onAction` is mobile-only. Plugin 2.8.1 `desktop.rs:103-112` reports desktop clicks as `tap`. |
+| R17-F5 | `src/lib/spike/LegacyImport.svelte:33` | MEDIUM (arbiter) | both Fable readers | fixed, `7eb61df7`: imported values were rendered with only `access_token` masked. The page now shows only origin, key, length and top-level keys. |
+| R17-F6 | `src/lib/spike/Login.svelte:24` | LOW | both Fable readers | fixed, `7eb61df7`: a double click overwrote the state. |
+| R17-F7 | `src/lib/spike/Launch.svelte:37` | LOW | Fable reader 1 | deferred to phase 1: only the last id can be killed. |
+| R17-F8 | `src/lib/spike/commands.ts:20` | n/a | Fable reader 1 | rejected-noise (Jev real 0.14): curried `listen` wrapper. |
+| R17-F9 | `src-tauri/src/lib.rs` | MEDIUM for the product (arbiter; Astra HIGH) | Fable reader 2, Astra | deferred, phase 1 must-do: `launch_stream` takes any exec from the webview. |
+
+Rust unit (spike commands):
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| R17-L1 | `src-tauri/src/login.rs:26` | MEDIUM | both Fable readers, Astra | fixed, `91ee732b`: the `tauri-plugin-oauth` listener was one-shot, and any web page could stop it (`/exit`, forged `/cb`). The app now has its own loopback listener. |
+| R17-L2 | `src-tauri/src/login.rs:26` | MEDIUM | both Fable readers, Astra | fixed, `91ee732b`: the plugin listener had no read timeout, and one stalled connection blocked its single thread. |
+| R17-R5 | `src-tauri/src/stream.rs:167` | LOW (arbiter) | both Fable readers | deferred: no line length cap. |
+| R17-R6 | `src-tauri/src/stream.rs:121` | LOW | Fable reader 1 | deferred: the id is removed before `stream:exit`. |
+| R17-R7 | `src-tauri/src/stream.rs:187` | LOW | Fable reader 1 | deferred: bare `taskkill` in a tokio task. |
+| R17-R10 | `src-tauri/src/lib.rs:76` | LOW | Fable reader 1 | deferred: blocking import in an async command. |
+| R17-R11 | `src-tauri/src/lib.rs:167` | LOW | Fable reader 1 | deferred: on Linux the tray is created without a tray host. Same behaviour as the NW.js app. |
+| R17-R12 | `src-tauri/src/stream.rs:128` | LOW | Fable reader 2 | deferred: 500 ms output grace. |
+| R17-R13 | `src-tauri/src/stream.rs:206` | LOW | Fable reader 2 | deferred: the tests do not compile on Windows. |
+| R17-A1 | `src-tauri/capabilities/default.json` | n/a | Astra | rejected-noise (arbiter 0.85): separate webview for Twitch content. |
+| R17-A2 | `src-tauri/src/login.rs:22` | n/a | Astra | rejected: the claim was that a port takeover leaks the token. The page opens the browser only after `start_login` succeeds (`Login.svelte:29`). |
+| R17-A3 | `src-tauri/src/legacy.rs:40` | LOW | Astra | deferred: the temporary LevelDB copy survives a crash. |
+| R17-A4 | `src-tauri/src/legacy.rs:73` | LOW | Astra | deferred: auth is read from any origin. |
+| R17-A5 | `src-tauri/src/stream.rs:86` | n/a | Astra | rejected-noise: heuristic redaction. |
+| R17-A7 | `src-tauri/src/stream.rs:152` | LOW | Astra | deferred: `kill_all` sends SIGTERM only. |
+
+Login fix (`91ee732b`):
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| R17-P1 | `src-tauri/src/oauth-redirect.html:40` | MEDIUM | Fable, Astra | fixed, `166d129b`: a denial reloaded into the stopped listener, and the token stayed in the address bar until the XHR ended. |
+| R17-P2 | `src-tauri/src/oauth-redirect.html:39` | LOW | Fable | fixed, `166d129b`: a denial was shown as success. Jev did not settle the severity (0.38 / 0.45). It was not escalated: the fix-now answer was clear (0.71) and the label changes nothing. |
+| R17-P3 | `src-tauri/src/login.rs:158` | LOW | Fable | fixed, `166d129b`: the handler ran after its task was aborted. |
+| R17-P4 | `src-tauri/src/login.rs:90` | n/a | Fable, Astra | rejected: a restart within milliseconds of a cancel might find the port still bound. It did not reproduce on Linux (the break-proof passed with the retry disabled), so the retry was reverted (Jev keep 0.21). |
+| R17-AR1 | `src-tauri/src/oauth-redirect.html:36` | n/a | Astra | deferred (Jev real 0.38): the token is in the `/token` URL. |
+| R17-AR4 | `src-tauri/src/login.rs:124` | n/a | Astra | deferred: accept-and-drop at 32 connections. |
+| R17-AR5 | `src-tauri/src/login.rs:174` | n/a | Astra | rejected-noise: no Host check. |
+| R17-AR6 | `src-tauri/src/oauth-redirect.html:13` | n/a | Astra | rejected-noise: the noscript copy-token text is kept from the NW.js app. |
+
+#### Supply chain gaps (Round 17)
+
+Reported, not fixed:
+
+- The apt packages in `scripts/tauri.Dockerfile` are not version-pinned. The base image is pinned by digest.
+- `rusty-leveldb` pulls the unmaintained `fs2`.
+- The Windows NSIS and AppImage bundlers download tools at build time without pins (phase 4).
+
+#### Dependency scan (Round 17)
+
+- Tool: `osv-scanner` (image digest `sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde`) on `package-lock.json` and `src-tauri/Cargo.lock`, 2026-12-06.
+- Result: no vulnerabilities. 4 unmaintained-crate notices are accepted in `osv-scanner.toml` until 2027-03-31: RUSTSEC-2026-0543 (`chrono` 0.4.45, via `tauri-utils` > `serde_with`) and RUSTSEC-2026-0370, RUSTSEC-2026-0371, RUSTSEC-2026-0372 (`zvariant`, `zbus_names`, `zvariant_derive`, via `zbus` 5.19 from `tauri-plugin-notification` and `tauri-plugin-opener`).
+- The yarn-era exceptions were removed from the branch's `osv-scanner.toml`. Master keeps its own file.
+
+UI check: Xvfb run only (see Verification). No run on a real desktop.
+
+Open items: for the NW.js app on master, as in Round 14. For branch `tauri`:
+
+- Phase 0 desktop checks on Windows 11, macOS, and Linux with X11, Wayland and NVIDIA. The spike CI workflow builds the Windows and macOS artifacts on manual dispatch.
+- The updater check needs a test repo.
+- Confirm the Tauri identifier `io.github.maxysoft.streamlink-twitch-gui` before the first beta.
+- Token storage is undecided: store file or keyring.
+- Phase 1 carry-overs (deferred findings): R17-F9 (must-do), R17-F7, R17-R5, R17-R6, R17-R7, R17-R10, R17-R11, R17-R12, R17-R13, R17-A3, R17-A4, R17-A7, R17-AR1, R17-AR4.
+- The three supply chain gaps above.
