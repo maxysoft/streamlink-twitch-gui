@@ -10,6 +10,8 @@ import { channelPath, channelSettingsPath } from "./format";
 
 const warn = (e: unknown) => console.warn(`Stream menu: ${errorText(e)}`);
 
+let menu: Menu | undefined;
+
 export async function streamMenu(event: MouseEvent, stream: TwitchStream, gotos = true): Promise<void> {
 	event.preventDefault();
 	const login = stream.user_login;
@@ -34,8 +36,9 @@ export async function streamMenu(event: MouseEvent, stream: TwitchStream, gotos 
 		);
 	}
 	try {
-		// shortcut: the menu resource is never closed (an item handler may still run after popup resolves); close it once Tauri reports the menu as dismissed.
-		await (await Menu.new({ items })).popup();
+		await menu?.close().catch(warn);
+		menu = await Menu.new({ items });
+		await menu.popup();
 	} catch (e) {
 		warn(e);
 	}
