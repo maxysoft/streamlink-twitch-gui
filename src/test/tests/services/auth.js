@@ -45,8 +45,6 @@ module( "services/auth", function( hooks ) {
 		date: "2000-01-01T00:00:00Z"
 	};
 
-	const tick = () => new Promise( resolve => setTimeout( resolve, 0 ) );
-
 	class FakeInternalHttpServer extends EventEmitter {
 		setTimeout() {}
 
@@ -514,7 +512,7 @@ module( "services/auth", function( hooks ) {
 		assert.ok( this.httpServerStub.calledOnceWith( 65432 ), "Sets server port" );
 		assert.ok( AuthService.server, "Has an HttpServer reference" );
 		assert.notOk( this.openBrowserStub.called, "Doesn't open browser before listening" );
-		await tick();
+		await AuthService.server.listening;
 		assert.ok( this.openBrowserStub.calledOnce, "Opens browser when signing in" );
 
 		const res = await this.httpServerEmitRequest(
@@ -553,7 +551,7 @@ module( "services/auth", function( hooks ) {
 		);
 		assert.ok( this.httpServerStub.calledOnceWith( 65432 ), "Sets server port" );
 		assert.ok( AuthService.server, "Has an HttpServer reference" );
-		await tick();
+		await AuthService.server.listening;
 		assert.propEqual(
 			this.openBrowserStub.args,
 			[[
