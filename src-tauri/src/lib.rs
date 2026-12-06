@@ -1,10 +1,11 @@
+pub mod launch;
 mod legacy;
 mod login;
 mod stream;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -12,7 +13,6 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 
 use legacy::LegacyData;
 use login::Login;
-use stream::{Event, Streams};
 
 #[derive(Default)]
 struct Tray {
@@ -22,35 +22,6 @@ struct Tray {
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-#[tauri::command]
-async fn launch_stream(
-    app: AppHandle,
-    streams: State<'_, Streams>,
-    id: u32,
-    exec: String,
-    args: Vec<String>,
-) -> Result<(), String> {
-    streams.launch(
-        id,
-        &exec,
-        &args,
-        Arc::new(move |event| {
-            let name = match &event {
-                Event::Output { .. } => "stream:output",
-                Event::Exit { .. } => "stream:exit",
-            };
-            if let Err(e) = app.emit(name, event) {
-                log::error!("Cannot emit {name}: {e}");
-            }
-        }),
-    )
-}
-
-#[tauri::command]
-fn kill_stream(streams: State<'_, Streams>, id: u32) -> Result<(), String> {
-    streams.kill(id)
 }
 
 #[tauri::command]
@@ -148,15 +119,21 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_log::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_window_state::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
-        .manage(Streams::default())
+        .manage(launch::Launch::default())
         .manage(Login::default())
         .manage(Tray::default())
         .invoke_handler(tauri::generate_handler![
-            launch_stream,
-            kill_stream,
+            launch::launch_settings_get,
+            launch::launch_settings_set,
+            launch::launch_settings_set_risky,
+            launch::launch_stream,
+            launch::kill_stream,
+            launch::launch_chat,
+            launch::launch_setup_check,
             start_login,
             cancel_login,
             import_legacy_data,
@@ -184,7 +161,7 @@ pub fn run() {
         .expect("error while building the application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                app.state::<Streams>().kill_all();
+                app.state::<launch::Launch>().shutdown();
             }
         });
 }

@@ -1,11 +1,22 @@
 #!/bin/sh
 case "$1" in
 	sleep) exec sleep 30 ;;
+	stubborn) trap '' TERM; echo stubborn; exec sleep 30 ;;
 	orphan) sleep 5 & echo started; exit 0 ;;
+	player) sleep 30 & echo "player $!"; wait; exit 0 ;;
+	early-error) echo "something failed" >&2; exec sleep 30 ;;
+	no-streams) echo "error: No streams found on this URL: twitch.tv/foo"; exec sleep 30 ;;
+	flood) i=0; while [ $i -lt 300 ]; do echo "line $i"; i=$((i + 1)); done; exit 0 ;;
+	version) echo "streamlink $FAKE_VERSION"; exit 0 ;;
+	version-noise) printf '/foo/bar.py:1: DeprecationWarning: baz\n  import qux\n' >&2; printf 'streamlink 8.0.0\n\n'; exit 0 ;;
+	version-old) echo "streamlink 0.1.0" >&2; exit 0 ;;
+	version-invalid) echo foo; sleep 0.1; echo bar >&2; exit 0 ;;
+	version-fail) exit 1 ;;
+	args) for arg in "$@"; do printf '%s\n' "$arg"; done; exit 0 ;;
 esac
 echo "[cli][info] Found matching plugin twitch for URL twitch.tv/foo"
-echo "error: first" >&2
-echo "[cli][info] Starting player: mpv"
-printf 'error: second\r\n' >&2
+printf '[cli][info] Starting player: mpv\r\n'
+sleep 0.2
+echo "player output" >&2
 printf 'partial'
 exit "$1"
