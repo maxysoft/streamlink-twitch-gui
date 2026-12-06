@@ -51,6 +51,11 @@ async function startLogin() {
 	return commands.startLogin.mock.lastCall![0];
 }
 
+const deferred = <T>() => {
+	let resolve!: (value: T) => void;
+	const promise = new Promise<T>((r) => (resolve = r));
+	return { promise, resolve };
+};
 const settled = () => vi.waitFor(() => expect(auth.auth.status).not.toBe("pending"));
 
 beforeEach(async () => {
@@ -123,6 +128,19 @@ describe("login", () => {
 		expect(auth.auth).toEqual({ status: "loggedOut", user: null, error: null });
 	});
 
+	it("does not open the browser when the login is cancelled while the login server starts", async () => {
+		await setup();
+		const starting = deferred<void>();
+		commands.startLogin.mockReturnValueOnce(starting.promise);
+		const pending = auth.login();
+		await auth.cancelLogin();
+		starting.resolve();
+		await pending;
+		expect(mocks.openUrl).not.toHaveBeenCalled();
+		expect(commands.cancelLogin).toHaveBeenCalledTimes(2);
+		expect(auth.auth).toEqual({ status: "loggedOut", user: null, error: null });
+	});
+
 	it("rejects a token of another application or with missing scopes, and stores nothing", async () => {
 		await setup();
 		for (const invalid of [
@@ -171,6 +189,34 @@ describe("session", () => {
 		await auth.restoreSession();
 		expect(mocks.validateToken).toHaveBeenLastCalledWith("keyringtoken");
 		expect(auth.auth.status).toBe("loggedIn");
+	});
+
+	it("stays logged out with nothing stored after a logout or a cancel during the validation", async () => {
+		await setup(file("file", "filetoken"));
+		const validating = deferred<typeof validation>();
+		mocks.validateToken.mockReturnValueOnce(validating.promise);
+		const restoring = auth.restoreSession();
+		expect(auth.auth.status).toBe("pending");
+		await auth.logout();
+		validating.resolve(validation);
+		await restoring;
+		expect(auth.auth).toEqual({ status: "loggedOut", user: null, error: null });
+		expect(state.stored.auth.token).toBeNull();
+		expect(savedAuth()).toEqual({ storage: "file", token: null });
+		expect(mocks.getUsersById).not.toHaveBeenCalled();
+		await expect(client.helix("users")).rejects.toMatchObject({ message: "not logged in" });
+
+		commands.settingsSave.mockClear();
+		const fetching = deferred<(typeof user)[]>();
+		mocks.getUsersById.mockReturnValueOnce(fetching.promise);
+		redirect({ url: `http://localhost:65432/token?access_token=newtoken&state=${await startLogin()}` });
+		await vi.waitFor(() => expect(mocks.getUsersById).toHaveBeenCalled());
+		await auth.cancelLogin();
+		fetching.resolve([user]);
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		expect(auth.auth).toEqual({ status: "loggedOut", user: null, error: null });
+		expect(commands.settingsSave).not.toHaveBeenCalled();
+		await expect(client.helix("users")).rejects.toMatchObject({ message: "not logged in" });
 	});
 
 	it("deletes a rejected token, keeps it on a network error, unless it was just imported", async () => {
@@ -235,7 +281,25 @@ describe("session", () => {
 		expect(state.stored.auth).toEqual({ storage: "keyring", token: null });
 		expect(commands.tokenKeyringDelete).not.toHaveBeenCalled();
 
+		commands.tokenKeyringGet.mockResolvedValue("filetoken");
 		await auth.setTokenStorage("file");
+		expect(savedAuth()).toEqual({ storage: "file", token: "filetoken" });
+		expect(commands.tokenKeyringDelete).toHaveBeenCalledTimes(1);
+	});
+
+	it("moves the stored token while logged out", async () => {
+		await setup(file("file", "filetoken"));
+		await auth.setTokenStorage("keyring");
+		expect(commands.tokenKeyringSet).toHaveBeenCalledWith("filetoken");
+		expect(savedAuth()).toEqual({ storage: "keyring", token: null });
+	});
+
+	it("runs overlapping token storage changes in order", async () => {
+		await setup(file("file", "filetoken"));
+		await auth.restoreSession();
+		commands.tokenKeyringGet.mockResolvedValue("filetoken");
+		await Promise.all([auth.setTokenStorage("keyring"), auth.setTokenStorage("file")]);
+		expect(commands.settingsSave).toHaveBeenCalledTimes(2);
 		expect(savedAuth()).toEqual({ storage: "file", token: "filetoken" });
 		expect(commands.tokenKeyringDelete).toHaveBeenCalledTimes(1);
 	});

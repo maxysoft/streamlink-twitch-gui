@@ -24,6 +24,14 @@ export const auth: {
 
 let expected: string | null = null;
 let token: string | null = null;
+let epoch = 0;
+let credentials: Promise<unknown> = Promise.resolve();
+
+function serial<T>(operation: () => Promise<T>): Promise<T> {
+	const run = credentials.then(operation);
+	credentials = run.catch(() => {});
+	return run;
+}
 
 export const tokenStorage = (): TokenStorage => stored.auth.storage;
 
@@ -43,38 +51,42 @@ function loggedOut(error: string | null) {
 	Object.assign(auth, { status: "loggedOut", user: null, error });
 }
 
-async function writeToken(value: string | null) {
-	if (stored.auth.storage === "keyring") {
-		await (value === null ? tokenKeyringDelete() : tokenKeyringSet(value));
-	} else {
-		stored.auth.token = value;
-		await saveSettings();
-	}
-}
+const writeToken = (value: string) =>
+	serial(async () => {
+		if (stored.auth.storage === "keyring") {
+			await tokenKeyringSet(value);
+		} else {
+			stored.auth.token = value;
+			await saveSettings();
+		}
+	});
 
-async function forget() {
-	stored.auth.token = null;
-	const results = await Promise.allSettled([saveSettings(), tokenKeyringDelete()]);
-	for (const result of results) {
-		if (result.status === "rejected") console.warn(`Cannot delete the stored login: ${errorText(result.reason)}`);
-	}
-}
+const forget = () =>
+	serial(async () => {
+		stored.auth.token = null;
+		const results = await Promise.allSettled([saveSettings(), tokenKeyringDelete()]);
+		for (const result of results) {
+			if (result.status === "rejected") console.warn(`Cannot delete the stored login: ${errorText(result.reason)}`);
+		}
+	});
 
-async function open(value: string): Promise<void> {
+async function open(value: string, started: number): Promise<boolean> {
 	const validation = await validateToken(value);
+	if (epoch !== started) return false;
 	if (validation.client_id !== oauth["client-id"] || !oauth.scope.every((scope) => validation.scopes?.includes(scope))) {
 		throw new TwitchError(401, "the login belongs to another application or lacks permissions");
 	}
 	token = value;
 	setToken(value);
 	const [user] = await getUsersById([validation.user_id]);
-	if (token !== value) return;
+	if (epoch !== started) return false;
 	if (!user) throw new TwitchError(404, "the Twitch user was not found");
 	Object.assign(auth, {
 		status: "loggedIn",
 		user: { id: user.id, login: user.login, displayName: user.display_name },
 		error: null,
 	});
+	return true;
 }
 
 async function onRedirect({ url }: LoginRedirect) {
@@ -94,10 +106,11 @@ async function onRedirect({ url }: LoginRedirect) {
 		const reason = params.get("error_description") ?? params.get("error") ?? "no access token";
 		return loggedOut(reason.slice(0, 200));
 	}
+	const started = epoch;
 	try {
-		await open(received);
-		if (token === received) await writeToken(received);
+		if (await open(received, started)) await writeToken(received);
 	} catch (e) {
+		if (epoch !== started) return;
 		loggedOut(errorText(e));
 		await forget();
 	}
@@ -105,12 +118,17 @@ async function onRedirect({ url }: LoginRedirect) {
 
 export async function login(): Promise<void> {
 	if (auth.status === "pending") return;
+	epoch++;
 	loggedOut(null);
 	const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 	expected = state;
 	auth.status = "pending";
 	try {
 		await startLogin(state);
+		if (expected !== state) {
+			if (expected === null) await cancelLoginServer().catch(() => {});
+			return;
+		}
 		await openUrl(authorizeUrl(state));
 	} catch (e) {
 		if (expected !== state) return;
@@ -121,7 +139,8 @@ export async function login(): Promise<void> {
 }
 
 export async function cancelLogin(): Promise<void> {
-	if (expected === null) return;
+	if (auth.status !== "pending") return;
+	epoch++;
 	expected = null;
 	loggedOut(null);
 	await cancelLoginServer().catch(() => {});
@@ -129,29 +148,34 @@ export async function cancelLogin(): Promise<void> {
 
 export async function logout(): Promise<void> {
 	const old = token;
+	epoch++;
 	await cancelLogin();
 	loggedOut(null);
 	await forget();
 	if (old !== null) await revokeToken(old).catch((e) => console.warn(`Cannot revoke the login: ${errorText(e)}`));
 }
 
-export async function setTokenStorage(storage: TokenStorage): Promise<void> {
-	const old = stored.auth.storage;
-	if (storage === old) return;
-	if (storage === "keyring" && token !== null) await tokenKeyringSet(token);
-	stored.auth = { storage, token: storage === "file" ? token : null };
-	try {
-		await saveSettings();
-	} catch (e) {
-		stored.auth = { storage: old, token: old === "file" ? token : null };
-		if (storage === "keyring") await tokenKeyringDelete().catch(() => {});
-		throw e;
-	}
-	if (storage === "file") await tokenKeyringDelete();
+export function setTokenStorage(storage: TokenStorage): Promise<void> {
+	return serial(async () => {
+		const old = stored.auth.storage;
+		if (storage === old) return;
+		const current = old === "keyring" ? await tokenKeyringGet() : stored.auth.token;
+		if (storage === "keyring" && current !== null) await tokenKeyringSet(current);
+		stored.auth = { storage, token: storage === "file" ? current : null };
+		try {
+			await saveSettings();
+		} catch (e) {
+			stored.auth = { storage: old, token: old === "file" ? current : null };
+			if (storage === "keyring") await tokenKeyringDelete().catch(() => {});
+			throw e;
+		}
+		if (storage === "file") await tokenKeyringDelete();
+	});
 }
 
 export async function initAuth(): Promise<void> {
 	setUnauthorizedHandler(() => {
+		epoch++;
 		loggedOut("the login has expired");
 		void forget();
 	});
@@ -161,16 +185,22 @@ export async function initAuth(): Promise<void> {
 }
 
 export async function restoreSession(strict = false): Promise<void> {
+	if (auth.status === "pending") return;
+	const started = epoch;
+	auth.status = "pending";
 	try {
 		const saved = stored.auth.storage === "keyring" ? await tokenKeyringGet() : stored.auth.token;
-		if (!isToken(saved)) return;
+		if (epoch !== started) return;
+		if (!isToken(saved)) return loggedOut(null);
 		try {
-			await open(saved);
+			await open(saved, started);
 		} catch (e) {
+			if (epoch !== started) return;
 			loggedOut(errorText(e));
 			if (strict || (e instanceof TwitchError && e.status === 401)) await forget();
 		}
 	} catch (e) {
+		if (epoch !== started) return;
 		loggedOut(errorText(e));
 	}
 }
