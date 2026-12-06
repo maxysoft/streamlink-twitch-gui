@@ -3,7 +3,7 @@
 	"urls": {
 		"homepage": "https://github.com/maxysoft/streamlink-twitch-gui",
 		"release": "https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v{version}",
-		"changelog": "https://github.com/maxysoft/streamlink-twitch-gui/blob/master/CHANGELOG.md",
+		"changelog": "https://github.com/maxysoft/streamlink-twitch-gui/releases",
 		"wiki": "https://github.com/streamlink/streamlink-twitch-gui/wiki",
 		"bugs": "https://github.com/maxysoft/streamlink-twitch-gui/issues",
 		"chat": "https://gitter.im/streamlink/streamlink-twitch-gui",
