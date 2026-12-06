@@ -137,7 +137,7 @@ export function createHotkeys(config: HotkeysConfig) {
 }
 
 export function formatHotkey(
-	hotkey: Hotkey,
+	hotkey: HotkeyLike,
 	translate: (key: string) => string,
 	layoutMap?: { get(code: string): string | undefined } | null,
 ): string {

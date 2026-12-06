@@ -1,6 +1,6 @@
 import config from "../../config/hotkeys.json";
 import { t } from "../i18n/index.svelte";
-import { createHotkeys, formatHotkey } from "./hotkeys";
+import { createHotkeys, formatHotkey, type HotkeyLike } from "./hotkeys";
 
 type LayoutMap = { get(code: string): string | undefined };
 
@@ -17,3 +17,5 @@ export function hotkeyTitle(namespace: string, action: string, title: string): s
 	const hotkey = hotkeys.get(namespace, action);
 	return hotkey ? `[${formatHotkey(hotkey, t, layoutMap)}] ${title}` : title;
 }
+
+export const hotkeyText = (hotkey: HotkeyLike): string => formatHotkey(hotkey, t, layoutMap);
