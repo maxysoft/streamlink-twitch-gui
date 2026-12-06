@@ -1,0 +1,177 @@
+# Migration plan: NW.js to Tauri 2
+
+Status 2026-12-06. Baseline `7bea74ba`, version 2.7.3, NW.js 0.121.0, Ember 3.7.1. Target release: **3.0.0** (major: new settings storage, dropped build targets and providers).
+
+## Decisions
+
+| Topic | Decision | Decided by |
+|---|---|---|
+| Web engine | OS webviews on Tauri 2 (WebView2 on Windows, WebKit on macOS, WebKitGTK on Linux) | user |
+| Delivery | One rewrite on a branch, shipped once at feature parity | user (Astra single rewrite 0.90; Jev leaned two-step 0.66 with low confidence) |
+| Existing user data | Automatic import of the NW.js localStorage on first start | user |
+| Scope | Drop Growl, drop 32-bit Windows, add the Tauri auto-updater. Portable archives stay. | user |
+| UI framework | Svelte 5 + SvelteKit (static SPA) + TypeScript | Jev 0.81 (Ember 7 0.17) |
+| System code | Typed Rust commands; the webview gets no generic spawn, fs or shell access | Jev 1.0 |
+| Settings storage | JSON file through `tauri-plugin-store` | Jev 1.0 |
+| Notifications | Official notification plugin, click through `onAction` | Jev 1.0 |
+| Twitch login | Implicit grant on `http://localhost:65432/redirect` (unchanged), served by `tauri-plugin-oauth` | Jev 0.80 |
+| Styles | Plain modern CSS, component-scoped. Less and Bootstrap 3 go. | Jev 0.95 |
+| Package manager | npm | Jev 0.54, Astra 0.74 |
+| End-to-end tests | Small `tauri-driver` + WebdriverIO smoke suite (Linux, Windows) | Astra 0.85, Jev 0.56 |
+
+## Can the app keep Chromium?
+
+- **Windows:** yes, without extra work. WebView2 is Chromium (Edge), updated by Microsoft and preinstalled on Windows 10 (April 2018 or newer) and 11.
+- **Linux and macOS:** only through the CEF runtime, which exists only in Tauri 3 (`3.0.0-alpha.6`, `tauri-runtime-cef` `3.0.0-alpha.7`, Nov 2026). It is alpha, its APIs still change, it makes each download several hundred MB larger, and it has an open Linux keyboard-focus bug (tauri#16351). That removes Tauri's size advantage, so if Chromium everywhere were required, Electron would be the mature choice.
+- **Chosen:** OS webviews now. The app stays runtime-neutral: no WebKit-only or Chromium-only APIs, no direct `wry` use. Then it can switch to CEF later by adding one dependency, once Tauri 3 is stable.
+- **Trigger to re-check CEF:** Tauri 3 stable, or a WebKitGTK issue that blocks Linux users and has no workaround.
+
+Known WebKitGTK problems to test in phase 0: blank window on NVIDIA and under Xvfb (`WEBKIT_DISABLE_COMPOSITING_MODE=1` workaround, tauri#15936), touchpad scrolling 2-3x slower (wry#1948), blur on Wayland resize (wry#1727). The app plays no video in the webview, so codec gaps do not matter.
+
+## Target stack
+
+Versions are the latest stable on 2026-12-06. Pin exact versions at the start of phase 0 and update them in a separate commit before release.
+
+| Part | Choice |
+|---|---|
+| Shell | `tauri` 2.13.0, `@tauri-apps/api` and `@tauri-apps/cli` 2.13.0. Rust MSRV 1.92, built with stable Rust 1.100. |
+| Tauri plugins | `single-instance` 2.5.5, `window-state` 2.5.1, `log` 2.10.2, `store` 2.5.1, `opener` 2.7.3, `clipboard-manager` 2.5.0, `dialog` 2.9.0, `notification` 2.8.1, `updater` 2.14.1, `process` 2.4.0 (relaunch after update). Community: `tauri-plugin-oauth` 2.1.0. Tray and menus come from Tauri core (`tray-icon` feature). |
+| Not used | `shell` and `fs` plugins (too broad for a webview that renders Twitch content), `http` plugin (only as a fallback if a Twitch endpoint blocks CORS, see phase 0). |
+| Rust crates | `tokio` (through Tauri) for processes, `serde`, `clap` for the command line, `which` for PATH lookup, a pure-Rust LevelDB reader for the data import (`rusty-leveldb`; check maintenance in phase 0). |
+| UI | Svelte 5.60, SvelteKit 3.5 with `adapter-static` 4.0 (SPA fallback, `ssr = false`), Vite 8.4, TypeScript. Use the newest TypeScript that `svelte-check` supports: 7.0 if it works, otherwise the last 6.x. |
+| i18n | `intl-messageformat` (FormatJS, the library inside ember-intl), so all 10 locales and their ICU messages are kept. The YAML files are converted once to JSON. |
+| Assets | `flag-icons` stays. Font Awesome 4.7 font is replaced by current Font Awesome Free SVG icons, imported per icon. `roboto-fontface` 0.10 is replaced by `@fontsource/roboto`. |
+| Tests | `cargo test` for Rust, Vitest for UI logic and components, WebdriverIO + `tauri-driver` smoke tests. |
+| Lint | ESLint 9 flat config with `typescript-eslint` and `eslint-plugin-svelte`, `cargo clippy`, `cargo fmt --check`. |
+
+Removed completely: `ember-source`, `ember-data`, `ember-data-model-fragments`, the forked `ember-localstorage-adapter`, `ember-intl`, `ember-fetch`, `ember-inflector`, `ember-qunit`, `@ember/test-helpers`, `bootstrap`, `font-awesome`, `roboto-fontface`, `growly`, `snoretoast`, `minimist`, Grunt and all its plugins, webpack and all loaders, Babel 7 and the Babel 6 plugins, `inject-loader`, `chrome-remote-interface`, the `nw-builder` fork, Less, Yarn classic and the 48 `resolutions`.
+
+## Architecture
+
+### Repository layout on the `tauri` branch
+
+- `src/` SvelteKit app, `src-tauri/` Rust crate, `static/` icons and fonts. These are Tauri's default paths.
+- `legacy/` holds the old NW.js app (moved with `git mv` in the first branch commit) as the reference while porting. It is deleted in the cutover commit. `master` keeps the NW.js app for 2.7.x patch releases until 3.0.0 ships.
+- Version: `package.json` is the single source. `tauri.conf.json` reads it (`"version": "../package.json"`). `scripts/check-version.sh` also compares `src-tauri/Cargo.toml` and `CHANGELOG.md`, and warns on mismatch.
+
+### Rust commands (the only bridge to the system)
+
+| Command / event | Replaces | Notes |
+|---|---|---|
+| `resolve_provider(settings) -> ResolvedExec` | `services/streaming/provider/resolve.js`, `find-pythonscript-interpreter.js`, `utils/node/fs/which*.js` | PATH lookup, platform defaults from `src/config/streaming.json`, shebang and bash wrapper parsing, Python interpreter search. |
+| `resolve_player(settings) -> ResolvedExec` | `services/streaming/player/resolve.js` | Same lookup rules, `src/config/players.json`. |
+| `launch_stream(id, exec, args) -> ()`, events `stream:output`, `stream:exit` | `services/streaming/launch/*`, `spawn.js` | `tokio::process`, stdout and stderr streamed line by line, exit code and signal. Arguments are built in TypeScript (port of `provider/parameters.js`) and passed as an array, never through a shell. Redaction of the auth token in logs stays. |
+| `kill_stream(id)` | `child.kill()` | Kills the process. |
+| `launch_chat(exec, args)` | `services/chat/launch.js` | Detached, `stdio` ignored. Argument building per provider stays in TypeScript. |
+| `download_icon(url) -> path`, `clear_icons()` | `services/notification/icons.js`, `utils/node/fs/download.js`, `clearfolder.js` | Allowed hosts only (Twitch image CDN). Cache in the app cache dir. |
+| `start_login() -> token`, `cancel_login()` | `utils/node/http/HttpServer.js`, auth service server part | `tauri-plugin-oauth` on port 65432 with the existing `oauth-redirect.html`. The `state` check stays, generated with Web Crypto. |
+| `import_legacy_data() -> Option<LegacyData>` | none (new) | See "User data import". |
+| event `cli:args` | `App.on("open")`, `nwjs/argv.js` | `single-instance` forwards the second instance's argv. `clap` parses both launches with the same flags (`--tray`, `--min`, `--max`, `--reset-window`, `--loglevel`, `--theme`, `--launch`, `--goto`). `--versioncheck` and `--logfile` go away (the updater and log plugin replace them). |
+
+Window, tray and menus are handled in Rust at startup plus the JS window API:
+
+- `decorations: false`, `visible: false` until the first render (or never with `--tray`), min size 960x540, custom title bar with `data-tauri-drag-region`.
+- `window-state` replaces the custom position, size and multi-screen code (`init/instance-initializers/nwjs/window.js`, `nwjs/Window/reset.js`, `nwjs/Screen.js`). Phase 0 checks that it moves an off-screen window back to a visible monitor. If not, keep the `isWindowOnScreen` check using `availableMonitors()`.
+- Tray: show/hide toggle, quit, and the dynamic notification items. The taskbar/tray/both setting maps to `setSkipTaskbar` and close-to-tray.
+- Context menus (copy, copy link, open link) use the Tauri `Menu` JS API with `popup()`.
+- The macOS menu bar keeps "Preferences" and "Refresh".
+
+### Capabilities and CSP
+
+- One capability for the main window: the commands above, `core:window` and `core:tray` subsets, and only the plugin permissions that are used. No shell, fs or http permissions.
+- CSP: `connect-src` for `api.twitch.tv` and `id.twitch.tv`, `img-src` for the Twitch image CDN, no `unsafe-inline` scripts. All links to external sites go through `opener`.
+
+### UI
+
+- One SvelteKit route per current route (38 routes in 13 groups: about, application, channel, error, games, index, loading, search, settings, streams, team, user, watching).
+- `src/lib/twitch/`: a typed Helix client in place of ember-data's 18 models, 17 adapters and 21 serializers: `fetch` with `Client-ID` and `Bearer`, a 10 s timeout, `cache: "no-cache"`, batching of at most 100 ids per request. Plain objects, no model layer.
+- `src/lib/settings/`: one typed settings object with defaults, saved through `tauri-plugin-store`. Model fragments become nested objects.
+- `src/lib/i18n/`: locale JSON, `intl-messageformat`, the same keys as today.
+- Themes from `src/config/themes.json` become CSS custom properties.
+- Hotkeys stay in-app (no global shortcuts were used). `navigator.keyboard.getLayoutMap()` does not exist in WebKit, so fall back to `event.key` when it is missing.
+- Notifications: one provider (the plugin). The three click actions (none, followed list, stream) keep working through `onAction` with action id `tap`. The snoretoast, Growl, Win7 "rich" and `chrome.notifications` providers are deleted.
+- Version check: the updater replaces the GitHub releases query and the `versioncheck` model. Portable builds cannot self-update, so they only show the notice with a link to the release page.
+
+## User data import
+
+Today all settings and the Twitch token are in NW.js's Chromium localStorage: keys `auth`, `channelsettings`, `search`, `settings`, `versioncheck`, `window`, plus the old single key `app`.
+
+1. On first start (no store file yet), `import_legacy_data` looks for the NW.js profile. Paths are checked on real 2.7.x installs in phase 0: expected `~/.config/streamlink-twitch-gui` (Linux), `%LOCALAPPDATA%\streamlink-twitch-gui\User Data` (Windows), `~/Library/Application Support/streamlink-twitch-gui` (macOS), each with `Default/Local Storage/leveldb`.
+2. It copies the LevelDB directory to a temporary dir and reads only the copy. The NW.js profile is never changed, so the old version still works.
+3. It reads the keys of the app origin and decodes the values (prefix byte `0` = UTF-16LE, `1` = Latin-1), then returns the raw JSON strings.
+4. TypeScript runs the existing migrations (ported from `init/initializers/localstorage/namespaces.js` and `settings.js`), maps them to the new settings schema, writes the store and sets `importedFrom: "nwjs-<version>"`. The `window` namespace is dropped (`window-state` starts fresh).
+5. The token is kept only if `id.twitch.tv/oauth2/validate` accepts it. Otherwise the user signs in again.
+6. Any read error is logged and leads to a fresh start, never to a crash.
+
+Test with a LevelDB fixture taken from a real 2.7.3 profile (with a fake token), plus a profile from an older 2.x version.
+
+## Phases
+
+Rough effort for one developer: 10-16 weeks.
+
+### Phase 0: spike and go/no-go (1-2 weeks)
+
+On the `tauri` branch, scaffold with `create-tauri-app` 4.7.5 (Svelte, TypeScript), switch to SvelteKit, and add a Docker image for the Linux build and tests (Rust, Node 26, `libwebkit2gtk-4.1-dev`, Xvfb, `tauri-driver`, `WebKitWebDriver`, all pinned). Prove each item on real desktops. If an item fails, record a fallback:
+
+| Check | Fallback |
+|---|---|
+| Frameless window: drag, resize, maximize on Windows 11, macOS, Linux X11 and Wayland, NVIDIA included | macOS: native traffic lights through `titleBarStyle: "Overlay"` |
+| Tray, close-to-tray, skip-taskbar on all three OSes | none needed on Windows and macOS. Linux tray depends on the desktop's StatusNotifier support, the same as today. |
+| Notification click opens the stream on all three OSes (plugin 2.8.1) | Own Rust code on `notify-rust`, Linux only if needed |
+| Login: implicit grant through `tauri-plugin-oauth` on port 65432, token from the URL fragment | Own small redirect handler on a tokio `TcpListener` |
+| CORS from `tauri://localhost` and `http://tauri.localhost` for Helix, `oauth2/validate`, `oauth2/revoke` | `http` plugin with scope limited to the failing host |
+| `launch_stream` with a real Streamlink and player, output events, kill | none |
+| LevelDB import from real NW.js profiles on all three OSes | Bridge release (2.8.x writes an export file) |
+| `window-state` restores onto a visible monitor after the monitor is unplugged | Keep the on-screen check |
+| Updater end-to-end with a test release on a test repo | none, required |
+| `svelte-check` with TypeScript 7 | TypeScript 6.x |
+
+### Phase 1: Rust backend (2-3 weeks)
+
+- All commands and events from the table above, `clap` CLI, single instance, tray, window, log plugin (log dir from Tauri), import module.
+- Port the logic covered by the current Node-mocking tests to `cargo test`: provider and player resolution, Python-script interpreter search, launch error parsing (`launch/parse-error.js`), process lifecycle, import decoding.
+- A fake Streamlink executable as a test fixture: prints known output and exits with a chosen code.
+
+### Phase 2: UI foundation (1-2 weeks)
+
+- App shell: title bar, navigation, modals, themes, i18n, settings store and schema, Twitch client, login and logout, hotkey service, `cli:args` handling (`--goto`, `--launch`).
+- Vitest for the Twitch client, settings migrations, `provider/parameters.js` port and chat argument builders.
+
+### Phase 3: routes (4-6 weeks)
+
+Port in this order, each group with Vitest tests and a parity checklist against `legacy/`:
+
+1. Lists: index/featured, streams, games, channels, search, followed, team.
+2. Channel page and per-channel settings.
+3. Settings pages: gui, streaming (provider, player, quality), streams, chat, notification, languages, hotkeys, channels.
+4. Watching list, notifications and tray items, about, user pages.
+
+### Phase 4: packaging and CI (1-2 weeks)
+
+- Artifacts: Windows x64 NSIS installer and portable `.zip`; Linux x86_64 AppImage and `.tar.gz`; macOS universal (arm64 + x64) `.dmg` and `.app.tar.gz`. The current macOS build is x64 only, so Apple Silicon users get a native build for the first time.
+- Updater: signing key made with `tauri signer generate`, private key and password as CI secrets, public key in `tauri.conf.json`. Endpoint: `latest.json` on the latest GitHub release, built by the release job. Supported for the NSIS installer, AppImage and macOS `.app`.
+- CI: test job (lint, `cargo test`, `cargo clippy`, Vitest, `svelte-check`, e2e on Linux with Xvfb and on Windows). Release job on tags as a native runner matrix (`windows-latest`, `ubuntu-22.04` for an older glibc, `macos-latest`). Every action pinned by commit SHA. NSIS through Wine on Ubuntu goes away.
+- Supply chain: weekly scheduled `osv-scanner` on `package-lock.json` and `Cargo.lock`, plus `cargo audit`.
+- E2E smoke suite: start the app, open the streams list from a mocked Twitch fixture, launch the fake Streamlink executable from the UI, and check that its output reaches the page.
+
+### Phase 5: cutover (1 week)
+
+- Betas `3.0.0-beta.N` from the branch, manual test matrix on Windows 10 and 11, macOS (arm64 and x64), Ubuntu LTS, Fedora, X11 and Wayland, NVIDIA and Intel/AMD.
+- Delete `legacy/`, Grunt, webpack, `build/` NW.js resources, the NSIS script and the AppImage build env. Update README, CONTRIBUTING, CHANGELOG `3.0.0`, and merge to `master`.
+
+## Risks
+
+| Risk | Effect | Mitigation |
+|---|---|---|
+| WebKitGTK rendering or performance on Linux | Blank window, slow scrolling | Phase 0 tests on NVIDIA and Wayland. Compositing workaround. Re-check CEF when Tauri 3 is stable. |
+| Ember behaviour lost in the rewrite | Regressions in edge cases | Port route by route against `legacy/`, port test cases first, beta releases |
+| Updater signing key lost | Existing installs can never update again | Keep a second offline copy of the key and password |
+| No code signing | Gatekeeper and SmartScreen warnings (as today) | Ad-hoc signing on macOS. Real certificates are a separate decision. |
+| Twitch changes CORS for an endpoint | Login check or API calls fail | `http` plugin fallback, limited to that host |
+| `tauri-plugin-oauth` is community-maintained | Unmaintained plugin | It is small. The fallback is about 60 lines of Rust. |
+
+## Not decided yet
+
+- Code signing certificates for Windows and macOS (paid, needed to remove OS warnings).
+- Extra Linux packages: deb and rpm (one bundler setting each) and Flatpak (separate manifest).
+- Twitch device code login as a replacement for the local redirect server. It needs the Twitch app to be registered as a public client.
