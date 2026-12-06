@@ -3,9 +3,10 @@ import { goto } from "$app/navigation";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { onAction, sendNotification } from "@tauri-apps/plugin-notification";
 import { auth } from "../auth/index.svelte";
-import { clearIcons, downloadIcon, errorText, launchChat, onTrayAction, setTrayItems, showWindow } from "../commands";
+import { clearIcons, downloadIcon, errorText, onTrayAction, setTrayItems, showWindow } from "../commands";
 import { t } from "../i18n/index.svelte";
 import { channelSettings, settings } from "../settings/index.svelte";
+import { openChat } from "../content/channel";
 import { startStream } from "../streaming/start";
 import { getUsersById, paginate, type TwitchStream } from "../twitch/client";
 import { createCache } from "./cache";
@@ -72,8 +73,7 @@ function show(data: NotificationData) {
 			showWindow: () => showWindow().catch(() => {}),
 			gotoFollowed: () => goto("/user/followedStreams").catch(() => {}),
 			startStream,
-			// shortcut: no chat login for providers with the auth option, use the chat helper of the stream launcher once it exists
-			openChat: (stream) => launchChat({ channel: stream.user_login }),
+			openChat: (stream) => openChat(stream.user_login),
 		}),
 	);
 	if (clicks.size > MAX_CLICKS) clicks.delete(clicks.keys().next().value!);

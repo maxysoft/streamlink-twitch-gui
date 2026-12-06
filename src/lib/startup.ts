@@ -3,7 +3,7 @@ import { initAuth, restoreSession } from "./auth/index.svelte";
 import { errorText, getCliArgs, onCliArgs, type Cli } from "./commands";
 import { resolveRoute } from "./routes";
 import { applyGuiIntegration, loadSettings, runtime, saveSettings, settings, type LoadResult } from "./settings/index.svelte";
-import { launch } from "./streaming/index.svelte";
+import { startStream } from "./streaming/start";
 import { getStreamsByLogin } from "./twitch/client";
 
 const LOGIN = /^[a-z0-9_]{1,25}$/;
@@ -17,14 +17,7 @@ async function launchChannel(name: string) {
 	if (!LOGIN.test(login)) return console.warn("Ignoring --launch: invalid channel name");
 	const [stream] = await getStreamsByLogin([login]);
 	if (!stream) return console.warn(`--launch: ${login} is offline or unknown`);
-	await launch({
-		channel: stream.user_login,
-		name: stream.user_name,
-		title: stream.title,
-		game: stream.game_name,
-		startedAt: stream.started_at,
-		viewers: String(stream.viewer_count),
-	});
+	await startStream(stream);
 }
 
 export async function handleCli(cli: Cli, external: boolean): Promise<void> {

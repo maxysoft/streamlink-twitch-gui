@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
 vi.mock("./commands", () => mocks.commands);
-vi.mock("./streaming/index.svelte", () => ({ launch: mocks.launch }));
+vi.mock("./streaming/start", () => ({ startStream: mocks.launch }));
 vi.mock("./twitch/client", () => ({ getStreamsByLogin: mocks.getStreamsByLogin }));
 vi.mock("./auth/index.svelte", () => ({ initAuth: mocks.initAuth, restoreSession: mocks.restoreSession }));
 
@@ -98,14 +98,7 @@ describe("startup", () => {
 		expect(mocks.goto).toHaveBeenCalledWith("/settings/gui");
 		await vi.waitFor(() => expect(mocks.launch).toHaveBeenCalledTimes(1));
 		expect(mocks.getStreamsByLogin).toHaveBeenCalledWith(["channel"]);
-		expect(mocks.launch).toHaveBeenCalledWith({
-			channel: "channel",
-			name: "Channel",
-			title: "t",
-			game: "g",
-			startedAt: "s",
-			viewers: "5",
-		});
+		expect(mocks.launch).toHaveBeenCalledWith(stream);
 	});
 
 	it("ignores second launch arguments unless advanced and external commands are both on", async () => {
