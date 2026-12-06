@@ -76,7 +76,9 @@ describe("startup", () => {
 	it("saves a fresh start, but not one whose 2.x import failed, so the next start retries it", async () => {
 		commands.settingsLoad.mockResolvedValue(null);
 		commands.importLegacyData.mockRejectedValueOnce("cannot read the profile");
+		expect(startup.loadResult).toBeNull();
 		await startup.startup();
+		expect(startup.loadResult).toBe("importFailed");
 		await new Promise((resolve) => setTimeout(resolve, 10));
 		expect(commands.importLegacyData).toHaveBeenCalledTimes(1);
 		expect(commands.settingsSave).not.toHaveBeenCalled();
@@ -84,6 +86,7 @@ describe("startup", () => {
 		vi.resetModules();
 		startup = await import("./startup");
 		await startup.startup();
+		expect(startup.loadResult).toBe("fresh");
 		await vi.waitFor(() => expect(commands.settingsSave).toHaveBeenCalledTimes(1));
 	});
 
