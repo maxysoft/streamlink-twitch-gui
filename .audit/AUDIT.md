@@ -3,7 +3,7 @@
 - Date: 2026-11-30
 - Baseline: `35859bf3` (identical to `streamlink/streamlink-twitch-gui` master)
 - Fix commits (phase 0): 2b6197f7, 773b85ef, e194cdf6, c372b9a6
-- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 10, version 2.7.1.
+- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 12, version 2.7.2.
 - Process: update check only, no code changed. Outdated check with `npm-check-updates` 17.1.14, CVE scan with `osv-scanner` v2.2.4, both in Docker.
 
 ## Findings
@@ -85,7 +85,7 @@ Open items: A1, A4, P1-5, D2-D4. Update 2026-12-05: A1, A4, P1-5 fixed in Round 
  Update 2026-12-05: A1, A4, P1-5 fixed in Round 9.
 Not checked:
 
-- NW1 mode (`--disable-features=nw2`, `src/app/package.json`) on 0.121.0.
+- NW1 mode (`--disable-features=nw2`, `src/app/package.json`) on 0.121.0. Update 2026-12-06: broke Windows startup, fixed in Round 12.
 - Windows and macOS packaging.
 - x86_64 AppImage.
 - Real-desktop smoke test.
@@ -128,7 +128,7 @@ Open items: A1, A4, P1-5 (fixed in Round 9), D3, D4, plus:
  Update 2026-12-05: A1, A4, P1-5 fixed in Round 9.
 - Real GitHub asset upload with built-in fetch is not tested against GitHub.
 - Manual desktop smoke test still needed (also covers the Bootstrap 3.4.1 CSS).
-- Still open from phase 1: fork release job condition (`.github/workflows/main.yml:74`), `v2.6.0` and `v2.6.1` tags, NW1 mode.
+- Still open from phase 1: fork release job condition (`.github/workflows/main.yml:74`), `v2.6.0` and `v2.6.1` tags, NW1 mode (fixed in Round 12).
 
 ## Dependency scan (phase 2)
 
@@ -451,3 +451,18 @@ Open items: B4, B8, DEPLOY, R10-A3, R10-B1, R10-B2, R10-R2, R10-R3, the observat
 | R11-CI | `src/test/tests/utils/parameters/Substitution.js` "Keeps paths on other platforms" | LOW | windows-latest CI on `5bafad6a` | fixed, `7ffe04fb`: the assertion used the real platform module, so on Windows `/tmp/...` was guarded as a `/switch`. It now injects `isWin: false`. Shipped code is unchanged. |
 
 Open items: unchanged from Round 10. Also, `v2.7.0` was never tagged, so the CHANGELOG compare link `v2.7.0...v2.7.1` points at a missing tag.
+
+## Round 12 (2026-12-06): Windows window never shows
+
+- Baseline: `8763756f`. Fix commit: `c5276e73`. Release commit: `381e49b8` (2.7.2). Not tagged or pushed.
+- Process: main only, 0 subagents, 0 Jev calls (one viable fix, confirmed by the user on real Windows), 0 Astra calls, 1 Docker run.
+- Report: on Windows 2.7.1 starts 6 NW.js processes but no window. With `--loglevel debug` no log dir `%TEMP%\streamlink-twitch-gui\logs` is created, so the app bundle never ran.
+- Cause: the release manifest ran NW.js 0.121.0 in legacy NW1 mode (`--disable-features=nw2`), kept from upstream's 0.83.0 pin. The test manifest `src/test/package.json` does not set that switch, so CI only ever ran NW2 mode and never ran the release configuration.
+- Proof: the user removed `--disable-features=nw2` from the installed `package.json` on Windows. The window shows, the tray icon restores it, and starting a stream hides the window to the tray and reopens it.
+- Machine checks (`381e49b8`): `scripts/test.sh` lint, `test:coverage` 4339 assertions passed, `webpack:i18n` + `webpack:prod` pass, built `build/tmp/prod/package.json` has no `nw2` switch, `scripts/check-version.sh` 2.7.2 OK.
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| R12-NW1 | `src/app/package.json:26` | HIGH | user, Windows 2.7.1 | fixed, `c5276e73`: dropped `--disable-features=nw2`, so NW.js runs in its default NW2 mode. |
+
+Open items: unchanged from Round 11. Also not checked: NW2 mode on Linux and macOS desktops, and the minimize/restore event order (NWJS_ORDER). CI still does not start the release manifest.
