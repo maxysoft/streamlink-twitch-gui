@@ -1,4 +1,5 @@
 import { isAllowedUrl } from "../links";
+import { isChannelId } from "../settings/channel";
 
 export type Piece = { text: string; url?: string; channel?: string };
 
@@ -47,6 +48,8 @@ function toLink(core: string): Piece | null {
 	if (!candidate) return null;
 	const text = core.replace(/^https:\/\//i, "");
 	const login = core.match(CHANNEL)?.[1];
+	// The channel route reads an all-digit name as a user id: such a login must never become an in-app link.
+	if (login && isChannelId(login)) return { text, url: `https://www.twitch.tv/${login}` };
 	if (login && !RESERVED.includes(login.toLowerCase())) return { text, channel: login };
 	const url = candidate[1] ? core : `https://${core}`;
 	return isAllowedUrl(url) ? { text, url } : null;

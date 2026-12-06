@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StreamSession } from "../streaming/index.svelte";
 import type { TwitchStream } from "../twitch/client";
-import { canonicalPath, channelParam, requestStream, watchingList } from "./data";
+import { canonicalPath, channelParam, requestStream, watchingList, watchingPath } from "./data";
 
 const session = (id: number, channel: string, extra: Partial<StreamSession["request"]> = {}): StreamSession => ({
 	id,
@@ -53,6 +53,14 @@ describe("requestStream", () => {
 			viewer_count: 0,
 			started_at: "",
 		});
+	});
+});
+
+describe("watchingPath", () => {
+	it("links by user id when known and never by an all-digit login", () => {
+		expect(watchingPath(requestStream({ channel: "foo" }))).toBe("/channel/foo");
+		expect(watchingPath(requestStream({ channel: "12345" }))).toBeNull();
+		expect(watchingPath({ ...requestStream({ channel: "12345" }), user_id: "678" })).toBe("/channel/678");
 	});
 });
 

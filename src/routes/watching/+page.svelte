@@ -2,9 +2,8 @@
 	import { faArrowUp, faGamepad, faXmark } from "@fortawesome/free-solid-svg-icons";
 	import { onMount } from "svelte";
 	import { auth } from "../../lib/auth/index.svelte";
-	import { watchingList, type Watching } from "../../lib/channel/data";
+	import { watchingList, watchingPath, type Watching } from "../../lib/channel/data";
 	import { errorText, getLaunchSettings, type Quality } from "../../lib/commands";
-	import { channelPath } from "../../lib/content/format";
 	import PageHeader from "../../lib/content/PageHeader.svelte";
 	import QuickButtons from "../../lib/content/QuickButtons.svelte";
 	import StreamPresentation from "../../lib/content/StreamPresentation.svelte";
@@ -74,7 +73,8 @@
 				{#if entry.live}
 					<StreamPresentation item={{ stream: entry.stream }} clickable={false}>{@render actions(entry)}</StreamPresentation>
 				{:else}
-					<h3><a href={channelPath(entry.stream.user_login)}>{entry.stream.user_name}</a></h3>
+					{@const path = watchingPath(entry.stream)}
+					<h3>{#if path}<a href={path}>{entry.stream.user_name}</a>{:else}{entry.stream.user_name}{/if}</h3>
 					{#if entry.stream.game_name}
 						<div class="game"><Icon icon={faGamepad} /> {entry.stream.game_name}</div>
 					{/if}

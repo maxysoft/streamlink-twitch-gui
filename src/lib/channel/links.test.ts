@@ -34,6 +34,14 @@ describe("splitLinks", () => {
 		});
 	});
 
+	it("keeps an all-digit login an external link: the channel route would read it as a user id", () => {
+		expect(splitLinks("twitch.tv/12345")).toEqual([{ text: "twitch.tv/12345", url: "https://www.twitch.tv/12345" }]);
+		expect(splitLinks("https://www.twitch.tv/12345/profile")).toEqual([
+			{ text: "www.twitch.tv/12345/profile", url: "https://www.twitch.tv/12345" },
+		]);
+		expect(splitLinks("twitch.tv/12345a")).toEqual([{ text: "twitch.tv/12345a", channel: "12345a" }]);
+	});
+
 	it("does not take Twitch site pages for channels", () => {
 		expect(splitLinks("www.twitch.tv/Drops")).toEqual([{ text: "www.twitch.tv/Drops", url: "https://www.twitch.tv/Drops" }]);
 	});

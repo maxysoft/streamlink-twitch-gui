@@ -34,6 +34,10 @@ export const requestStream = (request: StreamRequest): TwitchStream => ({
 	is_mature: false,
 });
 
+/** No path for an all-digit login without a user id: the channel route would read it as the id of another channel. */
+export const watchingPath = (stream: TwitchStream): string | null =>
+	stream.user_id ? channelPath(stream.user_id) : isChannelId(stream.user_login) ? null : channelPath(stream.user_login);
+
 /** Newest launch first: session ids grow with every launch. */
 export function watchingList(sessions: readonly StreamSession[], live: readonly TwitchStream[]): Watching[] {
 	const streams = new Map(live.map((stream) => [stream.user_login.toLowerCase(), stream]));
