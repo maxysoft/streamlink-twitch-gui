@@ -1,64 +1,19 @@
 [[IgnoredVulns]]
-id = "GHSA-67hx-6x53-jw92"
-effectiveUntil = 2027-05-31
-reason = "babel-traverse: Test build only, via inject-loader (no successor). Removed with the Ember migration."
+id = "RUSTSEC-2026-0543"
+effectiveUntil = 2027-03-31
+reason = "chrono is unmaintained (no vulnerability). Transitive through tauri-utils > serde_with; drops out when Tauri moves to jiff or time."
 
 [[IgnoredVulns]]
-id = "GHSA-vxmc-5x29-h64v"
-effectiveUntil = 2027-05-31
-reason = "bootstrap: Not reachable, styles only: the app imports bootstrap/dist/css/bootstrap.css and bootstrap/less/variables, never the JavaScript plugins. 3.4.1 is the last 3.x release and has no fixed version."
+id = "RUSTSEC-2026-0370"
+effectiveUntil = 2027-03-31
+reason = "zvariant is unmaintained as a standalone crate (merged into zbus 6, no vulnerability). Transitive through zbus 5.19 from tauri-plugin-notification and tauri-plugin-opener."
 
 [[IgnoredVulns]]
-id = "GHSA-q58r-hwc8-rm9j"
-effectiveUntil = 2027-05-31
-reason = "bootstrap: Not reachable, styles only: the app imports bootstrap/dist/css/bootstrap.css and bootstrap/less/variables, never the JavaScript plugins. 3.4.1 is the last 3.x release and has no fixed version."
+id = "RUSTSEC-2026-0371"
+effectiveUntil = 2027-03-31
+reason = "zbus_names is unmaintained as a standalone crate (merged into zbus 6, no vulnerability). Transitive through zbus 5.19 from tauri-plugin-notification and tauri-plugin-opener."
 
 [[IgnoredVulns]]
-id = "GHSA-7pqw-9j4j-h8q3"
-effectiveUntil = 2027-05-31
-reason = "extract-zip: Build-time only, via the pinned nw-builder fork, which extracts official NW.js archives."
-
-[[IgnoredVulns]]
-id = "GHSA-jmr9-qjv8-65gv"
-effectiveUntil = 2027-05-31
-reason = "extract-zip: Build-time only, via the pinned nw-builder fork, which extracts official NW.js archives."
-
-[[IgnoredVulns]]
-id = "GHSA-r683-j2x4-v87g"
-effectiveUntil = 2027-05-31
-reason = "node-fetch: The copy required by ember-fetch is replaced by @favware/skip-dependency through a resolution, but the lockfile keeps the node-fetch name."
-
-[[IgnoredVulns]]
-id = "GHSA-p8p7-x288-28g6"
-effectiveUntil = 2027-05-31
-reason = "request: Build-time only, via the pinned nw-builder fork, which downloads from fixed NW.js URLs."
-
-[[IgnoredVulns]]
-id = "GHSA-72xf-g2v4-qvf3"
-effectiveUntil = 2027-05-31
-reason = "tough-cookie: Build-time only, via request in the pinned nw-builder fork."
-
-[[IgnoredVulns]]
-id = "GHSA-w5hq-g745-h8pq"
-effectiveUntil = 2027-05-31
-reason = "uuid: Build-time only, via request in the pinned nw-builder fork. v3/v5/v6 buffer API not used."
-
-[[IgnoredVulns]]
-id = "GHSA-g3hv-75wg-m249"
-effectiveUntil = 2027-05-31
-reason = "minimatch: Coverage test build only, via babel-plugin-istanbul and test-exclude, with patterns from the repo. Fixed only in 11.x, which test-exclude and glob do not accept yet."
-
-[[IgnoredVulns]]
-id = "GHSA-c6wh-w8c3-cv3g"
-effectiveUntil = 2027-05-31
-reason = "glob 7.1.6, 7.1.7, 13.0.7: Build and test time only, via grunt, rimraf and archiver; never shipped in the app. The fix (glob 14) breaks callers that use the glob 7 API."
-
-[[IgnoredVulns]]
-id = "GHSA-qxr8-q827-836c"
-effectiveUntil = 2027-05-31
-reason = "glob 7.1.6, 7.1.7, 13.0.7: Build and test time only, via grunt, rimraf and archiver; never shipped in the app. The fix (glob 14) breaks callers that use the glob 7 API."
-
-[[IgnoredVulns]]
-id = "GHSA-c859-jr93-m5j4"
-effectiveUntil = 2027-05-31
-reason = "minimatch 10.2.6: Lint time only, via eslint; never shipped in the app."
+id = "RUSTSEC-2026-0372"
+effectiveUntil = 2027-03-31
+reason = "zvariant_derive is unmaintained as a standalone crate (merged into zbus 6, no vulnerability). Transitive through zbus 5.19 from tauri-plugin-notification and tauri-plugin-opener."
