@@ -38,7 +38,7 @@ Versions are the latest stable on 2026-12-06. Pin exact versions at the start of
 | Part | Choice |
 |---|---|
 | Shell | `tauri` 2.13.0, `@tauri-apps/api` and `@tauri-apps/cli` 2.13.0. Rust MSRV 1.94 (needed by `tauri-plugin-dialog` 2.9.0), built with stable Rust 1.100. |
-| Tauri plugins | `single-instance` 2.5.5, `window-state` 2.5.1, `log` 2.10.2, `store` 2.5.1, `opener` 2.7.3, `clipboard-manager` 2.5.0, `dialog` 2.9.0, `notification` 2.8.1, `updater` 2.14.1, `process` 2.4.0 (relaunch after update). Tray and menus come from Tauri core (`tray-icon` feature). |
+| Tauri plugins | `single-instance` 2.5.5, `window-state` 2.5.1, `log` 2.10.2, `store` 2.5.1, `opener` 2.7.3, `clipboard-manager` 2.5.0, `dialog` 2.9.0, `notification` 2.8.1 (patched copy, see phase 1 results), `updater` 2.14.1, `process` 2.4.0 (relaunch after update). Tray and menus come from Tauri core (`tray-icon` feature). |
 | Not used | `shell` and `fs` plugins (too broad for a webview that renders Twitch content), `http` plugin (only as a fallback if a Twitch endpoint blocks CORS, see phase 0). |
 | Rust crates | `tokio` (through Tauri) for processes, `serde`, `clap` for the command line, `which` for PATH lookup, a pure-Rust LevelDB reader for the data import (`rusty-leveldb` 4.0.2, maintained; it pulls `fs2`, which is unmaintained). |
 | UI | Svelte 5.60, SvelteKit 3.5 with `adapter-static` 4.0 (SPA fallback, `ssr = false`), Vite 8.4, TypeScript 6.0.3 (`svelte-check` 4.7.9 accepts only TypeScript 5 and 6). SvelteKit 3 reads its config from `sveltekit({...})` in `vite.config.ts` (no `svelte.config.js`), `tsconfig.json` extends `$app/tsconfig`, and the `$lib` alias is gone (`#lib` through `package.json` `imports`, or an explicit alias). |
@@ -66,7 +66,7 @@ Removed completely: `ember-source`, `ember-data`, `ember-data-model-fragments`, 
 | `launch_stream(id, request)`, `kill_stream(id)`, events `stream:output`, `stream:exit` | `services/streaming/**`, `utils/parameters/**`, `utils/node/fs/which*.js` | Provider, player and Python interpreter lookup, `--version` check (cached until a settings change or a failure), arguments as `--opt=value` with URL and quality after `--`, player-args substitution as in 2.7.1. Process group (Unix) or job object (Windows), SIGTERM then SIGKILL after 5 s. Output lines capped at 4 KiB and 100 per second. `stream:exit` carries the classified error. |
 | `launch_chat(request)` | `services/chat/**` | Arguments built in Rust per provider. The browser provider goes through `opener`. |
 | `launch_setup_check()` | provider and player resolve | Resolved paths and the Streamlink version, for the settings page. |
-| `download_icon(url) -> path`, `clear_icons()` | `services/notification/icons.js`, `utils/node/fs/download.js`, `clearfolder.js` | https on `static-cdn.jtvnw.net` only, no redirects, no query or fragment, 1 MiB, 10 s, 4 downloads at a time. `clear_icons` removes files older than 7 days. |
+| `download_icon(url) -> path`, `clear_icons()` | `services/notification/icons.js`, `utils/node/fs/download.js`, `clearfolder.js` | https on `static-cdn.jtvnw.net` only, no redirects, no query or fragment, 1 MiB, 10 s, 4 downloads at a time. Connection errors, timeouts, HTTP 5xx and 429 are retried twice, after 1 s and 2 s; the error names the full cause chain. `clear_icons` removes files older than 7 days. |
 | `start_login(state)`, `cancel_login()`, event `login:redirect` | `utils/node/http/HttpServer.js`, auth service server part | Own listener on `127.0.0.1` and `::1` port 65432. The page POSTs the fragment to `/token`; the `state` must match. 5 s per request, 8 KiB head, 4 KiB body, 32 connections, 10 min overall (`url: null` on timeout). |
 | `import_legacy_data() -> Option<LegacyData>` | none (new) | See "User data import". Also writes the 2.x streaming and chat settings to `launch.json` if it does not exist yet. |
 | `token_keyring_get()`, `token_keyring_set(token)`, `token_keyring_delete()` | none (new) | Keyring backend of the token setting. |
@@ -187,6 +187,13 @@ Open items:
 - Chatty receives the token as `-token` on the command line (as in 2.x; the only way Chatty takes it). Other local users can read it. Kept with a warning in the confirm dialog; dropping Chatty login is a product decision.
 - Deferred LOW items: no rate limit on `launch_chat` and `launch_setup_check`; `shutdown()` does not abort launches still resolving; a kill during the 1 s output grace after Streamlink exits is not escalated; a SIGKILL or crash of the app leaves stream groups running on Unix (no `PR_SET_PDEATHSIG`); the import does not yet accept `auth` only from the NW.js origin (needs real profiles).
 - The keyring, the icon download over TLS, the dialogs, the tray and the real Streamlink launch still need the manual checks on each OS from phase 0.
+
+Alpha 1 test on Windows (3.0.0-alpha.2):
+
+- The notification icon never showed on Windows. Plugin 2.8.1 passes the icon to notify-rust `icon()`, which the notify-rust Windows and macOS backends ignore; they only show `image_path()`. Fix (Jev 0.98, over an own notification command that would lose the `onAction` click): `src-tauri/patches/tauri-plugin-notification` is a verbatim copy of the 2.8.1 crate, used through `[patch.crates-io]`, with one change in `src/desktop.rs`: on Windows and macOS an icon is also set as `image_path`. On Windows it shows as the toast's inline image, on macOS on the right of the banner.
+- Upgrading the plugin: copy the new crate source over the patch folder (`.cargo-ok` excluded) and reapply the change, or drop the patch once upstream sets `image_path`. If the version in `Cargo.toml` no longer matches the copy, cargo warns and silently uses the unpatched plugin. The path dependency has no registry source in `Cargo.lock`, so `osv-scanner` no longer checks the plugin.
+- `download_icon` failed on Windows with `error sending request for url (...)` and no cause. The error now carries the cause chain (DNS, TCP, TLS) and transient failures are retried. The two webview probes on the test page stay single attempts (Jev 0.86): they test whether the webview reaches Twitch, and the button is the retry.
+- The title bar showed "phase 0 spike"; it now shows the version from `package.json`.
 
 ### Phase 2: UI foundation (1-2 weeks)
 
