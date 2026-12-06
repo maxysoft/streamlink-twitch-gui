@@ -73,13 +73,14 @@ hooks.ended = (session) => {
 	}
 };
 
-/** Without `quality` the per-channel setting applies, then the global one. A channel that already runs only gets its dialog back. */
+/** Without `quality` the per-channel setting applies, then the global one. A channel that already runs only gets its dialog back; an ended one is relaunched when a quality is given. */
 export async function startStream(stream: TwitchStream, quality?: Quality): Promise<void> {
 	const login = stream.user_login;
 	const existing = sessionOf(login);
-	if (existing || busy.has(login)) {
+	const relaunch = existing?.status === "ended" && quality !== undefined;
+	if ((existing && !relaunch) || busy.has(login)) {
 		showModal(stream);
-		if (existing && existing.status !== "ended" && quality !== undefined && existing.request.quality !== quality) {
+		if (existing && !relaunch && quality !== undefined && existing.request.quality !== quality) {
 			await setQuality(login, quality);
 		}
 		return;

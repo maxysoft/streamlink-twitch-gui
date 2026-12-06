@@ -56,4 +56,11 @@ describe("stream start", () => {
 		expect(start.launchAction({ minimize: 2, integration: 3 })).toBe("hide");
 		expect(start.launchAction({ minimize: 2, integration: 1 })).toBe("minimize");
 	});
+
+	it("relaunches an ended stream with the chosen quality", async () => {
+		mocks.streams.push(session("ended"));
+		await start.startStream(stream, "low");
+		expect(mocks.launch).toHaveBeenCalledWith({ channel: "one", quality: "low" });
+		expect(mocks.changeQuality).not.toHaveBeenCalled();
+	});
 });
