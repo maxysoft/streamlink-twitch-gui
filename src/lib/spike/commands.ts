@@ -26,7 +26,3 @@ export const onStreamExit = on<StreamExit>("stream:exit");
 export const onLoginRedirect = on<LoginRedirect>("login:redirect");
 
 export const mask = (token: string) => `${token.slice(0, 4)}…`;
-
-// Idempotent on already masked values, so it is safe to run over any text, including escaped JSON.
-export const maskTokens = (text: string) =>
-	text.replace(/(access_token\\*"?\s*[:=]\s*\\*"?)([^"\\&\s,}]+)/g, (_, key: string, token: string) => key + mask(token));

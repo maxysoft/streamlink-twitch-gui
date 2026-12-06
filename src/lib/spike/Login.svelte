@@ -18,7 +18,7 @@
 	];
 
 	const log = new Log();
-	let expected = "";
+	let expected = $state("");
 
 	const login = async () => {
 		expected = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -26,7 +26,8 @@
 			`https://id.twitch.tv/oauth2/authorize?response_type=token&client_id=${CLIENT_ID}` +
 			`&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&scope=${encodeURIComponent(SCOPES.join(" "))}` +
 			`&force_verify=true&state=${expected}`;
-		if (await log.run("start_login", startLogin)) await log.run("openUrl", () => openUrl(url));
+		if (!(await log.run("start_login", startLogin))) return void (expected = "");
+		if (!(await log.run("openUrl", () => openUrl(url)))) await cancel();
 	};
 
 	const cancel = () => {
@@ -35,7 +36,13 @@
 	};
 
 	const onRedirect = async ({ url }: { url: string }) => {
-		const u = new URL(url);
+		let u: URL;
+		try {
+			u = new URL(url);
+		} catch {
+			log.add("rejected: invalid redirect URL");
+			return void (await cancel());
+		}
 		const params = new URLSearchParams(u.search);
 		for (const [k, v] of new URLSearchParams(u.hash.slice(1))) params.set(k, v);
 		const token = params.get("access_token");
@@ -59,11 +66,14 @@
 
 	onMount(() => {
 		const listener = log.run("listen login:redirect", () => onLoginRedirect(onRedirect));
-		return () => listener.then((r) => r?.value());
+		return () => {
+			listener.then((r) => r?.value());
+			if (expected) cancelLogin().catch(() => {});
+		};
 	});
 </script>
 
 <Section title="4. Login (implicit grant, port 65432)" {log}>
-	<button onclick={login}>login</button>
+	<button onclick={login} disabled={!!expected}>login</button>
 	<button onclick={cancel}>cancel</button>
 </Section>

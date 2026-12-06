@@ -7,10 +7,11 @@
 	const log = new Log();
 	let exec = $state("");
 	let argsText = $state("");
+	let nextId = Math.floor(Date.now() / 1000);
 	let lastId = $state(0);
 
 	const launch = () => {
-		const id = ++lastId;
+		const id = (lastId = nextId++);
 		const args = argsText
 			.split("\n")
 			.map((a) => a.trim())
