@@ -1,11 +1,11 @@
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 
-async function call(base, method, path, body) {
+async function call(base, method, path, body, timeout = 30_000) {
 	const response = await fetch(base + path, {
 		method,
 		headers: { "Content-Type": "application/json" },
 		body: body && JSON.stringify(body),
-		signal: AbortSignal.timeout(30_000),
+		signal: AbortSignal.timeout(timeout),
 	});
 	const { value } = await response.json();
 	if (!response.ok) throw new Error(`WebDriver ${method} ${path}: ${value?.error}: ${value?.message}`);
@@ -18,10 +18,8 @@ export const driverReady = (base) =>
 		() => false,
 	);
 
-export async function newSession(base, application) {
-	const { sessionId } = await call(base, "POST", "/session", {
-		capabilities: { alwaysMatch: { "tauri:options": { application } } },
-	});
+export async function newSession(base, capabilities) {
+	const { sessionId } = await call(base, "POST", "/session", { capabilities: { alwaysMatch: capabilities } }, 120_000);
 	const session = `/session/${sessionId}`;
 	return {
 		execute: (script, ...args) => call(base, "POST", `${session}/execute/sync`, { script, args }),

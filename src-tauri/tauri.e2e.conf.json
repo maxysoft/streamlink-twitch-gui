@@ -3,6 +3,20 @@
 		"beforeBuildCommand": "npm run build -- --mode e2e"
 	},
 	"app": {
+		"windows": [
+			{
+				"label": "main",
+				"title": "Streamlink Twitch GUI",
+				"width": 960,
+				"height": 540,
+				"minWidth": 960,
+				"minHeight": 540,
+				"center": true,
+				"visible": false,
+				"decorations": false,
+				"additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=47812"
+			}
+		],
 		"security": {
 			"csp": "default-src 'self'; connect-src 'self' http://127.0.0.1:47811 ipc: http://ipc.localhost https://api.twitch.tv https://id.twitch.tv; img-src 'self' data: https://static-cdn.jtvnw.net; style-src 'self'; script-src 'self'"
 		}

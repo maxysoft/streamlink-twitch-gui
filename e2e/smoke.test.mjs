@@ -15,6 +15,8 @@ const application = join(root, "src-tauri", "target", "debug", `streamlink-twitc
 const { identifier } = JSON.parse(readFileSync(join(root, "src-tauri", "tauri.conf.json"), "utf8"));
 const DRIVER_PORTS = [4444, 4445];
 const DRIVER = `http://127.0.0.1:${DRIVER_PORTS[0]}`;
+const e2eConfig = JSON.parse(readFileSync(join(root, "src-tauri", "tauri.e2e.conf.json"), "utf8"));
+const DEBUG_PORT = Number(/--remote-debugging-port=(\d+)/.exec(e2eConfig.app.windows[0].additionalBrowserArgs)[1]);
 const MARKER = ".stgui-e2e";
 
 const remove = (dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -61,9 +63,25 @@ function prepareConfig(temp, cleanup) {
 const portFree = (port) =>
 	new Promise((resolve, reject) => {
 		const server = createServer();
-		server.once("error", () => reject(new Error(`Port ${port} is taken, and tauri-driver needs it: free the port`)));
+		server.once("error", () => reject(new Error(`Port ${port} is taken, and the suite needs it: free the port`)));
 		server.listen(port, "127.0.0.1", () => server.close(resolve));
 	});
+
+function start(command, args, env, cleanup) {
+	const child = spawn(command, args, { env, stdio: ["ignore", "inherit", "inherit"] });
+	const exited = new Promise((resolve) => {
+		child.once("exit", (code) => resolve(`exit code ${code}`));
+		child.once("error", (e) => resolve(e.message));
+	});
+	cleanup.push(() => (child.kill(), exited));
+	return (what, check) =>
+		Promise.race([
+			waitFor(what, check),
+			exited.then((reason) => {
+				throw new Error(`${command} did not start: ${reason}`);
+			}),
+		]);
+}
 
 async function run(cleanup) {
 	const temp = mkdtempSync(join(tmpdir(), "stgui-e2e-"));
@@ -72,25 +90,26 @@ async function run(cleanup) {
 	cleanup.push(mock.close);
 	const env = prepareConfig(temp, cleanup);
 
-	for (const port of DRIVER_PORTS) await portFree(port);
+	for (const port of windows ? [DRIVER_PORTS[0], DEBUG_PORT] : DRIVER_PORTS) await portFree(port);
 	const native = process.env.E2E_NATIVE_DRIVER;
-	const driver = spawn("tauri-driver", native ? ["--native-driver", native] : [], {
-		env,
-		stdio: ["ignore", "inherit", "inherit"],
-	});
-	const exited = new Promise((resolve) => {
-		driver.once("exit", (code) => resolve(`exit code ${code}`));
-		driver.once("error", (e) => resolve(e.message));
-	});
-	cleanup.push(() => (driver.kill(), exited));
-	await Promise.race([
-		waitFor("tauri-driver", () => driverReady(DRIVER)),
-		exited.then((reason) => {
-			throw new Error(`tauri-driver did not start: ${reason}`);
-		}),
-	]);
+	let capabilities;
+	if (windows) {
+		// WebView2 150+ ignores the WEBVIEW2_* variables in elevated processes, so msedgedriver cannot launch the app: it attaches to the port from tauri.e2e.conf.json.
+		await start(application, [], env, cleanup)("the WebView2 debugging port", () =>
+			fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`, { signal: AbortSignal.timeout(2_000) }).then((r) => r.ok),
+		);
+		await start(native ?? "msedgedriver", [`--port=${DRIVER_PORTS[0]}`], env, cleanup)("msedgedriver", () =>
+			driverReady(DRIVER),
+		);
+		capabilities = { browserName: "webview2", "ms:edgeOptions": { debuggerAddress: `127.0.0.1:${DEBUG_PORT}` } };
+	} else {
+		await start("tauri-driver", native ? ["--native-driver", native] : [], env, cleanup)("tauri-driver", () =>
+			driverReady(DRIVER),
+		);
+		capabilities = { "tauri:options": { application } };
+	}
 
-	const app = await newSession(DRIVER, application);
+	const app = await newSession(DRIVER, capabilities);
 	cleanup.push(app.close);
 
 	await waitFor("the startup dialogs", () => app.execute('return localStorage.getItem("versioncheck") !== null'));
@@ -115,7 +134,7 @@ async function run(cleanup) {
 	assert.ok(log.includes(expected), `the dialog shows ${JSON.stringify(log)}, expected ${JSON.stringify(expected)}`);
 }
 
-test("a stream launched from the streams list shows the Streamlink output", { timeout: 180_000 }, async () => {
+test("a stream launched from the streams list shows the Streamlink output", { timeout: 300_000 }, async () => {
 	assert.ok(existsSync(application), `${application} is missing: run "npm run e2e:build" first`);
 	const cleanup = [];
 	let failure;

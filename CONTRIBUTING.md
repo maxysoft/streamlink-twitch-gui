@@ -87,7 +87,7 @@ Bundling (installer, AppImage, dmg) needs the updater signing key, because `crea
 
 ### End-to-end tests
 
-`scripts/e2e.sh` builds the debug app and runs the smoke suite in Docker under Xvfb. The suite starts the app, opens the streams list from a mock Twitch server, launches a fake Streamlink and checks that its output reaches the page.
+`scripts/e2e.sh` builds the debug app and runs the smoke suite in Docker under Xvfb. The suite starts the app, opens the streams list from a mock Twitch server, launches a fake Streamlink and checks that its output reaches the page. CI also runs it on `windows-latest`, where the suite attaches msedgedriver to the app's WebView2 debugging port; see "End-to-end reference" in [TAURI_PLAN.md](TAURI_PLAN.md).
 
 ### Test builds for Windows and macOS
 

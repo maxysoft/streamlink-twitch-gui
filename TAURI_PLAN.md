@@ -17,7 +17,7 @@ Status 2026-12-06. Baseline `7bea74ba`, version 2.7.3, NW.js 0.121.0, Ember 3.7.
 | Twitch login | Implicit grant on `http://localhost:65432/redirect` (unchanged), served by an own loopback listener in Rust (`tauri-plugin-oauth` failed phase 0 review) | Jev 0.80; listener Jev 0.86 |
 | Styles | Plain modern CSS, component-scoped. Less and Bootstrap 3 go. | Jev 0.95 |
 | Package manager | npm | Jev 0.54, Astra 0.74 |
-| End-to-end tests | Small `tauri-driver` smoke suite (Linux, Windows) with an own WebDriver client over `fetch` and `node:test`, no WebdriverIO | Astra 0.85, Jev 0.56; client Jev 1.0 (phase 4) |
+| End-to-end tests | Small smoke suite (`tauri-driver` on Linux, msedgedriver attached to WebView2 on Windows) with an own WebDriver client over `fetch` and `node:test`, no WebdriverIO | Astra 0.85, Jev 0.56; client Jev 1.0 (phase 4) |
 | Launch command line | Built in Rust from `launch.json`, which only Rust reads and writes. The page sends the channel, the quality and Twitch metadata for the player title. | user (phase 1 review carry-over) |
 | Risky launch settings | Executables, custom Streamlink parameters, player arguments and custom chat arguments change only after a native OS confirm dialog | user |
 | Twitch token storage | The user chooses: settings file (default) or OS keyring | user |
@@ -301,16 +301,18 @@ Updater reference:
 
 End-to-end reference:
 
-- `e2e/`: own W3C WebDriver client over `fetch`, `node:test`, a mock Twitch server on `127.0.0.1:47811`, and a fake Streamlink (`e2e/fake-streamlink.mjs`, run by Node as provider `streamlink-python`). `npm run e2e:build` builds the debug app with `vite build --mode e2e` and `src-tauri/tauri.e2e.conf.json`, whose CSP must equal the production CSP plus the mock origin. `npm run e2e` runs the suite; it needs `tauri-driver` on `PATH`, on Windows also `E2E_NATIVE_DRIVER` (path of msedgedriver), and free ports 4444, 4445 and 47811.
+- `e2e/`: own W3C WebDriver client over `fetch`, `node:test`, a mock Twitch server on `127.0.0.1:47811`, and a fake Streamlink (`e2e/fake-streamlink.mjs`, run by Node as provider `streamlink-python`). `npm run e2e:build` builds the debug app with `vite build --mode e2e` and `src-tauri/tauri.e2e.conf.json`, whose CSP must equal the production CSP plus the mock origin. `npm run e2e` runs the suite. Linux: it needs `tauri-driver` on `PATH` and free ports 4444, 4445 and 47811.
+- Windows: WebView2 runtime 150 and later ignores the `WEBVIEW2_*` environment variables in elevated processes, and CI runners are elevated, so msedgedriver cannot launch the app with a debugging port (`DevToolsActivePort file doesn't exist`). The e2e config opens WebView2 port 47812 through the window's `additionalBrowserArgs` (WebView2 API, honoured when elevated), and the suite starts the app and msedgedriver itself and attaches with `debuggerAddress`; `tauri-driver` is not used. msedgedriver comes from `E2E_NATIVE_DRIVER`, else `PATH`, and must match the WebView2 runtime version (CI: `EDGEWEBDRIVER`, same version as Edge and WebView2 on the runner). Free ports: 4444, 47811 and 47812.
+- `npm run e2e:build` fails unless the e2e windows equal the production windows plus `additionalBrowserArgs`. That setting replaces the wry default arguments, so its value restates `--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection` by hand; the check does not compare it.
 - `scripts/e2e.sh` runs both in Docker under Xvfb (CI job `e2e-linux`).
 - Linux uses a temporary config folder. Windows uses the real `%APPDATA%` and `%LOCALAPPDATA%` folders of the app: the suite refuses to start if they exist without its `.stgui-e2e` marker, and deletes them afterwards.
 - `src/lib/twitch/client.ts` reads `VITE_TWITCH_ORIGIN` only in mode `e2e`. The release job also fails when that variable is set or `build/` contains `127.0.0.1`.
 
 Open items (LOW unless noted, details in `.audit/AUDIT.md`):
 
-- Never run yet: the release and manifest workflows, the Windows end-to-end job (`EDGEWEBDRIVER` path, driver version), a real update on any system, the Windows installer hook. This needs a push and a test tag.
+- Never run yet: the release and manifest workflows, a real update on any system, the Windows installer hook. This needs a push and a test tag.
 - Scheduled scans run only from the default branch `master`, which keeps its own older scan, so until the cutover the `tauri` lockfiles are scanned only on push and pull request (MEDIUM, user decision).
-- The manifest is unsigned: someone with write access to the release assets could offer an older signed build as a newer version. Three quick publishes can drop the middle manifest run; `--clobber` leaves a short 404 gap; on a `release` event the manifest job runs the tag's copy of its script. msedgedriver may stay running after a local Windows run. Tauri downloads linuxdeploy at build time without a pin. `cargo audit` and `osv-scanner` skip the patched notification plugin. The `e2e-linux` job builds the Docker image on every run. The 2.x `--versioncheck` flag has no replacement.
+- The manifest is unsigned: someone with write access to the release assets could offer an older signed build as a newer version. Three quick publishes can drop the middle manifest run; `--clobber` leaves a short 404 gap; on a `release` event the manifest job runs the tag's copy of its script. Tauri downloads linuxdeploy at build time without a pin. `cargo audit` and `osv-scanner` skip the patched notification plugin. The `e2e-linux` job builds the Docker image on every run. The 2.x `--versioncheck` flag has no replacement.
 
 ### Phase 5: cutover (1 week)
 

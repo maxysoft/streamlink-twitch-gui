@@ -3,11 +3,18 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { ORIGIN } from "./mock-twitch.mjs";
 
-const csp = (file) => JSON.parse(readFileSync(new URL(`../src-tauri/${file}`, import.meta.url), "utf8")).app.security.csp;
+const app = (file) => JSON.parse(readFileSync(new URL(`../src-tauri/${file}`, import.meta.url), "utf8")).app;
+const e2e = app("tauri.e2e.conf.json");
+const production = app("tauri.conf.json");
 assert.equal(
-	csp("tauri.e2e.conf.json"),
-	csp("tauri.conf.json").replace("connect-src 'self'", `connect-src 'self' ${ORIGIN}`),
+	e2e.security.csp,
+	production.security.csp.replace("connect-src 'self'", `connect-src 'self' ${ORIGIN}`),
 	"src-tauri/tauri.e2e.conf.json must be the production CSP plus the mock Twitch origin",
+);
+assert.deepEqual(
+	e2e.windows.map(({ additionalBrowserArgs, ...window }) => window),
+	production.windows,
+	"src-tauri/tauri.e2e.conf.json windows must be the production windows plus additionalBrowserArgs",
 );
 
 const { status } = spawnSync(
