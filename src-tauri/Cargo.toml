@@ -1,6 +1,6 @@
 [package]
 name = "streamlink-twitch-gui"
-version = "3.0.0-alpha.2"
+version = "3.0.0-alpha.3"
 description = "A multi platform Twitch.tv browser for Streamlink"
 authors = ["Sebastian Meyer"]
 license = "MIT"

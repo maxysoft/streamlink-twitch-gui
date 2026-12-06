@@ -1,6 +1,19 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v3.0.0-alpha.3](https://github.com/maxysoft/streamlink-twitch-gui/tree/tauri) (2026-12-06)
+
+Test build from the `tauri` branch, not a usable app yet. It adds the UI foundation from phase 2 of TAURI_PLAN.md and replaces the phase 0 test page.
+
+- Added the app shell: new title bar with back and forward, side menu with all 2.x sections, light, dark and system themes, Roboto font and Font Awesome icons. Sections ported in phase 3 open a placeholder page
+- Added all 10 languages from 2.x, with automatic language detection. Theme and language can be changed under Settings, GUI
+- Added Twitch login and logout, with the token stored in the settings file or the system keyring
+- Added the import of 2.x settings, per-channel settings, search history and login on first start. A failed import is retried on the next start
+- Added settings storage in `settings.json`, written atomically. A corrupt file is kept as `settings.json.corrupt`; if the file cannot be read, the app says so and does not overwrite it
+- Added the navigation hotkeys from 2.x, including user-defined keys
+- Added `--goto` and `--launch` handling. From a second launch they act only with advanced settings and external commands on, as in 2.x
+
+
 ## [v3.0.0-alpha.2](https://github.com/maxysoft/streamlink-twitch-gui/tree/tauri) (2026-12-06)
 
 Test build from the `tauri` branch, not a usable app yet. Fixes from testing alpha 1 on Windows.
