@@ -60,7 +60,7 @@ describe("parseFile", () => {
 			version: 99,
 			importedFrom: "nwjs-2.7.3",
 			auth: { storage: "vault", token: "not a token!" },
-			channels: { "123": { streaming_quality: "ultra", streams_chat_open: true }, "": {} },
+			channels: { "123": { streaming_quality: "ultra", streams_chat_open: true }, "": {}, somechannel: {}, "12a": {} },
 			search: [
 				{ query: "foo", filter: "games", date: "2024-01-02T03:04:05.000Z", extra: 1 },
 				{ query: "foo", filter: "streams", date: "2024-01-02T03:04:05.000Z" },
