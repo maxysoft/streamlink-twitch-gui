@@ -1,6 +1,20 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v3.0.0-alpha.1](https://github.com/maxysoft/streamlink-twitch-gui/tree/tauri) (2026-12-06)
+
+Test build from the `tauri` branch, not a usable app yet. It adds the Rust backend from phase 1 of TAURI_PLAN.md. The phase 0 test page now uses the new commands.
+
+- Added Streamlink and chat launching built in Rust from launch settings the app owns. Changing an executable, custom Streamlink parameters, player arguments or a custom chat command needs confirmation in a native dialog
+- Added the provider, player and Python interpreter lookup, the Streamlink version check and the error detection from 2.x, with tests
+- Added the import of 2.x streaming and chat settings, including the migrations of older 2.x versions
+- Added the command line flags `--tray`, `--min`, `--max`, `--reset-window`, `--loglevel`, `--theme`, `--launch` and `--goto`, single instance, minimize and close to tray, tray items, and the macOS menu bar items
+- Added a notification icon cache limited to Twitch's image CDN, and optional storage of the Twitch token in the system keyring
+- Changed the login page to send the token in a POST body. The login listener has an overall timeout and a connection limit
+- Changed stopping a stream to stop the player too (a process group on Linux and macOS, a job object on Windows). Quitting the app, or a SIGTERM, SIGINT or SIGHUP, waits for streams to stop
+- Building now needs Rust 1.94
+
+
 ## [v3.0.0-alpha.0](https://github.com/maxysoft/streamlink-twitch-gui/tree/tauri) (2026-12-06)
 
 Test build from the `tauri` branch, not a usable app. It is the first build on Tauri 2 and SvelteKit and replaces the app with one test page for the phase 0 checks in TAURI_PLAN.md: frameless window, tray and close to tray, notification clicks, Twitch login, launching Streamlink, importing settings from 2.x, and the restored window position.
