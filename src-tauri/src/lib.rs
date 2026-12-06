@@ -96,6 +96,26 @@ fn second_launch(app: &AppHandle, argv: Vec<String>, _cwd: String) {
     emit(app, "cli:args", cli);
 }
 
+#[cfg(unix)]
+async fn exit_on_signal(app: AppHandle) {
+    use tokio::signal::unix::{SignalKind, signal};
+
+    let (Ok(mut term), Ok(mut int), Ok(mut hup)) = (
+        signal(SignalKind::terminate()),
+        signal(SignalKind::interrupt()),
+        signal(SignalKind::hangup()),
+    ) else {
+        log::warn!("Cannot install the signal handlers");
+        return;
+    };
+    tokio::select! {
+        _ = term.recv() => {}
+        _ = int.recv() => {}
+        _ = hup.recv() => {}
+    }
+    app.exit(0);
+}
+
 pub fn run() {
     let cli = cli::parse(std::env::args_os().map(|arg| arg.to_string_lossy().into_owned()))
         .unwrap_or_else(|e| e.exit());
@@ -146,6 +166,8 @@ pub fn run() {
                 info.version,
                 logs.display()
             );
+            #[cfg(unix)]
+            tauri::async_runtime::spawn(exit_on_signal(app.handle().clone()));
             window::setup(app.handle());
             Ok(())
         });
@@ -155,6 +177,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building the application")
         .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Reopen { .. } = event {
+                window::show(app, false);
+            }
             if let RunEvent::Exit = event {
                 app.state::<Streams>().kill_all();
             }
