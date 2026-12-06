@@ -3,7 +3,7 @@
 - Date: 2026-11-30
 - Baseline: `35859bf3` (identical to `streamlink/streamlink-twitch-gui` master)
 - Fix commits (phase 0): 2b6197f7, 773b85ef, e194cdf6, c372b9a6
-- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 20, version 3.0.0-alpha.3 on branch `tauri` (phase 2 UI foundation). The NW.js app on master stays at 2.7.3.
+- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 21, version 3.0.0-alpha.4 on branch `tauri` (phase 3 routes). The NW.js app on master stays at 2.7.3.
 - Process: update check only, no code changed. Outdated check with `npm-check-updates` 17.1.14, CVE scan with `osv-scanner` v2.2.4, both in Docker.
 
 ## Findings
@@ -754,12 +754,12 @@ Ids: `A` builder A (settings, auth, twitch, streaming), `B` builder B (ui), `S` 
 | A7 | `src/lib/twitch/client.ts:62` | LOW | Opus+Fable | fixed 8c25677b: 2xx empty/non-JSON body -> TwitchError |
 | A8 | `src/lib/twitch/client.ts:82` | LOW | Fable | deferred: any Helix 401 deletes token, also missing scope; unreachable while login requires all scopes (Jev fix 0.25) |
 | A9 | `src/lib/streaming/index.svelte.ts:86` | LOW | Fable | fixed 8c25677b: second changeQuality in flight refused |
-| S1 | `src/lib/auth/index.svelte.ts:92` | LOW (design) | Astra HIGH, arbiter LOW | open, user decision: page holds token by plan design (Helix client in page as 2.x); Jev confidence 0.00 |
+| S1 | `src/lib/auth/index.svelte.ts:92` | LOW (design) | Astra HIGH, arbiter LOW | decided in round 21 (user): the Twitch client and token stay in the page, by plan design (Helix client in page as 2.x); Jev confidence 0.00 |
 | S2 | `src/lib/auth/index.svelte.ts:138` | LOW | Astra MEDIUM, arbiter LOW | fixed 0ad87378: credential ops on one promise chain |
 | S3 | `src-tauri/src/settings.rs:34` | NOISE | Astra MEDIUM, arbiter NOISE | rejected-noise: symlink at .corrupt needs same user account |
 | S4 | `src-tauri/src/settings.rs:20` | LOW | Astra MEDIUM, arbiter LOW | deferred: unbounded read, same-user only (Jev 0.27) |
 | S5 | `src-tauri/src/settings.rs:59` | LOW | Astra MEDIUM, arbiter LOW | deferred: cap after IPC deserialise, compact vs pretty (Jev 0.22) |
-| S6/X5 | `src-tauri/src/settings.rs:45` | LOW-MEDIUM | Astra | open, user decision: .corrupt backup may keep plaintext token after logout (Jev fix 0.71 conf 0.43) |
+| S6/X5 | `src-tauri/src/settings.rs:45` | LOW-MEDIUM | Astra | decided in round 21 (user): `settings.json.corrupt` stays as is; logout revokes the token (Jev fix 0.71 conf 0.43) |
 | S7 | `src/lib/startup.ts:47` | LOW | Astra | deferred: second-launch events unbounded, local user only (Jev 0.24) |
 | B1 | `src/lib/hotkeys/index.ts:16` | LOW | Opus+Fable | deferred: hotkey tooltips not reactive to overrides (Jev 0.38) |
 | B2 | `src/lib/i18n/messages.ts:43` | LOW | Fable | deferred: zh-HK/zh-Hant -> zh-cn (Jev 0.41) |
@@ -797,7 +797,74 @@ Cost: Astra 3 calls, $0.38. TypeSafe: 4 batches.
 
 Open items: for branch `tauri`:
 
-- User decision S1: the page holds the token by plan design (Helix client in the page, as in 2.x). Astra rated HIGH, arbiter LOW, Jev confidence 0.00.
-- User decision S6/X5: the `.corrupt` backup may keep a plaintext token after logout (Jev fix 0.71, confidence 0.43).
+- Decided in round 21: S1 (the token stays in the page) and S6/X5 (`settings.json.corrupt` stays as is; logout revokes the token).
 - Deferred: A8, S4, S5, S7, B1, B2, Y1, Y3, Y4. R3 is documented in `TAURI_PLAN.md`. Y2 is won't fix.
+- Round 18 and 19 open items still apply: L14, S12, L15, L16, L17, R17-A4, W5, and the manual desktop checks.
+
+## Round 21 (2026-12-06): Tauri migration, phase 3 (routes)
+
+- Scope: phase 3 of `TAURI_PLAN.md` on branch `tauri`: lists, settings, services, channel and watching pages. Baseline: `88e3c1c9` (pre-work: link allowlist, `ExternalLink`, `tLines`). Version 3.0.0-alpha.4. Date: 2026-12-06.
+- Commits: integration `e3c3b218` (lists, settings, services merged). Lists `32d161bf`, `83d947fb`, `c63c49d2`, `ad5ea461`. Settings `06befad0`, `1da3cd8d`, `6ba02b0f`, `f9097cf1`, `207fc6d7`, `3ad0502d`. Services `c950c871`, `73f9de9e`, `c702c75f`. Channel `bee872e8`, `7b07c83e`, `37e29325`, `d0d2d47b`, `cd537299`. Cleanup `cfc2161a`. CI `8e90b401`. Release `986f0f97`.
+- Process: risk hunt (Fable, 21 risks, all forwarded to the builders before review; all handled, see builder reports). 4 Fable builders: lists, settings and services in parallel, then channel and watching on the merged tree `e3c3b218`. Each unit reviewed by Opus and Fable. 1 Opus arbiter round (6 findings). 2 Astra calls (security hunks, escape location). 2 Jev batches (67 and 13 questions) for severity and fix-now. 1 fix round by 4 fresh Fable fixers.
+- User decisions at phase 3 start: the Twitch client and token stay in the page. `settings.json.corrupt` stays as is (logout revokes the token). External links use an allowlist only. These close the two round 20 open items about them (S1 and S6/X5; marked decided in place above).
+
+Ids are local to this round: `S` services, `T` settings, `L` and `O` lists (`O` raised by the Opus reviewer only), `C` channel.
+
+| id | path:line (at review) | final sev | raised by | outcome |
+|----|-----------------------|-----------|-----------|---------|
+| S1 | `src/lib/notifications/index.svelte.ts:37` | MEDIUM | Fable | rejected-noise: notification clicks work on desktop. The patched plugin dispatches `actionPerformed` (`desktop.rs:81`, `:790`). |
+| S2 | `src/lib/notifications/dispatch.ts:60` | MEDIUM | Fable MEDIUM, Opus LOW, Astra LOW; arbiter LOW | fixed, `c950c871` (Jev split high/medium, Astra MEDIUM): the stream title went raw into the body. Linux servers with body markup parse it. The patched plugin now escapes it when the server has body-markup or cannot tell. |
+| S3 | `src/lib/notifications/index.svelte.ts:91` | MEDIUM | Fable, Opus (LOW) | fixed, `73f9de9e`: notifications showed after logout or pause, while icons were still loading. |
+| S4 | `src/routes/+layout.svelte:121` | LOW | Fable | deferred (Jev real 0.41): close-to-tray reads `isVisible()` after the fact. |
+| S5 | `src/routes/+layout.svelte:120` | MEDIUM | Fable, Opus, Astra (LOW) | deferred: a hung page blocks window close. 2.x behaved the same. |
+| S6 | `src/routes/+layout.svelte:83` | LOW | Fable, Opus | fixed, `c702c75f`: the debug dialog showed on every pre-release. It now uses the Rust `is_debug_build`. The 2.x daily throttle stays. |
+| S7 | `src/lib/notifications/index.svelte.ts:76` | MEDIUM | Fable, Opus (LOW) | fixed, `e3c3b218`: stream-and-chat click opened chat without the chat login. It now uses the stream launcher's chat helper. |
+| S8 | `src/routes/+layout.svelte:78` | LOW | Fable, Opus | won't fix: the version record in `localStorage` is accepted by both reviewers. Worst case is one extra changelog dialog. |
+| S9 | `src/lib/notifications/index.svelte.ts:16` | LOW | Fable | deferred: with more than 500 live followed streams, notifications repeat (`MAX_PAGES` 5 x 100). |
+| S10 | `src-tauri/capabilities/default.json:21` | LOW | Astra | won't fix: `allow-destroy` is needed by the close handler. |
+| T1 | `src/lib/settings/launch.svelte.ts:52` | MEDIUM | Fable, Opus | fixed, `06befad0`: `syncAdvanced` wrote `advanced=false` into the launch store after a failed settings load. Rust then stopped applying custom Streamlink parameters. |
+| T2 | `src/lib/settings/launch.svelte.ts:29` | MEDIUM | Opus (arbiter AGREE) | fixed, `06befad0`: a failed save reloaded, which synced, which saved again. Endless loop and growing log. |
+| T3 | `src/routes/settings/streams/+page.svelte:48` | MEDIUM | Fable, Opus (LOW) | fixed, `1da3cd8d`: a quality value that Rust rejects went blank without a message. |
+| T4 | `src/lib/forms/Select.svelte:26` | MEDIUM | Fable, Opus (LOW) | fixed, `6ba02b0f`: a stored value missing from the options showed the first option. Typical after importing a Windows profile on Linux. |
+| T5 | `src/routes/settings/channels/+page.svelte:18` | MEDIUM | Fable, Opus (LOW) | fixed, `f9097cf1`: one non-numeric channel key made the Helix lookup fail for every channel. |
+| T6 | `src/lib/settings/launch.svelte.ts:41` | LOW | Fable | deferred: `loadLaunch` can apply a stale `get` answer after a save. |
+| T7 | `src/lib/settings/index.svelte.ts:115` | LOW | Fable | fixed, `207fc6d7`: `saveFailed` stayed set after a later save worked. |
+| T8 | `src/lib/forms/RiskyInput.svelte:15` | MEDIUM | Opus (LOW) | fixed, `3ad0502d`: an unapplied risky draft was lost on navigation. It now asks first. |
+| L1 | `src/lib/content/data.ts:31` | HIGH | Fable, Opus | fixed by the merge: the services layout re-runs the loads when auth changes (`src/routes/+layout.svelte:48-53`). Residual: the sign-in hint can flash. LOW, deferred. |
+| L2 | `src/lib/streaming/start.ts:57` | MEDIUM | Fable (arbiter LOW) | fixed, `32d161bf`: hide without a tray left the window unreachable. |
+| L3 | `src/lib/content/data.ts:121` | MEDIUM | Fable (arbiter LOW) | deferred: team live members load in serial Helix calls. |
+| L4 | `src/lib/content/channel.ts:17` | MEDIUM | Fable (arbiter MEDIUM) | deferred: context-menu copy has no user gesture, so it may fail on WebKitGTK. Test live. Use the clipboard-manager plugin if it fails. |
+| L5 | `src/lib/streaming/start.ts:77` | MEDIUM | Fable, Opus (LOW) | fixed, `83d947fb`: change quality on an ended stream only reopened the dialog. |
+| L6 | `src/lib/streaming/StreamingModal.svelte:50` | LOW | Fable | deferred: the dialog stays on loading if launch throws. |
+| L7 | `src/lib/content/menu.ts:38` | MEDIUM | Fable, Opus (LOW) | fixed, `c63c49d2`: context menus were never closed. |
+| L8 | `src/lib/settings/schema.ts:244` | LOW | Fable | deferred: search history is not deduped on load. |
+| L9 | `src/lib/content/format.ts:64` | LOW | Fable, Opus, Astra | deferred: the user's vodcast regexp runs on titles. Titles are at most 140 chars. |
+| O2 | `src/lib/streaming/start.ts:108` | MEDIUM | Opus (arbiter LOW) | fixed, `ad5ea461`: a nested quality change dropped the pick and closed the dialog. `restartStream` is guarded too. |
+| O5 | `src/lib/streaming/index.svelte.ts:129` | LOW | Opus | deferred: side effects of a quality-change timeout. |
+| O7 | `src/lib/streaming/start.ts:87` | LOW | Opus | deferred: abort timing gaps. |
+| O8 | `src/lib/twitch/client.ts:155` | LOW | Opus | fixed, `cfc2161a`: `fetchAll` removed. The rest is used after the channel merge (rejected-noise). |
+| O9 | `src/lib/content/pager.ts:23` | MEDIUM | Opus | deferred (Jev fix 0.47): infinite scroll stops after 4 pages. |
+| C1 | `src/lib/channel/links.ts:15` | MEDIUM | Fable, Opus (LOW) | fixed, `7b07c83e`: an all-digit login was routed in-app as an id and opened another channel. |
+| C2 | `src/routes/channel/[user_id]/+layout.svelte:22` | LOW | Fable | fixed, `37e29325`: settings tab shown for a login param. |
+| C3 | `src/lib/channel/links.ts:7` | LOW | Fable | fixed, `bee872e8`: the reserved twitch.tv path list was incomplete. |
+| C4 | `src/routes/channel/[user_id]/+layout.ts:20` | MEDIUM | Fable (LOW) | fixed, `d0d2d47b`: a `getChannels` failure killed the page. |
+| C5 | `src/routes/watching/+page.ts:5` | MEDIUM | Fable, Opus (LOW) | fixed, `cd537299`: the watching page was not refreshed when a new stream started. |
+
+Counts: 37 findings. Fixed 22, deferred 12, rejected-noise 1, won't fix 2.
+
+Astra items checked, no finding: link allowlist and routes (no open redirect, route injection or look-alike host). Channel writes validate numeric ids.
+
+#### Dependency scan (Round 21)
+
+- Tool: `osv-scanner` v2.7.1 (image `sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde`) on `package-lock.json` (118 packages) and `src-tauri/Cargo.lock` (539 packages), 2026-12-06.
+- Result: no issues. 4 known advisories filtered by `osv-scanner.toml`: RUSTSEC-2026-0543 (chrono unmaintained), RUSTSEC-2026-0371 (zbus_names), RUSTSEC-2026-0370 (zvariant), RUSTSEC-2026-0372 (zvariant_derive). The zbus ones are unmaintained sub-crates merged into zbus 6.
+
+UI check: none run. Nothing ran in a real window. Needs a manual check: desktop notification click and Linux markup, context-menu copy (L4), close to tray and hide without tray, lists reload after login, quality change dialog, stream-and-chat click.
+
+Cost: Astra 2 calls. TypeSafe 2 batches (67 and 13 questions).
+
+Open items: for branch `tauri`:
+
+- Deferred: S4, S5, S9, T6, L3, L4, L6, L8, L9, O5, O7, O9, and the sign-in hint flash after L1. L4 needs a live test.
+- Round 20 open items still apply: A8, S4, S5, S7, B1, B2, Y1, Y3, Y4 (round 20 ids). S1 and S6/X5 are decided.
 - Round 18 and 19 open items still apply: L14, S12, L15, L16, L17, R17-A4, W5, and the manual desktop checks.
