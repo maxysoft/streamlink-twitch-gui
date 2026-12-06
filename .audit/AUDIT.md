@@ -3,7 +3,7 @@
 - Date: 2026-11-30
 - Baseline: `35859bf3` (identical to `streamlink/streamlink-twitch-gui` master)
 - Fix commits (phase 0): 2b6197f7, 773b85ef, e194cdf6, c372b9a6
-- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 21, version 3.0.0-alpha.4 on branch `tauri` (phase 3 routes). The NW.js app on master stays at 2.7.3.
+- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 22, version 3.0.0-alpha.5 on branch `tauri` (phase 4 updater, CI, e2e). The NW.js app on master stays at 2.7.3.
 - Process: update check only, no code changed. Outdated check with `npm-check-updates` 17.1.14, CVE scan with `osv-scanner` v2.2.4, both in Docker.
 
 ## Findings
@@ -868,3 +868,82 @@ Open items: for branch `tauri`:
 - Deferred: S4, S5, S9, T6, L3, L4, L6, L8, L9, O5, O7, O9, and the sign-in hint flash after L1. L4 needs a live test.
 - Round 20 open items still apply: A8, S4, S5, S7, B1, B2, Y1, Y3, Y4 (round 20 ids). S1 and S6/X5 are decided.
 - Round 18 and 19 open items still apply: L14, S12, L15, L16, L17, R17-A4, W5, and the manual desktop checks.
+
+## Round 22 (2026-12-06): Tauri migration, phase 4 (updater, CI and release, end-to-end suite)
+
+- Scope: phase 4 of `TAURI_PLAN.md` on branch `tauri`: in-app updater (B1), CI and release workflows with the updater manifest (B2), end-to-end smoke suite (B3). Baseline: `523eba0d`. Version 3.0.0-alpha.5. Release commit `e98c58ad`. Date: 2026-12-06.
+- Commits: B1 updater `4d5129e9`, `d4ba05d9`. B2 CI `74bc9cc4`, `604b00a4`, `84707ac5`, `e7e38397`. B3 e2e `e469ee96`, `ebbfbc7d`. Fix commits: B1 `8a6c0177`, B2 `c96e52bf`, `75b46e9b`, B3 `22b99ae6`, `9e5abde0`. Merges `e94e027b`, `27390675`, `ccd253a5`.
+- Process: 3 Fable builders in worktrees plus a Sonnet risk hunt. Each unit reviewed by Opus and Fable. 1 Opus arbiter round (6 findings). 2 Jev batches (5 and 64 questions). 3 Astra calls (decision, security pass, final look). 1 fix round by the same builders.
+- Decisions at phase 4 start: the signing key is generated in Docker into gitignored `.secrets/`, the public key is committed, and the user moves the private key and password to the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` plus an offline copy, then deletes the local one. Linux ships AppImage and tar.gz only. The release job leaves a draft. The app identifier is kept. Jev batch 1: updater through own Rust commands (1.0), own fetch WebDriver client without WebdriverIO (1.0), no ESLint (noul 0.16). Endpoint choice (Jev 0.6, confidence 0.2) and portable marker file (0.66, confidence 0.32) went to Astra 1, which chose a fixed manifest release (0.99) and the marker file (0.95). Astra disagreed with Jev on the endpoint, so the user chose the fixed manifest release `updater`: `latest.json` for stable, `beta.json` for all, and a prerelease app reads `beta.json`.
+
+Ids are local to this round: `U` updater (B1), `C` CI and release (B2), `E` end-to-end (B3), `X` extra (Astra 3 and one cross-unit reviewer item). Severity is the top Jev level (arbiter verdict where it adjusted, Astra where Jev had confidence 0.0 or the triage names it). Jev confidence under 0.5 is noted.
+
+| id | path:line (at review) | final sev | raised by | outcome |
+|----|-----------------------|-----------|-----------|---------|
+| U1 | `src/lib/modal/NewReleaseModal.svelte:39` | LOW | Opus MEDIUM; arbiter LOW | fixed, `8a6c0177`: Esc or dialog cancel closed the modal while the install kept running headless. `close` is a no-op while installing. |
+| U2 | `src/lib/modal/NewReleaseModal.svelte:29` | LOW | Opus; arbiter LOW | fixed, `8a6c0177`: `saveSettings().catch(() => {})` hid a failed write and still installed. The `.catch` is gone, so the error shows and the install stops. |
+| U3 | `src-tauri/src/updater.rs:120` | MEDIUM (Jev conf 0.53) | Opus, Fable (window-state, `updater.rs:105`) | fixed, `8a6c0177`: the own `on_before_exit` hook replaced the plugin default, so the tray icon stayed and window state was not saved on Windows. |
+| U4 | `src-tauri/src/updater.rs:158` | HIGH (Jev conf 0.31; both reviewers LOW) | Opus, Fable | fixed, `8a6c0177`: on Windows a failed installer start left the app running without streams and without the single-instance lock. |
+| U5 | `src-tauri/src/updater.rs:28` | LOW | Opus | fixed, `8a6c0177`: dead `UpdateInfo.date` removed. |
+| U6 | `src-tauri/permissions/updater.toml:1` | LOW | Opus, Fable | fixed, `8a6c0177`: the two update commands now use the `build.rs` `AppManifest` like the other commands. |
+| U7 | `src-tauri/Cargo.toml:24` | MEDIUM | Opus | fixed, `8a6c0177`: `default-features = false` dropped `system-proxy`, so checks failed behind a system proxy. |
+| U8 | `src-tauri/src/updater.rs:68` | MEDIUM | Opus | fixed, `8a6c0177`: macOS app run from a read-only DMG or a translocated copy was offered "Install and restart". It falls back to the download link. |
+| U9 | `src-tauri/src/updater.rs:16` | MEDIUM | Fable (LOW) | fixed, `8a6c0177`: one 600 s timeout bounded check and download, so slow links could never update. |
+| U10 | `src-tauri/src/updater.rs` (manifest URL check) | MEDIUM | Astra 2 (Jev LOW, confidence 0.0) | fixed, `8a6c0177`: artifact URLs from the unsigned manifest must start with the release download prefix. Blocks SSRF and oversize downloads before the signature check. |
+| U11 | `src-tauri/src/updater.rs` (`update_check`) | LOW | Astra 2 (Jev HIGH, confidence 0.14) | fixed, `8a6c0177`: no in-flight guard, so a compromised page could start concurrent 600 s checks. |
+| C1 | `.github/workflows/dependency-scan.yml:4` | MEDIUM | Fable; arbiter AGREE MEDIUM | deferred (user decision): `schedule` runs only from the default branch `master`, which keeps its own older scan. The `tauri` lockfiles get the weekly scan only after cutover. Push and pull request scans still run. |
+| C2 | `.github/workflows/tauri.yml:127` | LOW | Fable MEDIUM; arbiter LOW | rejected-noise (Jev real 0.12): the same Build step already ran on Windows before. `shell: bash` was added anyway as hardening, see C9. |
+| C3 | `.github/workflows/updater-manifest.yml:4` | MEDIUM | Opus, Fable | fixed, `75b46e9b`: promoting a pre-release fires `released`, not `published`, so `latest.json` missed the version. `released` is now a trigger. |
+| C4 | `.github/workflows/updater-manifest.yml:17` | MEDIUM | Opus, Fable | deferred (Jev fix 0.36): three quick publishes drop the middle pending run. Manual `workflow_dispatch` heals it. Documented. |
+| C5 | `.github/workflows/updater-manifest.yml:89` | MEDIUM | Opus | deferred (Jev fix 0.46): `--clobber` leaves a short 404 window. Documented. |
+| C6 | `.github/workflows/updater-manifest.yml:33` | LOW | Fable; Astra 2 HIGH | fixed (comment only), `75b46e9b`: Jev LOW (exploit needs repo write). The wrong comment that the job never runs tag-picked code was deleted. |
+| C7 | `.github/workflows/tauri.yml:130` | LOW | Fable, Astra 2 | fixed, `c96e52bf`: the release guard now also fails on a set `VITE_TWITCH_ORIGIN`, not only on a `127.0.0.1` literal in `build/`. |
+| C8 | `.github/workflows/tauri.yml:124` | HIGH (Jev conf 0.08; reviewer LOW) | Fable | fixed, `c96e52bf`: the signing secrets came with the whole build. Tag builds now use the protected `release` environment and dispatch builds are unsigned. |
+| C9 | `.github/workflows/tauri.yml:84` | MEDIUM | Fable | fixed, `c96e52bf`: `build` needs `test`, `e2e-linux` and `e2e-windows`. The Windows Build step also sets `shell: bash`. |
+| E1 | `e2e/smoke.test.mjs:33` | LOW | Opus, Fable; arbiter AGREE LOW | fixed, `9e5abde0`: a marker file lets a later run reclaim a stale e2e config dir, and cleanup is registered right after `mkdirSync`. |
+| E2 | `e2e/smoke.test.mjs:20` | LOW | Opus MEDIUM; arbiter LOW | fixed, `9e5abde0`: the guard and cleanup now cover `%LOCALAPPDATA%\<identifier>`. |
+| E3 | `src/lib/twitch/client.ts:3` | LOW | Opus, Fable, Astra 3 | fixed, `22b99ae6`: the override is read only when `import.meta.env.MODE === "e2e"`. |
+| E4 | `e2e/smoke.test.mjs:69` | LOW | Opus, Fable | fixed, `9e5abde0`: port 4444 is probed and a dead driver fails at once. |
+| E5 | `e2e/smoke.test.mjs:68` | LOW | Opus, Fable | deferred: `msedgedriver` may stay running after a local Windows run. Unverified on Windows. |
+| E6 | `e2e/webdriver.mjs:4` | LOW | Fable | fixed, `9e5abde0`: WebDriver fetch has a timeout. |
+| X1 | `src-tauri/tauri.conf.json:30` | MEDIUM | Fable (B2 review) | disproved: the B1 branch sets `bundle.createUpdaterArtifacts` and the pubkey (`b1.diff`). Cross-unit, the merged tree has both. |
+| X2 | `src-tauri/src/updater.rs` (plugin compares advertised version only) | HIGH | Astra 3 | deferred: downgrade replay through an unsigned manifest needs repo write. Known and accepted, documented as an open item. |
+| X3 | `src/lib/twitch/client.ts` (`.env` sets `VITE_TWITCH_ORIGIN`) | MEDIUM | Astra 3 | disproved: the override is read only in mode `e2e` (E3 fix `22b99ae6`). A production build uses mode `production`. |
+
+Counts: 29 findings (the Jev state carried 26 ids: 11 U, 9 C, 6 E). Fixed 21 (20 plus C6 comment only), deferred 5 (C1, C4, C5, E5, X2), rejected-noise 1 (C2), disproved 2 (X1, X3).
+
+Risk hunt (Sonnet, verified by main):
+
+| id | unit | outcome |
+|----|------|---------|
+| R1 | B1 | confirmed and sent: `AppHandle::restart` on the main thread skips `RunEvent::Exit`, so `Launch::shutdown` did not run. Explicit shutdown through `spawn_blocking`. |
+| R2 | B1 | confirmed and sent: the Windows install runs `on_before_exit` and then `std::process::exit(0)`. Download first, then stop streams. |
+| R3 | B1 | rejected for Linux and macOS: `cleanup_before_exit` releases the single-instance lock before the restart spawns. |
+| R4 | B1 | confirmed and sent: restart must not go through close-to-tray. |
+| R5 | B1 | confirmed and sent: a non-writable AppImage is not installable. |
+| R6 | B1 | confirmed and sent: macOS ad-hoc signature versus keychain after an update is a doc note. |
+| R7-R10 | B2 | confirmed and sent: manifest keys, publish trigger, concurrency and no-downgrade, injection, secrets and cache. |
+| R11 | B3, B2 | confirmed and sent: the override is compile-time only, and the release guard greps `127.0.0.1`. |
+| R12 | B1 | confirmed and sent: flush pending settings saves before install. Atomic writers: no corruption, only a tmp orphan. |
+| R13 | B1 | confirmed and sent: snooze persists. |
+| R14 | B3 | confirmed and sent: mock port. |
+
+Astra checks: call 1 decision (endpoint, marker file), call 2 security pass (C6 HIGH, U10 MEDIUM, U11 LOW, C7 and E3 LOW), call 3 final look (X2 HIGH, X3 MEDIUM).
+
+#### Dependency scan (Round 22)
+
+- Tools: `osv-scanner` (image `sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde`) on `package-lock.json` (118 packages) and `src-tauri/Cargo.lock` (556 packages); `cargo-audit` 0.23.0. Date 2026-12-06.
+- Result: osv-scanner no issues, 4 allowed unmaintained advisories filtered. cargo-audit 0 vulnerabilities, 4 allowed warnings: RUSTSEC-2026-0370, RUSTSEC-2026-0371, RUSTSEC-2026-0372, RUSTSEC-2026-0543.
+
+Verification: full check green: 227 Vitest tests, 115 Rust tests plus 7 plugin tests, 9 `node:test`, svelte-check 0 errors and 0 warnings, clippy, fmt. End-to-end suite: 1 pass. actionlint and shellcheck clean (builder runs).
+
+UI check: none run. Nothing ran in a real window. The updater was never tested with a real install.
+
+Cost: Astra 3 calls, $0.328 total ($0.052, $0.158, $0.118). TypeSafe 2 batches (5 and 64 questions).
+
+Open items: for branch `tauri`:
+
+- Never run yet: the release and manifest workflows, the Windows end-to-end job (`EDGEWEBDRIVER` path, driver version), a real update on any system, the Windows installer hook. This needs a push and a test tag.
+- Scheduled scans run only from the default branch `master`, which keeps its own older scan, so until the cutover the `tauri` lockfiles are scanned only on push and pull request (MEDIUM, user decision, C1).
+- The manifest is unsigned: someone with write access to the release assets could offer an older signed build as a newer version (X2). Three quick publishes can drop the middle manifest run (C4); `--clobber` leaves a short 404 gap (C5); on a `release` event the manifest job runs the tag's copy of its script. msedgedriver may stay running after a local Windows run (E5). Tauri downloads linuxdeploy at build time without a pin. `cargo audit` and `osv-scanner` skip the patched notification plugin. The `e2e-linux` job builds the Docker image on every run. The 2.x `--versioncheck` flag has no replacement.
+- Round 21 and earlier open items still apply.
