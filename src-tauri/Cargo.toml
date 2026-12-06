@@ -5,7 +5,7 @@ description = "A multi platform Twitch.tv browser for Streamlink"
 authors = ["Sebastian Meyer"]
 license = "MIT"
 edition = "2024"
-rust-version = "1.92"
+rust-version = "1.94"
 
 [lib]
 name = "streamlink_twitch_gui_lib"
