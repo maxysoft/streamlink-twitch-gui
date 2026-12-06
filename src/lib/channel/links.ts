@@ -4,7 +4,42 @@ export type Piece = { text: string; url?: string; channel?: string };
 
 const CANDIDATE = /^(https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d{2,5})?(?:[/?#]\S*)?$/i;
 const CHANNEL = /^(?:https?:\/\/)?(?:(?:www|secure|go)\.)?twitch\.tv\/(\w+)(?:\/profile)?\/?(?:[?#]|$)/i;
-const RESERVED = ["directory", "login", "signup", "logout", "settings"];
+const RESERVED = [
+	"directory",
+	"login",
+	"signup",
+	"logout",
+	"settings",
+	"videos",
+	"turbo",
+	"store",
+	"jobs",
+	"drops",
+	"search",
+	"subscriptions",
+	"wallet",
+	"inventory",
+	"downloads",
+	"prime",
+	"p",
+	"friends",
+	"following",
+	"payments",
+	"bits",
+	"activate",
+	"redeem",
+	"popout",
+	"embed",
+	"moderator",
+	"broadcast",
+	"team",
+	"u",
+	"user",
+	"legal",
+	"privacy",
+	"partner",
+	"creatorcamp",
+];
 const TOKEN = /^([("'<[]*)(.*?)([)"'>\].,;:!?]*)$/s;
 
 function toLink(core: string): Piece | null {

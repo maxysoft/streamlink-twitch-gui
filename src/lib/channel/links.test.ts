@@ -34,6 +34,10 @@ describe("splitLinks", () => {
 		});
 	});
 
+	it("does not take Twitch site pages for channels", () => {
+		expect(splitLinks("www.twitch.tv/Drops")).toEqual([{ text: "www.twitch.tv/Drops", url: "https://www.twitch.tv/Drops" }]);
+	});
+
 	it("leaves every other link as plain text", () => {
 		for (const text of [
 			"https://example.com/path",
