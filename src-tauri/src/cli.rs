@@ -1,30 +1,11 @@
-use clap::Parser;
+use clap::{Arg, Command, CommandFactory, Parser};
 use log::LevelFilter;
 use serde::Serialize;
 use tauri::State;
 
-const FLAGS: [&str; 16] = [
-    "tray",
-    "hide",
-    "hidden",
-    "min",
-    "minimize",
-    "minimized",
-    "max",
-    "maximize",
-    "maximized",
-    "reset-window",
-    "loglevel",
-    "theme",
-    "launch",
-    "goto",
-    "help",
-    "version",
-];
-
 /// A multi platform Twitch.tv browser for Streamlink
 #[derive(Parser, Clone, Debug, Default, PartialEq, Serialize)]
-#[command(version, ignore_errors = true)]
+#[command(version, ignore_errors = true, args_override_self = true)]
 #[serde(rename_all = "camelCase")]
 pub struct Cli {
     /// Start in the tray, without showing the window
@@ -73,15 +54,58 @@ impl Cli {
 }
 
 pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Cli, clap::Error> {
-    let mut args = args.into_iter();
-    Cli::try_parse_from(args.next().into_iter().chain(args.filter(|arg| known(arg))))
+    Cli::try_parse_from(filter(&command(), args))
 }
 
-fn known(arg: &str) -> bool {
-    match arg.strip_prefix("--") {
-        Some(flag) => FLAGS.contains(&flag.split_once('=').map_or(flag, |(name, _)| name)),
-        None => !arg.starts_with('-') || matches!(arg, "-l" | "-h" | "-V"),
+fn command() -> Command {
+    let mut command = Cli::command();
+    command.build();
+    command
+}
+
+fn spellings(arg: &Arg) -> impl Iterator<Item = String> {
+    let longs = arg
+        .get_long()
+        .into_iter()
+        .chain(arg.get_all_aliases().unwrap_or_default());
+    let shorts = arg
+        .get_short()
+        .into_iter()
+        .chain(arg.get_all_short_aliases().unwrap_or_default());
+    longs
+        .map(|long| format!("--{long}"))
+        .chain(shorts.map(|short| format!("-{short}")))
+}
+
+fn filter(command: &Command, args: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut args = args.into_iter().peekable();
+    let mut kept: Vec<String> = args.next().into_iter().collect();
+    while let Some(arg) = args.next() {
+        if !arg.starts_with('-') {
+            kept.push(arg);
+            continue;
+        }
+        let (flag, value) = arg
+            .split_once('=')
+            .map_or((arg.as_str(), None), |(flag, value)| (flag, Some(value)));
+        let Some(known) = command
+            .get_arguments()
+            .find(|known| spellings(known).any(|s| s == flag))
+        else {
+            continue;
+        };
+        match (known.get_action().takes_values(), value) {
+            (true, Some(_)) => kept.push(arg),
+            (true, None) => {
+                if let Some(value) = args.next_if(|next| !next.starts_with('-')) {
+                    kept.extend([arg, value]);
+                }
+            }
+            (false, Some("false")) => {}
+            (false, _) => kept.push(flag.to_owned()),
+        }
     }
+    kept
 }
 
 #[tauri::command]
@@ -187,6 +211,58 @@ mod tests {
                 ..Cli::default()
             }
         );
+    }
+
+    #[test]
+    fn every_argument_and_alias_passes_the_filter() {
+        let command = command();
+        let mut flags = Vec::new();
+        for arg in command.get_arguments() {
+            let longs = arg
+                .get_long()
+                .into_iter()
+                .chain(arg.get_all_aliases().unwrap_or_default());
+            let shorts = arg
+                .get_short()
+                .into_iter()
+                .chain(arg.get_all_short_aliases().unwrap_or_default());
+            flags.extend(
+                longs
+                    .map(|long| format!("--{long}"))
+                    .chain(shorts.map(|short| format!("-{short}"))),
+            );
+        }
+        for flag in [
+            "--help",
+            "-V",
+            "--hidden",
+            "--minimized",
+            "--maximize",
+            "-l",
+            "--reset-window",
+        ] {
+            assert!(flags.iter().any(|f| f == flag), "{flag}");
+        }
+        for flag in flags {
+            let input = args(&[&flag, "x"]);
+            assert_eq!(filter(&command, input.clone()), input);
+        }
+    }
+
+    #[test]
+    fn later_arguments_survive_a_bad_one_and_the_last_value_wins() {
+        let expected = Cli {
+            min: true,
+            launch: Some("foo".into()),
+            ..Cli::default()
+        };
+        assert_eq!(cli(&["--min=1", "--launch", "foo"]), expected);
+        assert_eq!(cli(&["--loglevel", "--min", "--launch=foo"]), expected);
+        assert_eq!(
+            cli(&["--launch", "a", "--min", "--min", "--launch", "foo"]),
+            expected
+        );
+        assert!(!cli(&["--min=false"]).min);
     }
 
     #[test]
