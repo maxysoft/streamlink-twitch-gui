@@ -12,7 +12,7 @@ Status 2026-12-06. Baseline `7bea74ba`, version 2.7.3, NW.js 0.121.0, Ember 3.7.
 | Scope | Drop Growl, drop 32-bit Windows, add the Tauri auto-updater. Portable archives stay. | user |
 | UI framework | Svelte 5 + SvelteKit (static SPA) + TypeScript | Jev 0.81 (Ember 7 0.17) |
 | System code | Typed Rust commands; the webview gets no generic spawn, fs or shell access | Jev 1.0 |
-| Settings storage | JSON file through `tauri-plugin-store` | Jev 1.0 |
+| Settings storage | `settings.json` through two own Rust commands and the atomic writer of `launch.json`. `tauri-plugin-store` dropped: its JS API resolves any page path against AppData (so the page could reach `launch.json`) and saves with a plain `fs::write` | Jev 0.93 (was plugin, Jev 1.0) |
 | Notifications | Official notification plugin, click through `onAction` | Jev 1.0 |
 | Twitch login | Implicit grant on `http://localhost:65432/redirect` (unchanged), served by an own loopback listener in Rust (`tauri-plugin-oauth` failed phase 0 review) | Jev 0.80; listener Jev 0.86 |
 | Styles | Plain modern CSS, component-scoped. Less and Bootstrap 3 go. | Jev 0.95 |
@@ -38,7 +38,7 @@ Versions are the latest stable on 2026-12-06. Pin exact versions at the start of
 | Part | Choice |
 |---|---|
 | Shell | `tauri` 2.13.0, `@tauri-apps/api` and `@tauri-apps/cli` 2.13.0. Rust MSRV 1.94 (needed by `tauri-plugin-dialog` 2.9.0), built with stable Rust 1.100. |
-| Tauri plugins | `single-instance` 2.5.5, `window-state` 2.5.1, `log` 2.10.2, `store` 2.5.1, `opener` 2.7.3, `clipboard-manager` 2.5.0, `dialog` 2.9.0, `notification` 2.8.1 (patched copy, see phase 1 results), `updater` 2.14.1, `process` 2.4.0 (relaunch after update). Tray and menus come from Tauri core (`tray-icon` feature). |
+| Tauri plugins | `single-instance` 2.5.5, `window-state` 2.5.1, `log` 2.10.2, `opener` 2.7.3, `clipboard-manager` 2.5.0, `dialog` 2.9.0, `notification` 2.8.1 (patched copy, see phase 1 results), `updater` 2.14.1, `process` 2.4.0 (relaunch after update). Tray and menus come from Tauri core (`tray-icon` feature). |
 | Not used | `shell` and `fs` plugins (too broad for a webview that renders Twitch content), `http` plugin (only as a fallback if a Twitch endpoint blocks CORS, see phase 0). |
 | Rust crates | `tokio` (through Tauri) for processes, `serde`, `clap` for the command line, `which` for PATH lookup, a pure-Rust LevelDB reader for the data import (`rusty-leveldb` 4.0.2, maintained; it pulls `fs2`, which is unmaintained). |
 | UI | Svelte 5.60, SvelteKit 3.5 with `adapter-static` 4.0 (SPA fallback, `ssr = false`), Vite 8.4, TypeScript 6.0.3 (`svelte-check` 4.7.9 accepts only TypeScript 5 and 6). SvelteKit 3 reads its config from `sveltekit({...})` in `vite.config.ts` (no `svelte.config.js`), `tsconfig.json` extends `$app/tsconfig`, and the `$lib` alias is gone (`#lib` through `package.json` `imports`, or an explicit alias). |
@@ -70,6 +70,7 @@ Removed completely: `ember-source`, `ember-data`, `ember-data-model-fragments`, 
 | `start_login(state)`, `cancel_login()`, event `login:redirect` | `utils/node/http/HttpServer.js`, auth service server part | Own listener on `127.0.0.1` and `::1` port 65432. The page POSTs the fragment to `/token`; the `state` must match. 5 s per request, 8 KiB head, 4 KiB body, 32 connections, 10 min overall (`url: null` on timeout). |
 | `import_legacy_data() -> Option<LegacyData>` | none (new) | See "User data import". Also writes the 2.x streaming and chat settings to `launch.json` if it does not exist yet. |
 | `token_keyring_get()`, `token_keyring_set(token)`, `token_keyring_delete()` | none (new) | Keyring backend of the token setting. |
+| `settings_load() -> Option<object>`, `settings_save(object)` | localStorage, ember-data adapter | `app_config_dir()/settings.json`, no path from the page. Object only, 1 MiB cap, atomic write (temp file, fsync, rename, 0600) under its own lock. Corrupt file: copied to `settings.json.corrupt`, then loads as `{}`. Read error: `Err`, the page disables saves for the session and shows a banner. |
 | `get_cli_args()`, `show_window()`, `set_gui_integration(integration, closeToTray, minimizeToTray)`, `set_tray_items(items)`, events `tray:action`, `menu:action` | `nwjs/**` | See "Window, tray and menus" below. |
 | event `cli:args` | `App.on("open")`, `nwjs/argv.js` | `single-instance` forwards the second instance's argv. `clap` parses both launches with the same flags (`--tray`, `--min`, `--max`, `--reset-window`, `--loglevel`, `--theme`, `--launch`, `--goto`). `--versioncheck` and `--logfile` go away (the updater and log plugin replace them). |
 
@@ -90,7 +91,7 @@ Window, tray and menus are handled in Rust at startup plus the JS window API:
 
 - One SvelteKit route per current route (38 routes in 13 groups: about, application, channel, error, games, index, loading, search, settings, streams, team, user, watching).
 - `src/lib/twitch/`: a typed Helix client in place of ember-data's 18 models, 17 adapters and 21 serializers: `fetch` with `Client-ID` and `Bearer`, a 10 s timeout, `cache: "no-cache"`, batching of at most 100 ids per request. Plain objects, no model layer.
-- `src/lib/settings/`: one typed settings object with defaults, saved through `tauri-plugin-store`. Model fragments become nested objects.
+- `src/lib/settings/`: one typed settings object with defaults, saved through `settings_load`/`settings_save` (see phase 2 results). Model fragments become nested objects.
 - `src/lib/i18n/`: locale JSON, `intl-messageformat`, the same keys as today.
 - Themes from `src/config/themes.json` become CSS custom properties.
 - Hotkeys stay in-app (no global shortcuts were used). `navigator.keyboard.getLayoutMap()` does not exist in WebKit, so fall back to `event.key` when it is missing.
@@ -101,7 +102,7 @@ Window, tray and menus are handled in Rust at startup plus the JS window API:
 
 Today all settings and the Twitch token are in NW.js's Chromium localStorage: keys `auth`, `channelsettings`, `search`, `settings`, `versioncheck`, `window`, plus the old single key `app`.
 
-1. On first start (no store file yet), `import_legacy_data` looks for the NW.js profile. Paths are checked on real 2.7.x installs in phase 0: expected `~/.config/streamlink-twitch-gui` (Linux), `%LOCALAPPDATA%\streamlink-twitch-gui\User Data` (Windows), `~/Library/Application Support/streamlink-twitch-gui` (macOS), each with `Default/Local Storage/leveldb`.
+1. On first start (no `settings.json` yet), `import_legacy_data` looks for the NW.js profile. Paths are checked on real 2.7.x installs in phase 0: expected `~/.config/streamlink-twitch-gui` (Linux), `%LOCALAPPDATA%\streamlink-twitch-gui\User Data` (Windows), `~/Library/Application Support/streamlink-twitch-gui` (macOS), each with `Default/Local Storage/leveldb`.
 2. It copies the LevelDB directory to a temporary dir and reads only the copy. The NW.js profile is never changed, so the old version still works.
 3. It reads the keys of the app origin and decodes the values (prefix byte `0` = UTF-16LE, `1` = Latin-1), then returns the raw JSON strings.
 4. TypeScript runs the existing migrations (ported from `init/initializers/localstorage/namespaces.js` and `settings.js`), maps them to the new settings schema, writes the store and sets `importedFrom: "nwjs-<version>"`. The `window` namespace is dropped (`window-state` starts fresh).
@@ -204,6 +205,29 @@ Alpha 1 test on Windows (3.0.0-alpha.2):
 - Handle `stream:exit` arriving before `launch_stream` resolves. A quality change is kill, wait for `stream:exit`, launch.
 - Before wiring `tauri-plugin-store`, check that the page cannot reach `launch.json` through it.
 - Call `show_window()` after the first render.
+
+### Phase 2 results (2026-12-06)
+
+Version 3.0.0-alpha.3. Two Fable builders (data layer with Rust, UI shell), each reviewed by Opus and Fable, Astra security passes, two fix rounds; see `.audit/AUDIT.md` round 20. 80 Vitest tests (12 files), 108 Rust tests, svelte-check, clippy and fmt clean in Docker. Nothing ran in a real window yet.
+
+UI reference:
+
+- Routes: one SvelteKit page per 2.x Ember route, paths kept (camelCase included) so `--goto` accepts 2.x route names (`settings.gui`) and paths (`/settings/gui`) through `resolveRoute` in `src/lib/routes.ts`. Sections ported in phase 3 show a placeholder. `/` redirects to the homepage setting.
+- Design: new visual design (user decision), plain CSS custom properties in `src/app.css`, `html[data-theme=light|dark]`, `system` follows `prefers-color-scheme` live. An invalid `--theme` is ignored, as in 2.x. Roboto 400/500 from `@fontsource/roboto`; `build.assetsInlineLimit: 0` keeps fonts out of `data:` URIs (CSP `font-src` falls back to `'self'`).
+- i18n: `src/lib/i18n/locales/<lang>.json`, converted once from the 2.x YAML with `js-yaml` (top-level key = former file name, values identical). `en` is bundled, the other 9 load lazily. `language: auto` matches `navigator.languages`. New strings live under `tauri` in `en.json` only. `t()` returns plain text: the 5 2.x strings with HTML (`modal.debug.body`, `modal.firstrun.body`, `routes.about.donation.text`, `settings.main.advanced.description`, `settings.hotkeys.navigation.notes`) need a rich-text renderer in phase 3, never `{@html}`.
+- Modals: native `<dialog>` stack in `src/lib/modal/` (`openModal`, `closeModal`, `confirmModal`); modals stay open across route changes. Hotkeys: port of 2.x `hotkey.js` in `src/lib/hotkeys/`, only the `navigation` and modal close namespaces are registered so far.
+- Startup (`src/lib/startup.ts`): `settings_load`, then on first start `import_legacy_data` before any `launch_settings_set*`; `cli:args` listener before `get_cli_args`. First-launch arguments act ungated; second-launch `--goto` and `--launch` need `advanced` and `gui.externalcommands` (2.x `instance-initializer.js`). The window is shown after the first render in the saved language, on every path. Session restore and `--launch` run after the window is shown.
+- `settings.json`: `{version: 1, importedFrom?, settings, auth: {storage, token}, channels, search}`. `importedFrom` is `nwjs-<version>` from the 2.x `versioncheck` key, or `nwjs`. The 2.x single `app` key is unwrapped, and one origin is picked (the one with `settings.records[1]`), in TypeScript and in the Rust launch import. A failed import saves nothing at startup, so the next start retries it; once the user changes anything, `settings.json` exists and the import is not retried.
+- Auth (`src/lib/auth/`): random `state`, token from `login:redirect` checked against it, validated (client id and all scopes), never logged. An epoch counter drops results of logins and restores that were cancelled or logged out (best-effort revoke of the dropped token). Credential writes run on one promise chain; switching storage reads the token from the current store and writes the new store first. A Helix 401 logs out.
+- Twitch client (`src/lib/twitch/client.ts`): Helix with `Client-ID` and Bearer, 10 s timeout, `cache: "no-cache"`, 100 ids per request, cursor pagination that also stops on an empty page, typed `TwitchError` for HTTP, network, timeout and invalid answers.
+- Streaming state (`src/lib/streaming/`): listeners registered before `launch_stream`, so an early `stream:exit` is kept; a quality change kills, waits for its own exit, relaunches, and a second change in flight is refused.
+
+Open items:
+
+- Token at rest and in the page (Astra HIGH, arbiter LOW as design, Jev confidence 0.00): the page holds the Twitch token because the plan puts the Helix client in the page, as 2.x did. CSP `script-src 'self'`, no `{@html}` and a `connect-src` limited to Twitch are the mitigations. Moving all Twitch calls into Rust is the alternative; decision for the user.
+- A `settings.json.corrupt` backup can keep a plaintext token after logout (Jev fix 0.71 at confidence 0.43, Astra fix). Fixing it means deleting or redacting user backup data; decision for the user.
+- Deferred LOW: no hourly token re-validation (2.x `validate-interval`); a logout while the startup restore reads the keyring deletes but does not revoke that token; hotkey tooltips are not reactive to user overrides; `zh-HK`/`zh-Hant` resolve to `zh-cn`; any Helix 401 deletes the token, also for a missing scope; double-failure keyring cleanup cases; opener allows only `id.twitch.tv` (about page links are plain text; wanted rule `https://github.com/maxysoft/streamlink-twitch-gui/*`).
+- Not run in a real window: layout, themes, dialog focus, hotkeys and the read-error banner are checked only by svelte-check, unit tests and the build.
 
 ### Phase 3: routes (4-6 weeks)
 
