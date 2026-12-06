@@ -87,6 +87,10 @@ Section "<%= displayname %>" SEC_DEFAULT
 	nsExec::Exec /TIMEOUT=3000 '${KillCmd}'
 
 	SetOutPath $INSTDIR
+	# Shipped up to 2.7.2: File /r only overwrites, and the uninstaller only knows the current files
+	Delete "$INSTDIR\dxcompiler.dll"
+	Delete "$INSTDIR\dxil.dll"
+	Delete "$INSTDIR\locales\*.pak.info"
 	File /r "<%= dirinput %>\*"
 
 	WriteUninstaller "$INSTDIR\${UninstallerFile}"
