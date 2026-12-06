@@ -95,8 +95,6 @@ export type TrayItem = { id: string; label: string; checked?: boolean };
 export type TrayAction = { id: string; checked: boolean | null };
 export type MenuAction = { id: "preferences" | "refresh" };
 
-export const CLIENT_ID = "phiay4sq36lfv9zu7cbqwz2ndnesfd8";
-
 export const launchStream = (id: number, request: StreamRequest) => invoke<void>("launch_stream", { id, request });
 export const killStream = (id: number) => invoke<void>("kill_stream", { id });
 export const launchChat = (request: ChatRequest) => invoke<void>("launch_chat", { request });
@@ -119,6 +117,8 @@ export const clearIcons = () => invoke<void>("clear_icons");
 export const tokenKeyringGet = () => invoke<string | null>("token_keyring_get");
 export const tokenKeyringSet = (token: string) => invoke<void>("token_keyring_set", { token });
 export const tokenKeyringDelete = () => invoke<void>("token_keyring_delete");
+export const settingsLoad = () => invoke<Record<string, unknown> | null>("settings_load");
+export const settingsSave = (value: Record<string, unknown>) => invoke<void>("settings_save", { value });
 
 const on =
 	<T>(event: string) =>
@@ -131,4 +131,4 @@ export const onCliArgs = on<Cli>("cli:args");
 export const onTrayAction = on<TrayAction>("tray:action");
 export const onMenuAction = on<MenuAction>("menu:action");
 
-export const mask = (token: string) => `${token.slice(0, 4)}…`;
+export const errorText = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e));

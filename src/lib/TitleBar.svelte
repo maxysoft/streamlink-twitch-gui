@@ -2,7 +2,7 @@
 	import { onMount } from "svelte";
 	import { getCurrentWindow } from "@tauri-apps/api/window";
 	import { version } from "../../package.json";
-	import { errorText } from "./spike/log.svelte";
+	import { errorText } from "./commands";
 
 	const win = getCurrentWindow();
 	let maximized = $state(false);
