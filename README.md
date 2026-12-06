@@ -10,6 +10,10 @@ Version 3 is built on [Tauri 2][Tauri] with [SvelteKit][SvelteKit] and Rust. It 
 
 This repository is a fork of [streamlink/streamlink-twitch-gui][Upstream].
 
+> [!WARNING]
+> Version 3 was written largely with AI assistance (Claude) and reviewed by the maintainer.
+> The 3.0.0-beta.1 builds have been tested by hand only on Windows 11. The Linux and macOS builds are not tested yet.
+
 [Releases][Releases] / [Changelog][Changelog] / [Wiki][Wiki]
 
 
