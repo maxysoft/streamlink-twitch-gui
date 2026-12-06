@@ -19,19 +19,19 @@ body:
       options:
         - label: I understand that **Streamlink Twitch GUI** is just a launcher for **Streamlink**
           required: true
-        - label: "[I have read the contribution guidelines](https://github.com/streamlink/streamlink-twitch-gui/blob/master/CONTRIBUTING.md)"
+        - label: "[I have read the contribution guidelines](https://github.com/maxysoft/streamlink-twitch-gui/blob/master/CONTRIBUTING.md)"
           required: true
-        - label: "[I have checked the list of open and recently closed issues](https://github.com/streamlink/streamlink-twitch-gui/issues?q=is%3Aissue+sort%3Aupdated-desc)"
+        - label: "[I have checked the list of open and recently closed issues](https://github.com/maxysoft/streamlink-twitch-gui/issues?q=is%3Aissue+sort%3Aupdated-desc)"
           required: true
-        - label: "[I have checked the commit log of the master branch](https://github.com/streamlink/streamlink-twitch-gui/commits/master)"
+        - label: "[I have checked the commit log of the master branch](https://github.com/maxysoft/streamlink-twitch-gui/commits/master)"
           required: true
   - type: input
     attributes:
       label: Streamlink Twitch GUI version
       description: |
-        [Only the **latest stable release** or **latest build from the master branch** will be accepted.](https://github.com/streamlink/streamlink-twitch-gui#download)
+        [Only the **latest release** or **latest build from the master branch** will be accepted.](https://github.com/maxysoft/streamlink-twitch-gui#download)
         The exact version string can be found in the application's "About" menu.
-      placeholder: "eg. v1.11.0 or v1.11.0+62.g414cdfc1"
+      placeholder: "eg. 3.0.0-beta.1"
     validations:
       required: true
   - type: input
@@ -47,8 +47,9 @@ body:
       label: Operating system, environment and configuration details
       description: |
         Anything useful for the developers to understand your system's environment and the application's configuration.
+        Name the download you use: Windows installer, Windows portable zip, Linux AppImage, Linux tar.gz or macOS dmg.
       placeholder: |
-        eg. Windows 10 21H1, macOS 10.15 Catalina, Ubuntu 20.04 LTS, Arch Linux, etc.
+        eg. Windows 11 24H2 (installer), macOS 15 (dmg), Ubuntu 24.04 LTS (AppImage), Arch Linux (tar.gz), etc.
     validations:
       required: true
   - type: textarea

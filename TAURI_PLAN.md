@@ -288,15 +288,7 @@ Open items (LOW unless noted, details in `.audit/AUDIT.md`):
 
 Version 3.0.0-alpha.5. Three Fable builders in parallel (updater, CI and release, end-to-end suite), each unit reviewed by Opus and Fable, one Opus arbiter round, three Astra security passes, Jev for severity and fix-now, one fix round by the same builders; see `.audit/AUDIT.md` round 22. 227 Vitest tests, 115 Rust tests plus 7 of the patched notification plugin, 9 `node:test` tests of the release scripts and the end-to-end smoke test pass in Docker; svelte-check, clippy, fmt, actionlint and shellcheck are clean. No release was built on GitHub yet, and nothing ran on Windows or macOS.
 
-Release procedure:
-
-1. Once: create the GitHub environment `release` with a deployment rule for tags `v*` (required reviewers optional). Store `TAURI_SIGNING_PRIVATE_KEY` (content of `.secrets/updater.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (content of `.secrets/updater.password`) as its environment secrets, not as repository secrets. Keep an offline copy of both, then delete `.secrets/`. Without the key, installed apps can never update again.
-2. Bump the version (`package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`), add the `CHANGELOG.md` entry, push a tag `vX.Y.Z`.
-3. The "Tauri" workflow runs the tests and the Linux end-to-end job, builds signed on `windows-latest`, `ubuntu-22.04` and `macos-latest` (environment `release`), and creates a draft release with the 6 assets, 3 `.sig` files and `latest.json` (notes from the CHANGELOG section). Versions with `-` become pre-releases. A re-run uploads into the same draft; a tag whose release is already published fails. A tag that differs from `package.json` only warns.
-4. Check the draft and publish it by hand. The "Updater manifest" workflow (events `published` and `released`) copies its `latest.json` to the permanent pre-release `updater`: a pre-release replaces `beta.json`, a full release replaces `latest.json` and `beta.json`, an older version never replaces a newer one. If it did not run, or a run was dropped (GitHub keeps one pending run per concurrency group), run it by hand with the tag.
-5. Manual runs of "Tauri" (alpha tests) get no secrets: they build without updater artifacts and keep the files as workflow artifacts for 14 days.
-
-Assets: `streamlink-twitch-gui-{version}-windows-x64-setup.exe`, `-windows-x64-portable.zip` (with a file `portable` next to the exe), `-linux-x86_64.AppImage`, `-linux-x86_64.tar.gz`, `-macos-universal.dmg`, `-macos-universal.app.tar.gz`. Scripts: `scripts/package-release.sh` (names and archives), `scripts/updater-manifest.mjs` (`latest.json` and channel choice).
+Release procedure and asset names: see "Releases (maintainers)" in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Updater reference:
 
@@ -324,6 +316,32 @@ Open items (LOW unless noted, details in `.audit/AUDIT.md`):
 
 - Betas `3.0.0-beta.N` from the branch, manual test matrix on Windows 10 and 11, macOS (arm64 and x64), Ubuntu LTS, Fedora, X11 and Wayland, NVIDIA and Intel/AMD.
 - Delete `legacy/`, Grunt, webpack, `build/` NW.js resources, the NSIS script and the AppImage build env. Update README, CONTRIBUTING, CHANGELOG `3.0.0`, and merge to `master`.
+
+### Phase 5 results (2026-12-06)
+
+Version 3.0.0-beta.1, the first beta.
+
+Removed: `legacy/` (934 files: the NW.js app with its Ember sources and tests, Gruntfile, webpack config, NW.js build resources, NSIS script and AppImage build env), `UPGRADE_PLAN.md` (the 2.x dependency plan), `.github/release_template.md` (the Grunt release template), the codecov rule in `.github/dependabot.yml`, and the unused locale keys `routes.about.about.nwjs`, `.platform`, `.arch` and `.built`. README and CONTRIBUTING now describe 3.x only. The 2.x data import (`src-tauri/src/legacy.rs`, `src/lib/settings/legacy.ts`) stays.
+
+Decisions:
+
+- Beta first: betas are tagged on `tauri`. The merge to `master` follows the manual tests.
+- With the merge, `branches:` in `.github/workflows/tauri.yml` moves from `tauri` to `master`, and the scheduled scans start running, because GitHub runs schedules only from the default branch.
+
+Manual test checklist for each beta. Mark every cell as pass, fail (with issue number) or not tested:
+
+| Check | Windows 10 | Windows 11 | macOS arm64 | macOS x64 | Ubuntu LTS X11 | Ubuntu LTS Wayland | Fedora Wayland | NVIDIA |
+|---|---|---|---|---|---|---|---|---|
+| Install and first start | | | | | | | | |
+| 2.x settings import | | | | | | | | |
+| Login | | | | | | | | |
+| Streams list | | | | | | | | |
+| Launch a stream in the player | | | | | | | | |
+| Chat | | | | | | | | |
+| Notifications and tray | | | | | | | | |
+| Update from beta.1 to the next beta | | | | | | | | |
+| Window state restored after restart | | | | | | | | |
+| Portable zip or tar.gz shows the Download button | | | | | | | | |
 
 ## Risks
 
