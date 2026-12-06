@@ -17,7 +17,7 @@ export const load: LayoutLoad = async ({ params, url, untrack }) => ({
 		const [streams, users, channels] = await Promise.all([
 			getStreamsByUserId([param.id]).catch((): TwitchStream[] => []),
 			getUsersById([param.id]),
-			getChannels([param.id]),
+			getChannels([param.id]).catch(() => []),
 		]);
 		return { user: users[0] ?? error(404, MISSING), channel: channels[0], stream: streams[0] };
 	}),
