@@ -334,16 +334,16 @@ Manual test checklist for each beta. Mark every cell as pass, fail (with issue n
 
 | Check | Windows 10 | Windows 11 | macOS arm64 | macOS x64 | Ubuntu LTS X11 | Ubuntu LTS Wayland | Fedora Wayland | NVIDIA |
 |---|---|---|---|---|---|---|---|---|
-| Install and first start | | | | | | | | |
-| 2.x settings import | | | | | | | | |
-| Login | | | | | | | | |
-| Streams list | | | | | | | | |
-| Launch a stream in the player | | | | | | | | |
-| Chat | | | | | | | | |
-| Notifications and tray | | | | | | | | |
-| Update from beta.1 to the next beta | | | | | | | | |
-| Window state restored after restart | | | | | | | | |
-| Portable zip or tar.gz shows the Download button | | | | | | | | |
+| Install and first start | | pass | | | | | | |
+| 2.x settings import | | pass | | | | | | |
+| Login | | pass | | | | | | |
+| Streams list | | pass | | | | | | |
+| Launch a stream in the player | | pass | | | | | | |
+| Chat | | pass | | | | | | |
+| Notifications and tray | | pass | | | | | | |
+| Update from beta.1 to the next beta | | not tested (needs beta.2) | | | | | | |
+| Window state restored after restart | | pass | | | | | | |
+| Portable zip or tar.gz shows the Download button | | not tested (needs beta.2) | | | | | | |
 
 ## Risks
 
