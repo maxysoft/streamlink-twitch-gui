@@ -1,0 +1,11 @@
+#!/bin/sh
+case "$1" in
+	sleep) exec sleep 30 ;;
+	orphan) sleep 5 & echo started; exit 0 ;;
+esac
+echo "[cli][info] Found matching plugin twitch for URL twitch.tv/foo"
+echo "error: first" >&2
+echo "[cli][info] Starting player: mpv"
+printf 'error: second\r\n' >&2
+printf 'partial'
+exit "$1"
