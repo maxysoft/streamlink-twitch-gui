@@ -28,6 +28,7 @@ export const streams: StreamSession[] = $state([]);
 let nextId = Math.floor(Date.now() / 1000);
 let listening: Promise<unknown> | null = null;
 const waiting = new Map<number, (() => void)[]>();
+const changing = new Set<number>();
 
 const find = (id: number) => streams.find((stream) => stream.id === id);
 
@@ -85,13 +86,18 @@ export function dismiss(id: number) {
 
 export async function changeQuality(id: number, quality: Quality): Promise<StreamSession | null> {
 	const session = find(id);
-	if (!session) return null;
-	if (session.status !== "ended") {
-		const done = exited(id);
-		await kill(id).catch((e) => {
-			if (session.status !== "ended") throw e;
-		});
-		await done;
+	if (!session || changing.has(id)) return null;
+	changing.add(id);
+	try {
+		if (session.status !== "ended") {
+			const done = exited(id);
+			await kill(id).catch((e) => {
+				if (session.status !== "ended") throw e;
+			});
+			await done;
+		}
+	} finally {
+		changing.delete(id);
 	}
 	dismiss(id);
 	return launch({ ...session.request, quality });

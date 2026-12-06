@@ -97,6 +97,22 @@ describe("streaming sessions", () => {
 		expect(streaming.streams.map((s) => s.id)).toEqual([other.id, next?.id]);
 	});
 
+	it("ignores a second quality change while the first is in progress", async () => {
+		const session = await streaming.launch({ channel: "one" });
+		commands.launchStream.mockClear();
+
+		const first = streaming.changeQuality(session.id, "low");
+		await vi.waitFor(() => expect(commands.killStream).toHaveBeenCalledTimes(1));
+		const second = streaming.changeQuality(session.id, "audio");
+		emitExit(exit(session.id));
+
+		expect(await second).toBeNull();
+		expect((await first)?.request.quality).toBe("low");
+		expect(commands.killStream).toHaveBeenCalledTimes(1);
+		expect(commands.launchStream).toHaveBeenCalledTimes(1);
+		expect(streaming.streams).toHaveLength(1);
+	});
+
 	it("relaunches an ended stream without a kill and reports a failed kill", async () => {
 		const ended = await streaming.launch({ channel: "one" });
 		emitExit(exit(ended.id));

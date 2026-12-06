@@ -49,16 +49,17 @@ let onUnauthorized: () => void = () => {};
 export const setToken = (value: string | null) => void (token = value);
 export const setUnauthorizedHandler = (handler: () => void) => void (onUnauthorized = handler);
 
-async function request<T>(url: string, init: RequestInit): Promise<T> {
+async function request<T>(url: string, init: RequestInit, emptyAllowed = false): Promise<T> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), TIMEOUT);
 	try {
 		const response = await fetch(url, { ...init, cache: "no-cache", signal: controller.signal });
-		const body: unknown = await response.json().catch(() => null);
+		const body: unknown = await response.json().catch(() => undefined);
 		if (!response.ok) {
 			const message = (body as { message?: unknown } | null)?.message;
 			throw new TwitchError(response.status, typeof message === "string" ? message : `HTTP ${response.status}`);
 		}
+		if (body == null && !emptyAllowed) throw new TwitchError(response.status, "invalid response");
 		return body as T;
 	} catch (e) {
 		if (e instanceof TwitchError) throw e;
@@ -95,11 +96,12 @@ export async function helixBatched<T>(path: string, key: string, values: readonl
 
 export async function* paginate<T>(path: string, params: Params = {}): AsyncGenerator<T[], void, void> {
 	let after: string | undefined;
-	do {
+	for (;;) {
 		const page = await helix<T>(path, { ...params, after });
 		yield page.data;
 		after = page.pagination?.cursor || undefined;
-	} while (after);
+		if (!after || page.data.length === 0) return;
+	}
 }
 
 export const getUsersById = (ids: readonly string[]) => helixBatched<TwitchUser>("users", "id", ids);
@@ -111,4 +113,4 @@ export const validateToken = (value: string) =>
 	request<TokenValidation>(VALIDATE, { headers: { Authorization: `OAuth ${value}` } });
 
 export const revokeToken = (value: string) =>
-	request<unknown>(REVOKE, { method: "POST", body: new URLSearchParams({ client_id: CLIENT_ID, token: value }) });
+	request<unknown>(REVOKE, { method: "POST", body: new URLSearchParams({ client_id: CLIENT_ID, token: value }) }, true);

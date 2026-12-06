@@ -88,6 +88,15 @@ describe("helix", () => {
 		expect(unauthorized).toHaveBeenCalledTimes(1);
 	});
 
+	it("rejects a successful answer without a JSON body", async () => {
+		for (const body of [null, "<html>", "null"]) {
+			fetchMock.mockResolvedValueOnce(new Response(body, { status: 200 }));
+			const error = await helix("users").catch((e: unknown) => e);
+			expect(error).toBeInstanceOf(TwitchError);
+			expect(error).toMatchObject({ status: 200, message: "invalid response" });
+		}
+	});
+
 	it("fails without a request when logged out", async () => {
 		setToken(null);
 		await expect(helix("users")).rejects.toMatchObject({ status: 401 });
@@ -112,6 +121,16 @@ describe("helix", () => {
 			"?first=2&after=c1",
 			"?first=2&after=c2",
 		]);
+	});
+
+	it("stops at an empty page even when it carries a cursor", async () => {
+		fetchMock.mockImplementation(async () => json({ data: [], pagination: { cursor: "again" } }));
+		const pages: number[][] = [];
+		for await (const page of paginate<number>("streams")) {
+			pages.push(page);
+			if (pages.length > 3) break;
+		}
+		expect(pages).toEqual([[]]);
 	});
 });
 
