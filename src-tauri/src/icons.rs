@@ -1,3 +1,4 @@
+use std::error::Error;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, ErrorKind, Write};
@@ -16,6 +17,7 @@ const HOST: &str = "static-cdn.jtvnw.net";
 const MAX_SIZE: usize = 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+const RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(2)];
 static DOWNLOADS: Semaphore = Semaphore::const_new(4);
 const TYPES: [(&str, &str); 4] = [
     ("image/png", "png"),
@@ -34,6 +36,32 @@ fn allowed(url: &Url) -> bool {
         && url.fragment().is_none()
 }
 
+struct Failure {
+    message: String,
+    transient: bool,
+}
+
+impl Failure {
+    fn fatal(message: String) -> Self {
+        Self {
+            message,
+            transient: false,
+        }
+    }
+}
+
+impl From<reqwest::Error> for Failure {
+    fn from(e: reqwest::Error) -> Self {
+        let causes = std::iter::successors(e.source(), |&cause| cause.source());
+        Self {
+            message: causes.fold(format!("cannot download the icon: {e}"), |text, cause| {
+                format!("{text}: {cause}")
+            }),
+            transient: !e.is_builder(),
+        }
+    }
+}
+
 fn client() -> Result<&'static reqwest::Client, String> {
     static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
     CLIENT
@@ -50,14 +78,15 @@ fn client() -> Result<&'static reqwest::Client, String> {
         .map_err(Clone::clone)
 }
 
-async fn fetch(url: &Url) -> Result<(Vec<u8>, &'static str), String> {
-    let failed = |e: reqwest::Error| format!("cannot download the icon: {e}");
-    let mut response = client()?.get(url.clone()).send().await.map_err(failed)?;
-    if response.status() != StatusCode::OK {
-        return Err(format!(
-            "cannot download the icon: HTTP {}",
-            response.status()
-        ));
+async fn fetch(url: &Url) -> Result<(Vec<u8>, &'static str), Failure> {
+    let client = client().map_err(Failure::fatal)?;
+    let mut response = client.get(url.clone()).send().await?;
+    let status = response.status();
+    if status != StatusCode::OK {
+        return Err(Failure {
+            message: format!("cannot download the icon: HTTP {status}"),
+            transient: status.is_server_error() || status == StatusCode::TOO_MANY_REQUESTS,
+        });
     }
     let mime = response
         .headers()
@@ -69,8 +98,8 @@ async fn fetch(url: &Url) -> Result<(Vec<u8>, &'static str), String> {
     let (_, ext) = TYPES
         .into_iter()
         .find(|(name, _)| name.eq_ignore_ascii_case(mime))
-        .ok_or_else(|| format!("the icon is not an image: {mime:?}"))?;
-    let too_large = || format!("the icon is larger than {MAX_SIZE} bytes");
+        .ok_or_else(|| Failure::fatal(format!("the icon is not an image: {mime:?}")))?;
+    let too_large = || Failure::fatal(format!("the icon is larger than {MAX_SIZE} bytes"));
     if response
         .content_length()
         .is_some_and(|length| length > MAX_SIZE as u64)
@@ -78,13 +107,28 @@ async fn fetch(url: &Url) -> Result<(Vec<u8>, &'static str), String> {
         return Err(too_large());
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(failed)? {
+    while let Some(chunk) = response.chunk().await? {
         if body.len() + chunk.len() > MAX_SIZE {
             return Err(too_large());
         }
         body.extend_from_slice(&chunk);
     }
     Ok((body, ext))
+}
+
+async fn fetch_retrying(url: &Url) -> Result<(Vec<u8>, &'static str), String> {
+    let mut delays = RETRY_DELAYS.into_iter();
+    loop {
+        let failure = match fetch(url).await {
+            Err(failure) if failure.transient => failure,
+            result => return result.map_err(|failure| failure.message),
+        };
+        let Some(delay) = delays.next() else {
+            return Err(failure.message);
+        };
+        log::info!("{}, retrying in {delay:?}", failure.message);
+        tokio::time::sleep(delay).await;
+    }
 }
 
 async fn download(dir: &Path, url: &str) -> Result<PathBuf, String> {
@@ -104,7 +148,7 @@ async fn download(dir: &Path, url: &str) -> Result<PathBuf, String> {
         return Ok(path);
     }
     let _permit = DOWNLOADS.acquire().await.map_err(|e| e.to_string())?;
-    let (body, ext) = fetch(&url).await?;
+    let (body, ext) = fetch_retrying(&url).await?;
     let (dir, path) = (dir.to_owned(), file(ext));
     spawn_blocking(move || -> io::Result<PathBuf> {
         fs::create_dir_all(&dir)?;
@@ -168,28 +212,34 @@ mod tests {
     use std::net::TcpListener;
     use std::time::SystemTime;
 
-    fn serve(response: Vec<u8>) -> Url {
+    fn serve(responses: Vec<Vec<u8>>) -> Url {
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let url = format!("http://{}/icon.png", listener.local_addr().unwrap());
         std::thread::spawn(move || {
-            let (mut conn, _) = listener.accept().unwrap();
-            let mut reader = BufReader::new(conn.try_clone().unwrap());
-            let mut line = String::new();
-            while reader.read_line(&mut line).is_ok_and(|n| n > 2) {
-                line.clear();
+            for response in responses {
+                let (mut conn, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(conn.try_clone().unwrap());
+                let mut line = String::new();
+                while reader.read_line(&mut line).is_ok_and(|n| n > 2) {
+                    line.clear();
+                }
+                let _ = conn.write_all(&response);
             }
-            let _ = conn.write_all(&response);
         });
         Url::parse(&url).unwrap()
     }
 
-    fn get(head: &str, body: &[u8]) -> Result<(Vec<u8>, &'static str), String> {
-        let response = [
+    fn reply(head: &str, body: &[u8]) -> Vec<u8> {
+        [
             format!("HTTP/1.1 {head}\r\nConnection: close\r\n\r\n").as_bytes(),
             body,
         ]
-        .concat();
-        tauri::async_runtime::block_on(fetch(&serve(response)))
+        .concat()
+    }
+
+    fn get(head: &str, body: &[u8]) -> Result<(Vec<u8>, &'static str), String> {
+        let url = serve(vec![reply(head, body)]);
+        tauri::async_runtime::block_on(fetch(&url)).map_err(|failure| failure.message)
     }
 
     #[test]
@@ -235,7 +285,7 @@ mod tests {
 
     #[test]
     fn redirects_are_not_followed() {
-        let target = serve(b"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n\r\npng".to_vec());
+        let target = serve(vec![reply("200 OK\r\nContent-Type: image/png", b"png")]);
         let result = get(&format!("302 Found\r\nLocation: {target}"), b"");
         assert_eq!(
             result,
@@ -265,6 +315,36 @@ mod tests {
         );
         assert_eq!(get(&length, &big), too_large);
         assert!(get("200 OK\r\nContent-Type: image/png", &big[1..]).is_ok());
+    }
+
+    #[test]
+    fn only_transient_failures_are_retried() {
+        let png = || reply("200 OK\r\nContent-Type: image/png", b"png");
+        for head in ["503 Service Unavailable", "429 Too Many Requests"] {
+            let url = serve(vec![reply(head, b""), png()]);
+            let result = tauri::async_runtime::block_on(fetch_retrying(&url));
+            assert_eq!(result, Ok((b"png".to_vec(), "png")), "{head}");
+        }
+        let url = serve(vec![reply("404 Not Found", b""), png()]);
+        let result = tauri::async_runtime::block_on(fetch_retrying(&url));
+        assert_eq!(
+            result,
+            Err("cannot download the icon: HTTP 404 Not Found".into())
+        );
+    }
+
+    #[test]
+    fn a_connection_error_names_its_cause_and_is_transient() {
+        let url = Url::parse("http://127.0.0.1:1/a.png").unwrap();
+        let Err(failure) = tauri::async_runtime::block_on(fetch(&url)) else {
+            panic!("connected to a closed port");
+        };
+        assert!(failure.transient);
+        assert!(
+            failure.message.contains("tcp connect error"),
+            "{}",
+            failure.message
+        );
     }
 
     #[test]
