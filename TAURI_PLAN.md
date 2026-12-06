@@ -17,12 +17,17 @@ Status 2026-12-06. Baseline `7bea74ba`, version 2.7.3, NW.js 0.121.0, Ember 3.7.
 | Twitch login | Implicit grant on `http://localhost:65432/redirect` (unchanged), served by an own loopback listener in Rust (`tauri-plugin-oauth` failed phase 0 review) | Jev 0.80; listener Jev 0.86 |
 | Styles | Plain modern CSS, component-scoped. Less and Bootstrap 3 go. | Jev 0.95 |
 | Package manager | npm | Jev 0.54, Astra 0.74 |
-| End-to-end tests | Small `tauri-driver` + WebdriverIO smoke suite (Linux, Windows) | Astra 0.85, Jev 0.56 |
+| End-to-end tests | Small `tauri-driver` smoke suite (Linux, Windows) with an own WebDriver client over `fetch` and `node:test`, no WebdriverIO | Astra 0.85, Jev 0.56; client Jev 1.0 (phase 4) |
 | Launch command line | Built in Rust from `launch.json`, which only Rust reads and writes. The page sends the channel, the quality and Twitch metadata for the player title. | user (phase 1 review carry-over) |
 | Risky launch settings | Executables, custom Streamlink parameters, player arguments and custom chat arguments change only after a native OS confirm dialog | user |
 | Twitch token storage | The user chooses: settings file (default) or OS keyring | user |
 | Twitch client and token | Stay in the page, as in 2.x; CSP and no raw HTML are the mitigations | user (phase 3 start) |
 | Corrupt settings backup | `settings.json.corrupt` stays as is; logout revokes the token | user (phase 3 start) |
+| Updater | Own Rust commands, no updater permission for the page. Manifests on a permanent pre-release `updater`: `latest.json` (full releases) and `beta.json` (all); pre-release builds read `beta.json` | Jev 1.0; channel Astra 0.99 and user over Jev 0.6 (phase 4) |
+| Updater signing key | Made in Docker into the ignored `.secrets/`; the maintainer stores it as secrets of the GitHub environment `release`, keeps an offline copy and deletes the folder | user (phase 4) |
+| Releases | A tag builds a draft release; the maintainer publishes it. Linux ships AppImage and tar.gz only (no deb, rpm, Flatpak). The Windows portable zip is marked by a file `portable` next to the exe | user; marker Jev 0.66, Astra 0.95 (phase 4) |
+| Identifier | `io.github.maxysoft.streamlink-twitch-gui` stays | user (phase 4) |
+| Lint | No ESLint: svelte-check with warnings as errors, clippy, fmt, actionlint and shellcheck | Jev 0.16 against adding it (phase 4) |
 | External links | Allowlist: `www.twitch.tv`, `id.twitch.tv`, `streamlink.github.io`, the project on GitHub (`maxysoft` and `streamlink`). All other links show as plain text | user (phase 3 start) |
 
 ## Can the app keep Chromium?
@@ -47,8 +52,8 @@ Versions are the latest stable on 2026-12-06. Pin exact versions at the start of
 | UI | Svelte 5.60, SvelteKit 3.5 with `adapter-static` 4.0 (SPA fallback, `ssr = false`), Vite 8.4, TypeScript 6.0.3 (`svelte-check` 4.7.9 accepts only TypeScript 5 and 6). SvelteKit 3 reads its config from `sveltekit({...})` in `vite.config.ts` (no `svelte.config.js`), `tsconfig.json` extends `$app/tsconfig`, and the `$lib` alias is gone (`#lib` through `package.json` `imports`, or an explicit alias). |
 | i18n | `intl-messageformat` (FormatJS, the library inside ember-intl), so all 10 locales and their ICU messages are kept. The YAML files are converted once to JSON. |
 | Assets | `flag-icons` stays. Font Awesome 4.7 font is replaced by current Font Awesome Free SVG icons, imported per icon. `roboto-fontface` 0.10 is replaced by `@fontsource/roboto`. |
-| Tests | `cargo test` for Rust, Vitest for UI logic and components, WebdriverIO + `tauri-driver` smoke tests. |
-| Lint | ESLint 9 flat config with `typescript-eslint` and `eslint-plugin-svelte`, `cargo clippy`, `cargo fmt --check`. |
+| Tests | `cargo test` for Rust, Vitest for UI logic and components, `node:test` for the release scripts, a `tauri-driver` smoke test. |
+| Lint | `svelte-check --fail-on-warnings`, `cargo clippy`, `cargo fmt --check`, actionlint, shellcheck. |
 
 Removed completely: `ember-source`, `ember-data`, `ember-data-model-fragments`, the forked `ember-localstorage-adapter`, `ember-intl`, `ember-fetch`, `ember-inflector`, `ember-qunit`, `@ember/test-helpers`, `bootstrap`, `font-awesome`, `roboto-fontface`, `growly`, `snoretoast`, `minimist`, Grunt and all its plugins, webpack and all loaders, Babel 7 and the Babel 6 plugins, `inject-loader`, `chrome-remote-interface`, the `nw-builder` fork, Less, Yarn classic and the 48 `resolutions`.
 
@@ -279,6 +284,42 @@ Open items (LOW unless noted, details in `.audit/AUDIT.md`):
 - Supply chain: weekly scheduled `osv-scanner` on `package-lock.json` and `Cargo.lock`, plus `cargo audit`.
 - E2E smoke suite: start the app, open the streams list from a mocked Twitch fixture, launch the fake Streamlink executable from the UI, and check that its output reaches the page.
 
+### Phase 4 results (2026-12-06)
+
+Version 3.0.0-alpha.5. Three Fable builders in parallel (updater, CI and release, end-to-end suite), each unit reviewed by Opus and Fable, one Opus arbiter round, three Astra security passes, Jev for severity and fix-now, one fix round by the same builders; see `.audit/AUDIT.md` round 22. 227 Vitest tests, 115 Rust tests plus 7 of the patched notification plugin, 9 `node:test` tests of the release scripts and the end-to-end smoke test pass in Docker; svelte-check, clippy, fmt, actionlint and shellcheck are clean. No release was built on GitHub yet, and nothing ran on Windows or macOS.
+
+Release procedure:
+
+1. Once: create the GitHub environment `release` with a deployment rule for tags `v*` (required reviewers optional). Store `TAURI_SIGNING_PRIVATE_KEY` (content of `.secrets/updater.key`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (content of `.secrets/updater.password`) as its environment secrets, not as repository secrets. Keep an offline copy of both, then delete `.secrets/`. Without the key, installed apps can never update again.
+2. Bump the version (`package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`), add the `CHANGELOG.md` entry, push a tag `vX.Y.Z`.
+3. The "Tauri" workflow runs the tests and the Linux end-to-end job, builds signed on `windows-latest`, `ubuntu-22.04` and `macos-latest` (environment `release`), and creates a draft release with the 6 assets, 3 `.sig` files and `latest.json` (notes from the CHANGELOG section). Versions with `-` become pre-releases. A re-run uploads into the same draft; a tag whose release is already published fails. A tag that differs from `package.json` only warns.
+4. Check the draft and publish it by hand. The "Updater manifest" workflow (events `published` and `released`) copies its `latest.json` to the permanent pre-release `updater`: a pre-release replaces `beta.json`, a full release replaces `latest.json` and `beta.json`, an older version never replaces a newer one. If it did not run, or a run was dropped (GitHub keeps one pending run per concurrency group), run it by hand with the tag.
+5. Manual runs of "Tauri" (alpha tests) get no secrets: they build without updater artifacts and keep the files as workflow artifacts for 14 days.
+
+Assets: `streamlink-twitch-gui-{version}-windows-x64-setup.exe`, `-windows-x64-portable.zip` (with a file `portable` next to the exe), `-linux-x86_64.AppImage`, `-linux-x86_64.tar.gz`, `-macos-universal.dmg`, `-macos-universal.app.tar.gz`. Scripts: `scripts/package-release.sh` (names and archives), `scripts/updater-manifest.mjs` (`latest.json` and channel choice).
+
+Updater reference:
+
+- `src-tauri/src/updater.rs`: commands `update_check` and `update_install`, the page passes no arguments. Full releases read `https://github.com/maxysoft/streamlink-twitch-gui/releases/download/updater/latest.json`, pre-releases `beta.json`. Debug builds never check. Download URLs outside this repository's release downloads are rejected. One check or install runs at a time. The check has a 30 s limit; the download has 30 s to connect and 60 s without data, but no total limit. Plugin features: `rustls-tls`, `zip`, `system-proxy`.
+- Self-update works for the NSIS install (no `portable` file next to the exe), an AppImage whose file and folder are writable and whose `APPDIR` contains the running exe, and a macOS `.app` whose parent folder is writable. All other builds show a Download button that opens the release page.
+- Linux and macOS: download, install, stop streams, restart. Windows: download, then the plugin hook stops streams, saves the window state and runs Tauri's exit cleanup, then the passive NSIS installer runs and starts the app again. If the installer cannot start, the app restarts and the cause is only in the log.
+- Page: same order and snooze as 2.x. "Ignore" and "up to date" wait 7 days (`checkagain` in the `versioncheck` record in `localStorage`); Esc does not snooze; a failed check is only logged. Pending settings saves must succeed before an install, and the dialog cannot be closed while installing.
+- With `createUpdaterArtifacts` on, bundling needs the signing key. Local bundle builds without it fail: use `--no-bundle`, or `--config '{"bundle":{"createUpdaterArtifacts":false}}'`.
+- macOS builds are ad-hoc signed, so after an update the keychain may ask again for access to a token stored there, or refuse it; then the user signs in again.
+
+End-to-end reference:
+
+- `e2e/`: own W3C WebDriver client over `fetch`, `node:test`, a mock Twitch server on `127.0.0.1:47811`, and a fake Streamlink (`e2e/fake-streamlink.mjs`, run by Node as provider `streamlink-python`). `npm run e2e:build` builds the debug app with `vite build --mode e2e` and `src-tauri/tauri.e2e.conf.json`, whose CSP must equal the production CSP plus the mock origin. `npm run e2e` runs the suite; it needs `tauri-driver` on `PATH`, on Windows also `E2E_NATIVE_DRIVER` (path of msedgedriver), and free ports 4444, 4445 and 47811.
+- `scripts/e2e.sh` runs both in Docker under Xvfb (CI job `e2e-linux`).
+- Linux uses a temporary config folder. Windows uses the real `%APPDATA%` and `%LOCALAPPDATA%` folders of the app: the suite refuses to start if they exist without its `.stgui-e2e` marker, and deletes them afterwards.
+- `src/lib/twitch/client.ts` reads `VITE_TWITCH_ORIGIN` only in mode `e2e`. The release job also fails when that variable is set or `build/` contains `127.0.0.1`.
+
+Open items (LOW unless noted, details in `.audit/AUDIT.md`):
+
+- Never run yet: the release and manifest workflows, the Windows end-to-end job (`EDGEWEBDRIVER` path, driver version), a real update on any system, the Windows installer hook. This needs a push and a test tag.
+- Scheduled scans run only from the default branch `master`, which keeps its own older scan, so until the cutover the `tauri` lockfiles are scanned only on push and pull request (MEDIUM, user decision).
+- The manifest is unsigned: someone with write access to the release assets could offer an older signed build as a newer version. Three quick publishes can drop the middle manifest run; `--clobber` leaves a short 404 gap; on a `release` event the manifest job runs the tag's copy of its script. msedgedriver may stay running after a local Windows run. Tauri downloads linuxdeploy at build time without a pin. `cargo audit` and `osv-scanner` skip the patched notification plugin. The `e2e-linux` job builds the Docker image on every run. The 2.x `--versioncheck` flag has no replacement.
+
 ### Phase 5: cutover (1 week)
 
 - Betas `3.0.0-beta.N` from the branch, manual test matrix on Windows 10 and 11, macOS (arm64 and x64), Ubuntu LTS, Fedora, X11 and Wayland, NVIDIA and Intel/AMD.
@@ -296,7 +337,5 @@ Open items (LOW unless noted, details in `.audit/AUDIT.md`):
 
 ## Not decided yet
 
-- The Tauri identifier `io.github.maxysoft.streamlink-twitch-gui`. It sets the app's data and settings folders, so it can only change before the first beta.
 - Code signing certificates for Windows and macOS (paid, needed to remove OS warnings).
-- Extra Linux packages: deb and rpm (one bundler setting each) and Flatpak (separate manifest).
 - Twitch device code login as a replacement for the local redirect server. It needs the Twitch app to be registered as a public client.

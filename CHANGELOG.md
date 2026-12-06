@@ -1,6 +1,16 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v3.0.0-alpha.5](https://github.com/maxysoft/streamlink-twitch-gui/tree/tauri) (2026-12-06)
+
+Test build from the `tauri` branch, not a usable app yet. It adds packaging, the updater and CI from phase 4 of TAURI_PLAN.md. Nothing has run in a real window yet.
+
+- Added the updater: at startup the app looks for a new release, as 2.x did, and "Ignore" waits a week. The installer, AppImage and macOS app install a signed update and restart; streams stop first. The portable zip and the tar.gz show a link to the release page instead
+- Added release builds on version tags: Windows installer and portable zip, Linux AppImage and tar.gz, macOS universal dmg and app archive (native Apple Silicon builds for the first time). The release is created as a draft
+- Added an end-to-end smoke test: the app opens the streams list from a fake Twitch server, starts a fake Streamlink and shows its output
+- Added a weekly `cargo audit` next to the dependency scan
+
+
 ## [v3.0.0-alpha.4](https://github.com/maxysoft/streamlink-twitch-gui/tree/tauri) (2026-12-06)
 
 Test build from the `tauri` branch, not a usable app yet. It ports all pages from phase 3 of TAURI_PLAN.md. Nothing has run in a real window yet.
