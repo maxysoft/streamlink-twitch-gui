@@ -1,6 +1,13 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v2.7.2](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.7.2) (2026-12-06)
+
+- Fixed the app window never showing on Windows: NW.js 0.121.0 now runs in its default NW2 mode instead of the legacy NW1 mode
+
+[Changelog](https://github.com/maxysoft/streamlink-twitch-gui/compare/v2.7.1...v2.7.2)
+
+
 ## [v2.7.1](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.7.1) (2026-12-05)
 
 - Security: a stream title or game can no longer form a player option through a custom player arguments template. Empty values and values right after a single dash are guarded too, and on Windows so are `/switch` options of MPC-HC and PotPlayer
