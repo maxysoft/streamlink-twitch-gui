@@ -30,3 +30,6 @@ nbproject
 # tauri
 /build/
 /.svelte-kit/
+
+# updater signing key, move to GitHub secrets and an offline copy, then delete
+/.secrets/
