@@ -24,7 +24,8 @@ if (( $# == 0 )); then
 		&& cd src-tauri \
 		&& cargo fmt --check \
 		&& cargo clippy --all-targets --locked -- -D warnings \
-		&& cargo test --locked
+		&& cargo test --locked \
+		&& cargo test --locked --manifest-path patches/tauri-plugin-notification/Cargo.toml --target-dir target --lib
 	'
 fi
 
