@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { getCurrentWindow } from "@tauri-apps/api/window";
+	import { version } from "../../package.json";
 	import { errorText } from "./spike/log.svelte";
 
 	const win = getCurrentWindow();
@@ -24,7 +25,7 @@
 </script>
 
 <header data-tauri-drag-region>
-	<span class="title" data-tauri-drag-region>Streamlink Twitch GUI: phase 0 spike</span>
+	<span class="title" data-tauri-drag-region>Streamlink Twitch GUI {version}</span>
 	<span class="error" data-tauri-drag-region>{error}</span>
 	<button aria-label="Minimize" onclick={() => run(() => win.minimize())}>&#x2013;</button>
 	<button aria-label={maximized ? "Restore" : "Maximize"} onclick={() => run(() => win.toggleMaximize())}>
