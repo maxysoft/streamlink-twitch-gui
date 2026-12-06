@@ -516,3 +516,13 @@ Open items: Round 12 items. Windows start test of 2.7.3 (GPU process starts, `ch
 | R15-AUTHTICK | `src/test/tests/services/auth.js` (two sign-in tests) | LOW | CI | fixed: the tests await `AuthService.server.listening`. The service registers its browser-open reaction on that promise first, so it always runs before the test resumes. Proof: delaying the open by two microtasks fails exactly these two assertions (2/4339). Full suite 4339/4339. No version bump (test only). |
 
 Open items: as in Round 14.
+
+## Round 16 (2026-12-06): Tauri migration plan
+
+- Baseline: `7bea74ba`. Planning only, no code change, no version bump. Result: `TAURI_PLAN.md`.
+- Process: 2 Sonnet subagents (codebase inventory, web research on Tauri/CEF/framework versions), 1 Jev batch (9 questions), 1 Astra call ($0.058) for the three answers with confidence below 0.5, 1 user question round, 0 Docker runs.
+- Jev: Svelte 5 + SvelteKit 0.81, Rust commands 1.0, store plugin 1.0, notification plugin 1.0, oauth plugin 0.80, plain CSS 0.95, npm 0.54, e2e 0.56, strategy shell-first 0.66 (confidence 0.49).
+- Astra: single rewrite 0.90, npm 0.74, e2e smoke suite 0.85. Jev and Astra disagreed on strategy, so the user decided: one rewrite.
+- User decisions: OS webviews on Tauri 2 (Chromium on Linux and macOS only via the Tauri 3 alpha CEF runtime), one rewrite shipped as 3.0.0, automatic NW.js localStorage import, drop Growl and 32-bit Windows, add the auto-updater.
+
+Open items: as in Round 14.
