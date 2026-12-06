@@ -152,14 +152,6 @@ export async function* paginate<T>(path: string, params: Params = {}, maxPages =
 	}
 }
 
-export async function fetchAll<T>(path: string, params: Params, key: (item: T) => string, maxPages = MAX_PAGES): Promise<T[]> {
-	const items = new Map<string, T>();
-	for await (const page of paginate<T>(path, params, maxPages)) {
-		for (const item of page) if (!items.has(key(item))) items.set(key(item), item);
-	}
-	return [...items.values()];
-}
-
 export const getUsersById = (ids: readonly string[]) => helixBatched<TwitchUser>("users", "id", ids);
 export const getUsersByLogin = (logins: readonly string[]) => helixBatched<TwitchUser>("users", "login", logins);
 export const getStreamsByLogin = (logins: readonly string[]) =>

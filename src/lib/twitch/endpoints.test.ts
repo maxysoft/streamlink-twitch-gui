@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-	fetchAll,
 	getChannels,
 	getChannelTeams,
 	getFollowedChannels,
@@ -69,7 +68,7 @@ describe("Helix endpoints", () => {
 		await expect(getChannelTeams("1")).rejects.toMatchObject({ status: 500 });
 	});
 
-	it("stops paginating at the page cap and drops repeated items", async () => {
+	it("stops paginating at the page cap", async () => {
 		let page = 0;
 		fetchMock.mockImplementation(async () => {
 			page++;
@@ -79,9 +78,5 @@ describe("Helix endpoints", () => {
 		for await (const data of paginate("streams", {}, 3)) pages.push(data);
 		expect(pages).toHaveLength(3);
 		expect(fetchMock).toHaveBeenCalledTimes(3);
-
-		page = 0;
-		const all = await fetchAll<{ id: string }>("streams", {}, (item) => item.id, 4);
-		expect(all.map((item) => item.id)).toEqual(["1", "same", "2", "3", "4"]);
 	});
 });
