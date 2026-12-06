@@ -1366,6 +1366,10 @@
 		},
 		"error": {
 			"status": "Error {status}"
+		},
+		"lists": {
+			"login-required": "Sign in to your Twitch account to see this page.",
+			"clear-history": "Clear recent queries"
 		}
 	}
 }
