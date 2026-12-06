@@ -2,6 +2,7 @@ use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use reqwest::header::CONTENT_TYPE;
@@ -9,11 +10,13 @@ use reqwest::redirect::Policy;
 use reqwest::{StatusCode, Url};
 use tauri::async_runtime::spawn_blocking;
 use tauri::{AppHandle, Manager};
+use tokio::sync::Semaphore;
 
 const HOST: &str = "static-cdn.jtvnw.net";
 const MAX_SIZE: usize = 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+static DOWNLOADS: Semaphore = Semaphore::const_new(4);
 const TYPES: [(&str, &str); 4] = [
     ("image/png", "png"),
     ("image/jpeg", "jpg"),
@@ -27,18 +30,29 @@ fn allowed(url: &Url) -> bool {
         && url.port().is_none()
         && url.username().is_empty()
         && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
+}
+
+fn client() -> Result<&'static reqwest::Client, String> {
+    static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            #[allow(deprecated)]
+            let _ = rustls::crypto::ring::default_provider().install_default();
+            reqwest::Client::builder()
+                .redirect(Policy::none())
+                .timeout(TIMEOUT)
+                .build()
+                .map_err(|e| format!("cannot download the icon: {e}"))
+        })
+        .as_ref()
+        .map_err(Clone::clone)
 }
 
 async fn fetch(url: &Url) -> Result<(Vec<u8>, &'static str), String> {
-    #[allow(deprecated)]
-    let _ = rustls::crypto::ring::default_provider().install_default();
     let failed = |e: reqwest::Error| format!("cannot download the icon: {e}");
-    let client = reqwest::Client::builder()
-        .redirect(Policy::none())
-        .timeout(TIMEOUT)
-        .build()
-        .map_err(failed)?;
-    let mut response = client.get(url.clone()).send().await.map_err(failed)?;
+    let mut response = client()?.get(url.clone()).send().await.map_err(failed)?;
     if response.status() != StatusCode::OK {
         return Err(format!(
             "cannot download the icon: HTTP {}",
@@ -89,6 +103,7 @@ async fn download(dir: &Path, url: &str) -> Result<PathBuf, String> {
     {
         return Ok(path);
     }
+    let _permit = DOWNLOADS.acquire().await.map_err(|e| e.to_string())?;
     let (body, ext) = fetch(&url).await?;
     let (dir, path) = (dir.to_owned(), file(ext));
     spawn_blocking(move || -> io::Result<PathBuf> {
@@ -192,6 +207,9 @@ mod tests {
             "https://user@static-cdn.jtvnw.net/a.png",
             "https://static-cdn.jtvnw.net:8443/a.png",
             "file:///static-cdn.jtvnw.net/a.png",
+            "https://static-cdn.jtvnw.net/a.png?x=1",
+            "https://static-cdn.jtvnw.net/a.png?",
+            "https://static-cdn.jtvnw.net/a.png#x",
         ] {
             assert!(!ok(url), "{url}");
         }
@@ -252,7 +270,7 @@ mod tests {
     #[test]
     fn a_cached_icon_is_named_by_a_hash_of_the_url() {
         let dir = tempfile::tempdir().unwrap();
-        let url = "https://static-cdn.jtvnw.net/../../etc/passwd/a.png?x=/../../b";
+        let url = "https://static-cdn.jtvnw.net/../../etc/passwd/a.png";
         let mut hasher = DefaultHasher::new();
         Url::parse(url).unwrap().as_str().hash(&mut hasher);
         let cached = dir.path().join(format!("{:016x}.png", hasher.finish()));
