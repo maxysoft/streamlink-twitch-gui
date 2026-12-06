@@ -4,6 +4,7 @@
 	import { faArrowLeft, faArrowRight, faMinus, faXmark } from "@fortawesome/free-solid-svg-icons";
 	import { getCurrentWindow } from "@tauri-apps/api/window";
 	import { version } from "../../package.json";
+	import SearchBar from "./content/SearchBar.svelte";
 	import { hotkeyTitle } from "./hotkeys/index";
 	import { t } from "./i18n/index.svelte";
 	import Icon from "./ui/Icon.svelte";
@@ -42,6 +43,7 @@
 	)}
 	<span class="title" data-tauri-drag-region>Streamlink Twitch GUI</span>
 	<span class="version" data-tauri-drag-region>{version}</span>
+	<SearchBar />
 	<span class="error" data-tauri-drag-region>{error}</span>
 	{@render button(t("tauri.titlebar.minimize"), faMinus, () => run(() => win.minimize()))}
 	{@render button(t(maximized ? "tauri.titlebar.restore" : "tauri.titlebar.maximize"), maximized ? faWindowRestore : faSquare, () =>

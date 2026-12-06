@@ -125,3 +125,102 @@ describe("streaming sessions", () => {
 		expect(await streaming.changeQuality(12345, "low")).toBeNull();
 	});
 });
+
+describe("one process per channel, kills and hooks", () => {
+	it("returns the running session of a channel instead of a second process, and replaces an ended one", async () => {
+		const first = await streaming.launch({ channel: "one" });
+		const again = await streaming.launch({ channel: "one", quality: "low" });
+		expect(again.id).toBe(first.id);
+		expect(commands.launchStream).toHaveBeenCalledTimes(1);
+
+		emitExit(exit(first.id));
+		const next = await streaming.launch({ channel: "one" });
+		expect(next.id).not.toBe(first.id);
+		expect(streaming.streams.map((s) => s.id)).toEqual([next.id]);
+	});
+
+	it("gives up a quality change when the exit never arrives", async () => {
+		vi.useFakeTimers();
+		try {
+			const session = await streaming.launch({ channel: "one" });
+			const change = streaming.changeQuality(session.id, "low");
+			await vi.advanceTimersByTimeAsync(streaming.EXIT_TIMEOUT);
+			expect(await change).toBeNull();
+			expect(commands.launchStream).toHaveBeenCalledTimes(1);
+			expect(streaming.streams.map((s) => s.id)).toEqual([session.id]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("does not relaunch a stream the user killed during the change", async () => {
+		const ended = vi.fn();
+		streaming.hooks.ended = ended;
+		const session = await streaming.launch({ channel: "one" });
+		const change = streaming.changeQuality(session.id, "low");
+		await vi.waitFor(() => expect(commands.killStream).toHaveBeenCalledTimes(1));
+		await streaming.kill(session.id);
+		emitExit(exit(session.id, { kind: "exitSignal", message: "killed" }));
+		expect(await change).toBeNull();
+		expect(commands.launchStream).toHaveBeenCalledTimes(1);
+		expect(session.error).toBeNull();
+		expect(ended).toHaveBeenCalledTimes(1);
+	});
+
+	it("ends a stream killed during its launch without an error", async () => {
+		const launching = deferred();
+		commands.launchStream.mockReturnValueOnce(launching.promise);
+		const pending = streaming.launch({ channel: "one" });
+		await vi.waitFor(() => expect(commands.launchStream).toHaveBeenCalled());
+		const [id] = commands.launchStream.mock.calls[0];
+		await streaming.kill(id);
+		emitExit(exit(id, { kind: "exitSignal", message: "killed" }));
+		launching.resolve();
+		const session = await pending;
+		expect(session).toMatchObject({ status: "ended", error: null });
+
+		const other = await streaming.launch({ channel: "two" });
+		emitExit(exit(other.id, { kind: "exitCode", message: "crashed" }));
+		expect(other.error).toEqual({ kind: "exitCode", message: "crashed" });
+	});
+
+	it("keeps a failed kill from hiding a later error", async () => {
+		const session = await streaming.launch({ channel: "one" });
+		commands.killStream.mockRejectedValueOnce("kill failed");
+		await expect(streaming.kill(session.id)).rejects.toBe("kill failed");
+		emitExit(exit(session.id, { kind: "timeout", message: "t" }));
+		expect(session.error).toEqual({ kind: "timeout", message: "t" });
+	});
+
+	it("reports the player start once and skips the end of a quality change", async () => {
+		const started = vi.fn();
+		const ended = vi.fn();
+		Object.assign(streaming.hooks, { started, ended });
+		const session = await streaming.launch({ channel: "one" });
+		emitOutput({ id: session.id, stream: "stdout", line: "a", started: true });
+		emitOutput({ id: session.id, stream: "stdout", line: "b", started: true });
+		expect(started).toHaveBeenCalledTimes(1);
+
+		const change = streaming.changeQuality(session.id, "low");
+		await vi.waitFor(() => expect(commands.killStream).toHaveBeenCalledTimes(1));
+		emitExit(exit(session.id, { kind: "exitSignal", message: "killed" }));
+		const next = await change;
+		expect(ended).not.toHaveBeenCalled();
+		expect(next?.request).toEqual({ channel: "one", quality: "low" });
+
+		emitExit(exit(next!.id));
+		expect(ended).toHaveBeenCalledTimes(1);
+		expect(ended.mock.calls[0][0].id).toBe(next!.id);
+	});
+
+	it("keeps the channel with its error when the relaunch of a quality change fails", async () => {
+		const session = await streaming.launch({ channel: "one" });
+		commands.launchStream.mockRejectedValueOnce("no player");
+		const change = streaming.changeQuality(session.id, "low");
+		await vi.waitFor(() => expect(commands.killStream).toHaveBeenCalledTimes(1));
+		emitExit(exit(session.id));
+		const next = await change;
+		expect(next).toMatchObject({ status: "ended", error: { kind: "launch", message: "no player" } });
+		expect(streaming.streams.map((s) => s.request)).toEqual([{ channel: "one", quality: "low" }]);
+	});
+});
