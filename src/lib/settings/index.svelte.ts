@@ -16,7 +16,11 @@ const INTEGRATIONS: Record<number, Integration> = { 1: "taskbar", 2: "tray", 3: 
 export const settings: Settings = $state(defaults());
 export const channelSettings: Record<string, ChannelSettings> = $state({});
 export const searchHistory: SearchEntry[] = $state([]);
-export const runtime: { themeOverride: string | null; ready: boolean } = $state({ themeOverride: null, ready: false });
+export const runtime: { themeOverride: string | null; ready: boolean; settingsError: string | null } = $state({
+	themeOverride: null,
+	ready: false,
+	settingsError: null,
+});
 export const stored: { importedFrom: string | null; auth: { storage: TokenStorage; token: string | null } } = $state({
 	importedFrom: null,
 	auth: { storage: "file", token: null },
@@ -71,6 +75,7 @@ export async function loadSettings(): Promise<LoadResult> {
 		}
 	} catch (e) {
 		console.warn(`Cannot load the settings, using defaults without saving: ${errorText(e)}`);
+		runtime.settingsError = errorText(e);
 		return "failed";
 	}
 	Object.assign(settings, file.settings);

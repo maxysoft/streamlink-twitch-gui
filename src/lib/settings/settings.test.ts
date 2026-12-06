@@ -97,7 +97,9 @@ describe("settings", () => {
 
 	it("uses defaults and never saves when the file cannot be loaded", async () => {
 		commands.settingsLoad.mockRejectedValue("cannot read settings.json");
+		expect(state.runtime.settingsError).toBeNull();
 		expect(await state.loadSettings()).toBe("failed");
+		expect(state.runtime.settingsError).toBe("cannot read settings.json");
 		expect(commands.importLegacyData).not.toHaveBeenCalled();
 		expect(state.settings).toEqual(defaults());
 		await state.saveSettings();

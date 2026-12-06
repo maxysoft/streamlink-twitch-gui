@@ -7,7 +7,7 @@
 	import { goto, invalidateAll } from "$app/navigation";
 	import { showWindow } from "../lib/commands";
 	import { hotkeys, loadLayoutMap } from "../lib/hotkeys/index";
-	import { setLanguage } from "../lib/i18n/index.svelte";
+	import { setLanguage, t } from "../lib/i18n/index.svelte";
 	import ModalHost from "../lib/modal/ModalHost.svelte";
 	import { runtime, settings } from "../lib/settings/index.svelte";
 	import { startup } from "../lib/startup";
@@ -70,6 +70,9 @@
 <svelte:window onkeydown={(event) => hotkeys.trigger(event)} />
 
 <TitleBar />
+{#if runtime.settingsError}
+	<p class="error banner" role="alert">{t("tauri.settings.readError")}</p>
+{/if}
 <div class="shell">
 	<MainMenu />
 	<main>
@@ -81,6 +84,10 @@
 <ModalHost />
 
 <style>
+	.banner {
+		margin: 0;
+		padding: 8px 28px;
+	}
 	.shell {
 		display: flex;
 		flex: 1;

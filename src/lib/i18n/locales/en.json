@@ -1351,7 +1351,8 @@
 		"settings": {
 			"lists": "Lists",
 			"label": "Settings pages",
-			"save-failed": "The settings could not be saved."
+			"save-failed": "The settings could not be saved.",
+			"readError": "The settings could not be read. Changes will not be saved in this session. See the log for details."
 		},
 		"auth": {
 			"header": "Twitch account",
@@ -1359,7 +1360,6 @@
 			"sign-out-confirm": "Do you want to sign out of your Twitch account?",
 			"storage": {
 				"title": "Access token storage",
-				"choose": "Choose a storage",
 				"file": "Settings folder",
 				"keyring": "System keyring"
 			}
