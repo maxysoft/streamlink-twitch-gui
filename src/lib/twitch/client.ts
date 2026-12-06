@@ -1,7 +1,11 @@
 import config from "../../config/twitch.json";
 
-const { "base-uri": BASE, timeout: TIMEOUT, "max-ids": MAX_IDS } = config.api;
-const { "client-id": CLIENT_ID, "validate-uri": VALIDATE, "revoke-uri": REVOKE } = config.oauth;
+const ORIGIN: string | undefined = import.meta.env.VITE_TWITCH_ORIGIN;
+const { timeout: TIMEOUT, "max-ids": MAX_IDS } = config.api;
+const CLIENT_ID = config.oauth["client-id"];
+const BASE = ORIGIN ? `${ORIGIN}/helix/` : config.api["base-uri"];
+const VALIDATE = ORIGIN ? `${ORIGIN}/oauth2/validate` : config.oauth["validate-uri"];
+const REVOKE = ORIGIN ? `${ORIGIN}/oauth2/revoke` : config.oauth["revoke-uri"];
 
 export type TwitchUser = {
 	id: string;
