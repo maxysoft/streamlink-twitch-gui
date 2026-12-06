@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { showWindow } from "../lib/commands";
-	import { startup } from "../lib/startup";
-	import TitleBar from "../lib/TitleBar.svelte";
+	import { goto } from "$app/navigation";
+	import { resolveRoute } from "../lib/routes";
+	import { settings } from "../lib/settings/index.svelte";
 
-	onMount(() => void startup().finally(showWindow));
+	onMount(() => {
+		const target = resolveRoute(settings.gui.homepage);
+		void goto(!target || target === "/" ? "/streams" : target, { replaceState: true });
+	});
 </script>
-
-<TitleBar />

@@ -1,8 +1,12 @@
 <script lang="ts">
 	import { onMount } from "svelte";
+	import { faSquare, faWindowRestore } from "@fortawesome/free-regular-svg-icons";
+	import { faArrowLeft, faArrowRight, faMinus, faXmark } from "@fortawesome/free-solid-svg-icons";
 	import { getCurrentWindow } from "@tauri-apps/api/window";
 	import { version } from "../../package.json";
-	import { errorText } from "./commands";
+	import { hotkeyTitle } from "./hotkeys/index";
+	import { t } from "./i18n/index.svelte";
+	import Icon from "./ui/Icon.svelte";
 
 	const win = getCurrentWindow();
 	let maximized = $state(false);
@@ -10,7 +14,7 @@
 
 	const run = (fn: () => Promise<unknown>) =>
 		fn().catch((e) => {
-			error = errorText(e);
+			error = e instanceof Error ? e.message : String(e);
 		});
 
 	onMount(() => {
@@ -24,53 +28,80 @@
 	});
 </script>
 
+{#snippet button(label: string, icon: typeof faXmark, onclick: () => void, title = label, close = false)}
+	<button type="button" aria-label={label} {title} class:close {onclick}><Icon {icon} /></button>
+{/snippet}
+
 <header data-tauri-drag-region>
-	<span class="title" data-tauri-drag-region>Streamlink Twitch GUI {version}</span>
+	{@render button(t("tauri.titlebar.back"), faArrowLeft, () => history.back(), hotkeyTitle("navigation", "historyBack", t("tauri.titlebar.back")))}
+	{@render button(
+		t("tauri.titlebar.forward"),
+		faArrowRight,
+		() => history.forward(),
+		hotkeyTitle("navigation", "historyForward", t("tauri.titlebar.forward")),
+	)}
+	<span class="title" data-tauri-drag-region>Streamlink Twitch GUI</span>
+	<span class="version" data-tauri-drag-region>{version}</span>
 	<span class="error" data-tauri-drag-region>{error}</span>
-	<button aria-label="Minimize" onclick={() => run(() => win.minimize())}>&#x2013;</button>
-	<button aria-label={maximized ? "Restore" : "Maximize"} onclick={() => run(() => win.toggleMaximize())}>
-		{maximized ? "❐" : "□"}
-	</button>
-	<button aria-label="Close" class="close" onclick={() => run(() => win.close())}>&#x2715;</button>
+	{@render button(t("tauri.titlebar.minimize"), faMinus, () => run(() => win.minimize()))}
+	{@render button(t(maximized ? "tauri.titlebar.restore" : "tauri.titlebar.maximize"), maximized ? faWindowRestore : faSquare, () =>
+		run(() => win.toggleMaximize()),
+	)}
+	{@render button(t("modal.dialog.action.close"), faXmark, () => run(() => win.close()), undefined, true)}
 </header>
 
 <style>
 	header {
-		position: sticky;
-		top: 0;
-		z-index: 1;
 		display: flex;
+		flex: none;
 		align-items: center;
-		gap: 4px;
-		height: 32px;
-		padding-left: 10px;
-		background: #6441a5;
-		color: #fff;
+		height: var(--titlebar-height);
+		border-bottom: 1px solid var(--border);
+		background: var(--surface);
 		user-select: none;
 	}
 	.title {
-		font-weight: 600;
+		margin-left: 10px;
+		font-weight: 500;
+	}
+	.version {
+		margin-left: 8px;
+		color: var(--text-muted);
+		font-size: 12px;
 	}
 	.error {
 		flex: 1;
-		color: #fcc;
-		font-size: 12px;
+		min-width: 0;
+		align-self: stretch;
+		padding: 0 12px;
 		overflow: hidden;
+		color: var(--danger);
+		font-size: 12px;
+		line-height: var(--titlebar-height);
 		white-space: nowrap;
 		text-overflow: ellipsis;
 	}
 	button {
+		display: grid;
+		place-items: center;
 		width: 44px;
-		height: 32px;
+		height: 100%;
+		padding: 0;
 		border: 0;
+		border-radius: 0;
 		background: transparent;
-		color: inherit;
-		font-size: 14px;
+		color: var(--text-muted);
+		font-size: 13px;
 	}
 	button:hover {
-		background: #fff3;
+		background: var(--surface-2);
+		color: var(--text);
+	}
+	button:focus-visible {
+		outline-offset: -2px;
 	}
 	.close:hover {
 		background: #e81123;
+		color: #fff;
 	}
 </style>
