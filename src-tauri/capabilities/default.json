@@ -10,7 +10,6 @@
 		"core:menu:allow-append",
 		"core:menu:allow-popup",
 		"core:resources:default",
-		"core:webview:default",
 		"core:window:default",
 		"core:window:allow-minimize",
 		"core:window:allow-toggle-maximize",
