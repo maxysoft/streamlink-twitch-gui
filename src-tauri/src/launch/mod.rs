@@ -5,27 +5,50 @@ mod settings;
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::lock;
 use crate::stream::{Event, Sink, Streams};
 use command::ChatLaunch;
 pub use command::{ChatRequest, StreamRequest};
+use resolve::Exec;
+use settings::{Provider, ProviderData, Streaming};
 pub use settings::{RiskyField, RiskyOutcome, Settings};
 
 #[derive(Default)]
 pub struct Launch {
     streams: Streams,
     store: settings::Store,
+    provider: Mutex<Option<(Provider, ProviderData, Exec)>>,
 }
 
 impl Launch {
     pub fn shutdown(&self) {
         self.streams.shutdown();
+    }
+
+    fn forget_provider(&self) {
+        *lock(&self.provider) = None;
+    }
+
+    async fn provider(&self, s: &Streaming) -> Result<Exec, String> {
+        let data = s.providers.get(&s.provider).cloned().unwrap_or_default();
+        let cached = lock(&self.provider)
+            .as_ref()
+            .filter(|(provider, cached, _)| *provider == s.provider && *cached == data)
+            .map(|(_, _, exec)| exec.clone());
+        if let Some(exec) = cached {
+            return Ok(exec);
+        }
+        let exec = resolve::resolve_provider(s.provider, &data)?;
+        resolve::validate_provider(&exec, s.provider).await?;
+        *lock(&self.provider) = Some((s.provider, data, exec.clone()));
+        Ok(exec)
     }
 }
 
@@ -34,10 +57,10 @@ fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir.join("launch.json"))
 }
 
-pub fn import_legacy_launch(app: &AppHandle, settings_json: &str) -> Result<(), String> {
-    app.state::<Launch>()
-        .store
-        .import(&settings_path(app)?, settings_json)
+pub fn import_legacy_launch(app: &AppHandle, settings_json: &str) -> Result<bool, String> {
+    let launch = app.state::<Launch>();
+    launch.forget_provider();
+    launch.store.import(&settings_path(app)?, settings_json)
 }
 
 #[tauri::command]
@@ -51,6 +74,7 @@ pub async fn launch_settings_set(
     launch: State<'_, Launch>,
     settings: Settings,
 ) -> Result<Settings, String> {
+    launch.forget_provider();
     launch.store.set_safe(&settings_path(&app)?, settings)
 }
 
@@ -62,6 +86,7 @@ pub async fn launch_settings_set_risky(
     value: Option<String>,
 ) -> Result<RiskyOutcome, String> {
     let path = settings_path(&app)?;
+    launch.forget_provider();
     launch
         .store
         .set_risky(&path, &field, value, |text| confirm(&app, text))
@@ -89,7 +114,12 @@ fn sink(app: AppHandle) -> Sink {
     Arc::new(move |event| {
         let name = match &event {
             Event::Output { .. } => "stream:output",
-            Event::Exit { .. } => "stream:exit",
+            Event::Exit { error, .. } => {
+                if error.is_some() {
+                    app.state::<Launch>().forget_provider();
+                }
+                "stream:exit"
+            }
         };
         if let Err(e) = app.emit(name, event) {
             log::error!("Cannot emit {name}: {e}");
@@ -104,20 +134,37 @@ pub async fn launch_stream(
     id: u32,
     request: StreamRequest,
 ) -> Result<(), String> {
-    let settings = settings::load(&settings_path(&app)?);
+    launch.streams.reserve(id)?;
+    let result = prepare(&app, &launch, &request)
+        .await
+        .and_then(|(program, args, env)| {
+            launch
+                .streams
+                .launch(id, &program, &args, &env, sink(app.clone()))
+        });
+    if result.is_err() {
+        launch.streams.unreserve(id);
+        launch.forget_provider();
+    }
+    result
+}
+
+async fn prepare(
+    app: &AppHandle,
+    launch: &Launch,
+    request: &StreamRequest,
+) -> Result<(PathBuf, Vec<String>, Vec<(String, String)>), String> {
+    let settings = settings::load(&settings_path(app)?);
     let s = &settings.streaming;
     let provider = s.providers.get(&s.provider).cloned().unwrap_or_default();
     let player = resolve::resolve_player(&s.player, &s.players)?;
-    let mut args = command::streamlink_args(s, provider.params.as_deref(), &player, &request)?;
-    let exec = resolve::resolve_provider(s.provider, &provider)?;
-    resolve::validate_provider(&exec, s.provider).await?;
+    let mut args = command::streamlink_args(s, provider.params.as_deref(), &player, request)?;
+    let exec = launch.provider(s).await?;
     let program = exec
         .exec
         .ok_or("Missing executable for streaming provider")?;
     args.splice(0..0, exec.params.unwrap_or_default());
-    launch
-        .streams
-        .launch(id, &program, &args, &exec.env, sink(app))
+    Ok((program, args, exec.env))
 }
 
 #[tauri::command]

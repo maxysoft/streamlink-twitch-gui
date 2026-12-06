@@ -8,10 +8,12 @@ use std::time::Duration;
 use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 use serde_json::Value;
-use tokio::io::{AsyncBufReadExt, BufReader as AsyncBufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader as AsyncBufReader};
 use tokio::process::Command;
 
 use super::settings::{PlayerData, Provider, ProviderData};
+
+const MAX_OUTPUT: u64 = 64 * 1024;
 
 pub const PLATFORM: &str = if cfg!(windows) {
     "win32"
@@ -126,7 +128,7 @@ fn stat(path: &Path, check: Check) -> Option<PathBuf> {
 }
 
 pub fn which(name: &str, check: Check) -> Result<PathBuf, String> {
-    let path = std::env::var_os("PATH").unwrap_or_else(|| ".".into());
+    let path = std::env::var_os("PATH").unwrap_or_default();
     which_in(
         name,
         &std::env::split_paths(&path).collect::<Vec<_>>(),
@@ -141,7 +143,10 @@ fn which_in(name: &str, paths: &[PathBuf], check: Check) -> Result<PathBuf, Stri
     let found = if name.contains('/') || name.contains(std::path::MAIN_SEPARATOR) {
         stat(Path::new(name), check)
     } else {
-        paths.iter().find_map(|dir| stat(&dir.join(name), check))
+        paths
+            .iter()
+            .filter(|dir| dir.is_absolute())
+            .find_map(|dir| stat(&dir.join(name), check))
     };
     found.ok_or_else(|| format!("Could not find {name}"))
 }
@@ -160,10 +165,8 @@ pub fn which_fallback(
     }
     fallback
         .iter()
-        .flat_map(|dir| {
-            let dir = resolve_path(dir);
-            names.iter().map(move |name| dir.join(name))
-        })
+        .filter_map(|dir| resolve_path(dir))
+        .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
         .find_map(|path| stat(&path, check))
         .ok_or_else(|| "Executables were not found".into())
 }
@@ -177,11 +180,11 @@ static ENV_VAR: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 
-fn resolve_path(path: &str) -> PathBuf {
-    let path = ENV_VAR.replace_all(path, |c: &regex::Captures| {
+fn resolve_path(path: &str) -> Option<PathBuf> {
+    let path = PathBuf::from(&*ENV_VAR.replace_all(path, |c: &regex::Captures| {
         std::env::var(&c[1]).unwrap_or_default()
-    });
-    std::path::absolute(&*path).unwrap_or_else(|_| PathBuf::from(&*path))
+    }));
+    path.is_absolute().then_some(path)
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -378,18 +381,20 @@ async fn version(exec: &Exec, regexp: &str) -> Result<String, String> {
         .build()
         .map_err(|e| e.to_string())?;
     let program = exec.exec.as_ref().ok_or("Missing executable")?;
-    let mut child = Command::new(program)
+    let mut command = Command::new(program);
+    command
         .args(exec.params.iter().flatten())
         .arg("--version")
         .envs(exec.env.iter().map(|(k, v)| (k, v)))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    let mut stdout = AsyncBufReader::new(child.stdout.take().unwrap()).lines();
-    let mut stderr = AsyncBufReader::new(child.stderr.take().unwrap()).lines();
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(crate::stream::CREATE_NO_WINDOW);
+    let mut child = command.spawn().map_err(|e| e.to_string())?;
+    let mut stdout = AsyncBufReader::new(child.stdout.take().unwrap().take(MAX_OUTPUT)).lines();
+    let mut stderr = AsyncBufReader::new(child.stderr.take().unwrap().take(MAX_OUTPUT)).lines();
     let mut lines = Vec::new();
     let (mut out_open, mut err_open) = (true, true);
     while out_open || err_open {
@@ -571,6 +576,28 @@ mod tests {
         assert!(which_fallback(&[absolute], &[], Check::Executable, true).is_err());
         let sh = which_fallback(&s(&["sh"]), &[], Check::Executable, false).unwrap();
         assert!(sh.is_absolute());
+    }
+
+    #[test]
+    fn relative_and_empty_search_dirs_are_skipped() {
+        assert!(
+            Path::new("Cargo.toml").is_file(),
+            "cargo runs tests in the crate dir"
+        );
+        let cwd = [PathBuf::new(), PathBuf::from(".")];
+        assert!(which_in("Cargo.toml", &cwd, Check::File).is_err());
+        let relative = [PathBuf::from("tests/fixtures")];
+        assert!(which_in("fake-streamlink", &relative, Check::Executable).is_err());
+        assert!(
+            which_fallback(
+                &s(&["fake-streamlink"]),
+                &s(&["", ".", "tests/fixtures"]),
+                Check::Executable,
+                true
+            )
+            .is_err()
+        );
+        assert!(which_in("tests/fixtures/fake-streamlink", &[], Check::Executable).is_ok());
     }
 
     type Case = (

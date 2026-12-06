@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -11,6 +12,7 @@ use super::resolve::{CHAT, PLAYERS};
 use crate::lock;
 
 const MAX_VALUE: usize = 4096;
+const CANCEL_COOLDOWN: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -124,14 +126,14 @@ pub enum ChatUrl {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub streaming: Streaming,
     pub chat: Chat,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Streaming {
     pub provider: Provider,
     pub providers: BTreeMap<Provider, ProviderData>,
@@ -177,7 +179,7 @@ impl Default for Streaming {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ProviderData {
     pub exec: Option<String>,
     pub params: Option<String>,
@@ -185,7 +187,7 @@ pub struct ProviderData {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct QualityData {
     pub quality: Option<String>,
     pub exclude: Option<String>,
@@ -201,14 +203,14 @@ pub struct PlayerData {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Chat {
     pub provider: ChatProvider,
     pub providers: BTreeMap<ChatProvider, ChatProviderData>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ChatProviderData {
     pub exec: Option<String>,
     pub args: Option<String>,
@@ -486,13 +488,27 @@ impl RiskyField {
             Some(value) => format!("{label} will be set to:\n\n{}", escape(value)),
             None => format!("{label} will be reset to the default."),
         };
-        if matches!(self, Self::ChatArgs { .. })
-            && value.is_some_and(|v| v.to_lowercase().contains("{token}"))
-        {
-            text.push_str(
-                "\n\nThese arguments pass your Twitch access token on the command line, \
-                 where other programs on this computer can read it.",
-            );
+        match self {
+            Self::ChatArgs { .. }
+                if value.is_some_and(|v| v.to_lowercase().contains("{token}")) =>
+            {
+                text.push_str(
+                    "\n\nThese arguments pass your Twitch access token on the command line, \
+                     where other programs on this computer can read it.",
+                );
+            }
+            Self::ChatExec {
+                provider: ChatProvider::Chatty | ChatProvider::ChattyStandalone,
+            }
+            | Self::ChatJar {
+                provider: ChatProvider::Chatty | ChatProvider::ChattyStandalone,
+            } if value.is_some() => {
+                text.push_str(
+                    "\n\nWhen you are logged in, this chat application gets your Twitch access \
+                     token on the command line, where other programs on this computer can read it.",
+                );
+            }
+            _ => {}
         }
         text.push_str("\n\nPress OK only if you made this change yourself.");
         text
@@ -500,19 +516,39 @@ impl RiskyField {
 }
 
 fn escape(value: &str) -> String {
-    value
-        .chars()
-        .map(|c| match c {
-            '\n' => r"\n".into(),
-            '\r' => r"\r".into(),
-            '\t' => r"\t".into(),
-            '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => {
-                format!("\\u{{{:04x}}}", u32::from(c))
+    let mut out = String::new();
+    let mut chars = value.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            ' ' => {
+                let mut run = 1;
+                while chars.next_if_eq(&' ').is_some() {
+                    run += 1;
+                }
+                if run < 3 {
+                    out.push_str(&" ".repeat(run));
+                } else {
+                    out.push_str(&format!("\u{2420}\u{d7}{run}"));
+                }
             }
-            c if c.is_control() => format!("\\u{{{:04x}}}", u32::from(c)),
-            c => c.to_string(),
-        })
-        .collect()
+            '\n' => out.push_str(r"\n"),
+            '\r' => out.push_str(r"\r"),
+            '\t' => out.push_str(r"\t"),
+            '\u{ad}'
+            | '\u{61c}'
+            | '\u{180e}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{2028}'..='\u{202f}'
+            | '\u{2060}'..='\u{206f}'
+            | '\u{feff}'
+            | '\u{e0000}'..='\u{e007f}' => out.push_str(&format!("\\u{{{:04x}}}", u32::from(c))),
+            c if c.is_control() || c.is_whitespace() => {
+                out.push_str(&format!("\\u{{{:04x}}}", u32::from(c)));
+            }
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 fn merge_safe(stored: &Settings, new: Settings) -> Settings {
@@ -549,19 +585,20 @@ pub enum RiskyOutcome {
 }
 
 pub fn load(path: &Path) -> Settings {
+    load_strict(path).unwrap_or_else(|e| {
+        log::warn!("{e}, using defaults");
+        Settings::from_value(&Value::Null)
+    })
+}
+
+fn load_strict(path: &Path) -> Result<Settings, String> {
     let value = match std::fs::read(path) {
-        Ok(data) => serde_json::from_slice(&data).unwrap_or_else(|e| {
-            log::warn!("Cannot parse {}, using defaults: {e}", path.display());
-            Value::Null
-        }),
-        Err(e) => {
-            if e.kind() != std::io::ErrorKind::NotFound {
-                log::warn!("Cannot read {}, using defaults: {e}", path.display());
-            }
-            Value::Null
-        }
+        Ok(data) => serde_json::from_slice(&data)
+            .map_err(|e| format!("Cannot parse {}: {e}", path.display()))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Value::Null,
+        Err(e) => return Err(format!("Cannot read {}: {e}", path.display())),
     };
-    Settings::from_value(&value)
+    Ok(Settings::from_value(&value))
 }
 
 fn save(path: &Path, settings: &Settings) -> Result<(), String> {
@@ -583,7 +620,7 @@ fn save(path: &Path, settings: &Settings) -> Result<(), String> {
 #[derive(Default)]
 pub struct Store {
     file: Mutex<()>,
-    dialog: tokio::sync::Mutex<()>,
+    dialog: tokio::sync::Mutex<Option<Instant>>,
 }
 
 impl Store {
@@ -593,7 +630,7 @@ impl Store {
         f: impl FnOnce(Settings) -> Settings,
     ) -> Result<Settings, String> {
         let _guard = lock(&self.file);
-        let settings = f(load(path)).sanitize();
+        let settings = f(load_strict(path)?).sanitize();
         save(path, &settings)?;
         Ok(settings)
     }
@@ -614,11 +651,20 @@ impl Store {
     {
         let value = value.filter(|v| !v.is_empty());
         field.validate(value.as_deref())?;
-        let _dialog = self.dialog.lock().await;
-        if field.slot(&mut load(path)).as_deref() != value.as_deref()
-            && !confirm(field.confirm_text(value.as_deref())).await
-        {
-            return Ok(RiskyOutcome::Cancelled);
+        let mut cancelled = self
+            .dialog
+            .try_lock()
+            .map_err(|_| "Another launch setting confirmation is open".to_owned())?;
+        if field.slot(&mut load_strict(path)?).as_deref() != value.as_deref() {
+            if cancelled.is_some_and(|at| at.elapsed() < CANCEL_COOLDOWN) {
+                return Err(
+                    "A launch setting change was just cancelled, try again in a few seconds".into(),
+                );
+            }
+            if !confirm(field.confirm_text(value.as_deref())).await {
+                *cancelled = Some(Instant::now());
+                return Ok(RiskyOutcome::Cancelled);
+            }
         }
         log::info!("Launch setting changed: {}", field.label());
         let settings = self.update(path, |mut s| {
@@ -628,10 +674,14 @@ impl Store {
         Ok(RiskyOutcome::Saved { settings })
     }
 
-    pub fn import(&self, path: &Path, legacy: &str) -> Result<(), String> {
+    pub fn import(&self, path: &Path, legacy: &str) -> Result<bool, String> {
         let _guard = lock(&self.file);
         if path.exists() {
-            return Ok(());
+            log::info!(
+                "Skipping the legacy launch settings import: {} exists",
+                path.display()
+            );
+            return Ok(false);
         }
         let mut value: Value =
             serde_json::from_str(legacy).map_err(|e| format!("invalid legacy settings: {e}"))?;
@@ -647,7 +697,8 @@ impl Store {
         }
         launch.insert("streaming".into(), streaming);
         launch.insert("chat".into(), record.remove("chat").unwrap_or_default());
-        save(path, &Settings::from_value(&Value::Object(launch)))
+        save(path, &Settings::from_value(&Value::Object(launch)))?;
+        Ok(true)
     }
 }
 
@@ -928,6 +979,18 @@ mod tests {
             .await;
         assert_eq!(outcome, Ok(RiskyOutcome::Cancelled));
         assert!(!path.exists());
+        assert!(
+            store
+                .set_risky(
+                    &path,
+                    &field,
+                    value.clone(),
+                    |_| -> std::future::Ready<bool> { panic!("dialog shown during the cooldown") }
+                )
+                .await
+                .is_err()
+        );
+        *store.dialog.try_lock().unwrap() = None;
         assert_eq!(
             shown.unwrap(),
             "Player executable (mpv) will be set to:\n\n/usr/bin/mpv\\n--evil\n\n\
@@ -974,6 +1037,71 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_second_risky_set_fails_while_a_dialog_is_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launch.json");
+        let store = Store::default();
+        let field = RiskyField::WebbrowserExecutable;
+        let value = Some("/usr/bin/chromium".to_owned());
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let first = store.set_risky(&path, &field, value.clone(), move |_| async move {
+            rx.await.unwrap_or(false)
+        });
+        let second = async {
+            tokio::task::yield_now().await;
+            let busy = store
+                .set_risky(&path, &field, value.clone(), |_| async { true })
+                .await;
+            tx.send(false).unwrap();
+            busy
+        };
+        let (first, busy) = tokio::join!(first, second);
+        assert_eq!(first, Ok(RiskyOutcome::Cancelled));
+        assert!(busy.is_err());
+        assert!(!path.exists());
+    }
+
+    #[tokio::test]
+    async fn a_corrupt_file_is_never_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launch.json");
+        std::fs::write(&path, "{ not json").unwrap();
+        let store = Store::default();
+        assert!(store.set_safe(&path, Settings::default()).is_err());
+        let field = RiskyField::WebbrowserExecutable;
+        assert!(
+            store
+                .set_risky(&path, &field, Some("/x".into()), |_| async { true })
+                .await
+                .is_err()
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{ not json");
+        assert_eq!(load(&path), Settings::default().sanitize());
+    }
+
+    #[test]
+    fn unknown_settings_keys_are_rejected() {
+        let saved = serde_json::to_value(Settings::default().sanitize()).unwrap();
+        assert_eq!(
+            serde_json::from_value::<Settings>(saved).unwrap(),
+            Settings::default().sanitize()
+        );
+        for value in [
+            json!({ "streaming": { "lowLatency": true } }),
+            json!({ "chat": { "providers": { "chatty": { "token": true } } } }),
+            json!({ "streaming": { "providers": { "streamlink": { "path": "/x" } } } }),
+            json!({ "streaming": { "qualities": { "high": { "q": "720p" } } } }),
+            json!({ "chat": { "foo": 1 } }),
+            json!({ "foo": {} }),
+        ] {
+            assert!(
+                serde_json::from_value::<Settings>(value.clone()).is_err(),
+                "{value}"
+            );
+        }
+    }
+
     #[test]
     fn confirm_text_escapes_and_warns_about_the_token() {
         let field = RiskyField::ChatArgs {
@@ -994,6 +1122,24 @@ mod tests {
             "Web browser executable for Streamlink will be reset to the default.\n\n\
              Press OK only if you made this change yourself."
         );
+        let hidden = format!("a\u{2028}b\u{200b}c\u{a0}d\u{e0041}e{}f  g", " ".repeat(40));
+        assert!(
+            RiskyField::WebbrowserExecutable
+                .confirm_text(Some(&hidden))
+                .contains("a\\u{2028}b\\u{200b}c\\u{00a0}d\\u{e0041}e\u{2420}\u{d7}40f  g\n")
+        );
+        for provider in [ChatProvider::Chatty, ChatProvider::ChattyStandalone] {
+            for field in [
+                RiskyField::ChatExec { provider },
+                RiskyField::ChatJar { provider },
+            ] {
+                assert!(field.confirm_text(Some("/x")).contains("access token"));
+            }
+        }
+        let other = RiskyField::ChatExec {
+            provider: ChatProvider::Chatterino,
+        };
+        assert!(!other.confirm_text(Some("/x")).contains("token"));
     }
 
     #[test]
@@ -1020,8 +1166,8 @@ mod tests {
             json!({ "settings": { "records": { "1": { "streaming": { "provider": provider } } } } })
                 .to_string()
         };
-        store.import(&path, &record("streamlink-python")).unwrap();
-        store.import(&path, &record("streamlink")).unwrap();
+        assert_eq!(store.import(&path, &record("streamlink-python")), Ok(true));
+        assert_eq!(store.import(&path, &record("streamlink")), Ok(false));
         assert_eq!(load(&path).streaming.provider, Provider::StreamlinkPython);
         let other = dir.path().join("other.json");
         assert!(store.import(&other, "not json").is_err());

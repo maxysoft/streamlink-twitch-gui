@@ -29,9 +29,40 @@ export type StreamRequest = {
 	viewers?: string;
 };
 export type ChatRequest = { channel: string; user?: string; token?: string };
-export type LaunchSettings = { streaming: Record<string, unknown>; chat: Record<string, unknown> };
 export type StreamingProvider = "streamlink" | "streamlink-python";
 export type ChatProvider = "browser" | "chromium" | "chrome" | "chatterino" | "chatty" | "chatty-standalone" | "custom";
+export type ProviderData = { exec: string | null; params: string | null; pythonscript: string | null };
+export type QualityData = { quality: string | null; exclude: string | null };
+export type PlayerData = { exec: string | null; args: string | null; [param: string]: boolean | string | null };
+export type StreamingSettings = {
+	provider: StreamingProvider;
+	providers: Partial<Record<StreamingProvider, ProviderData>>;
+	quality: Quality;
+	qualities: Partial<Record<Quality, QualityData>>;
+	player: string;
+	players: Record<string, PlayerData>;
+	webbrowser: boolean;
+	webbrowser_executable: string | null;
+	webbrowser_headless: boolean;
+	low_latency: boolean;
+	player_input: "stdin" | "fifo" | "http" | "passthrough";
+	player_no_close: boolean;
+	hls_live_edge: number;
+	stream_segment_threads: number;
+	retry_open: number;
+	retry_streams: number;
+	advanced: boolean;
+};
+export type ChatProviderData = {
+	exec: string | null;
+	args: string | null;
+	jar: string | null;
+	url: "default" | "popout" | "embed";
+	instance: boolean;
+	auth: boolean;
+};
+export type ChatSettings = { provider: ChatProvider; providers: Partial<Record<ChatProvider, ChatProviderData>> };
+export type LaunchSettings = { streaming: StreamingSettings; chat: ChatSettings };
 export type RiskyField =
 	| { field: "streamlink_exec" | "streamlink_pythonscript" | "streamlink_params"; provider: StreamingProvider }
 	| { field: "player_exec" | "player_args"; player: string }

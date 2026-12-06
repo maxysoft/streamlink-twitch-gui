@@ -113,9 +113,7 @@ pub fn streamlink_args(
             s.stream_segment_threads
         ));
     }
-    if s.retry_open > 0 {
-        args.push(format!("--retry-open={}", s.retry_open));
-    }
+    args.push(format!("--retry-open={}", s.retry_open));
     if s.retry_streams > 0 {
         args.push(format!("--retry-streams={}", s.retry_streams));
     }

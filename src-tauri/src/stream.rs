@@ -16,7 +16,7 @@ use tokio::time::{sleep_until, timeout};
 use crate::lock;
 
 #[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub(crate) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const KILL_TIMEOUT: Duration = Duration::from_secs(5);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(3);
 const OUTPUT_GRACE: Duration = Duration::from_secs(1);
@@ -120,16 +120,37 @@ pub enum Event {
 
 pub type Sink = Arc<dyn Fn(Event) + Send + Sync>;
 
-struct Running {
-    group: Option<Group>,
-    kill: Arc<Notify>,
-    alive: Arc<AtomicBool>,
+enum Slot {
+    Reserved {
+        aborted: bool,
+    },
+    Running {
+        group: Option<Group>,
+        kill: Arc<Notify>,
+        alive: Arc<AtomicBool>,
+    },
 }
 
 #[derive(Clone, Default)]
-pub struct Streams(Arc<Mutex<HashMap<u32, Running>>>);
+pub struct Streams(Arc<Mutex<HashMap<u32, Slot>>>);
 
 impl Streams {
+    pub fn reserve(&self, id: u32) -> Result<(), String> {
+        let mut slots = lock(&self.0);
+        if slots.contains_key(&id) {
+            return Err(format!("stream {id} is already running"));
+        }
+        slots.insert(id, Slot::Reserved { aborted: false });
+        Ok(())
+    }
+
+    pub fn unreserve(&self, id: u32) {
+        let mut slots = lock(&self.0);
+        if matches!(slots.get(&id), Some(Slot::Reserved { .. })) {
+            slots.remove(&id);
+        }
+    }
+
     pub fn launch(
         &self,
         id: u32,
@@ -138,9 +159,22 @@ impl Streams {
         env: &[(String, String)],
         sink: Sink,
     ) -> Result<(), String> {
-        let mut running = lock(&self.0);
-        if running.contains_key(&id) {
-            return Err(format!("stream {id} is already running"));
+        let mut slots = lock(&self.0);
+        match slots.get(&id) {
+            Some(Slot::Running { .. }) => return Err(format!("stream {id} is already running")),
+            Some(Slot::Reserved { aborted: true }) => {
+                drop(slots);
+                log::info!("Stream {id} was killed before it started");
+                sink(Event::Exit {
+                    id,
+                    code: None,
+                    signal: None,
+                    error: None,
+                });
+                lock(&self.0).remove(&id);
+                return Ok(());
+            }
+            _ => {}
         }
         log::info!(
             "Launching stream {id}: {} {:?}",
@@ -158,21 +192,22 @@ impl Streams {
         command.process_group(0);
         #[cfg(windows)]
         command.creation_flags(CREATE_NO_WINDOW);
-        let mut child = command
-            .spawn()
-            .map_err(|e| format!("cannot launch {}: {e}", exec.display()))?;
+        let mut child = command.spawn().map_err(|e| {
+            slots.remove(&id);
+            format!("cannot launch {}: {e}", exec.display())
+        })?;
         let group = Group::new(&child);
         let kill = Arc::new(Notify::new());
         let alive = Arc::new(AtomicBool::new(true));
-        running.insert(
+        slots.insert(
             id,
-            Running {
+            Slot::Running {
                 group: group.clone(),
                 kill: Arc::clone(&kill),
                 alive: Arc::clone(&alive),
             },
         );
-        drop(running);
+        drop(slots);
 
         let (tx, rx) = mpsc::channel(64);
         let pipes = [
@@ -191,25 +226,33 @@ impl Streams {
     }
 
     pub fn kill(&self, id: u32) -> Result<(), String> {
-        let running = lock(&self.0);
-        let stream = running
-            .get(&id)
-            .ok_or_else(|| format!("stream {id} is not running"))?;
-        stream.kill.notify_one();
+        match lock(&self.0).get_mut(&id) {
+            Some(Slot::Reserved { aborted }) => *aborted = true,
+            Some(Slot::Running { kill, .. }) => kill.notify_one(),
+            None => return Err(format!("stream {id} is not running")),
+        }
         Ok(())
     }
 
     pub fn shutdown(&self) {
-        let alive: Vec<(Group, Arc<AtomicBool>)> = lock(&self.0)
+        let live =
+            |group: &Group, alive: &AtomicBool| alive.load(Ordering::Acquire) || group.alive();
+        let groups: Vec<(Group, Arc<AtomicBool>)> = lock(&self.0)
             .values()
-            .filter(|r| r.alive.load(Ordering::Acquire))
-            .filter_map(|r| Some((r.group.clone()?, Arc::clone(&r.alive))))
+            .filter_map(|slot| match slot {
+                Slot::Running {
+                    group: Some(group),
+                    alive,
+                    ..
+                } if live(group, alive) => Some((group.clone(), Arc::clone(alive))),
+                _ => None,
+            })
             .collect();
-        for (group, _) in &alive {
+        for (group, _) in &groups {
             group.signal(false);
         }
         let deadline = Instant::now() + SHUTDOWN_TIMEOUT;
-        let running = || alive.iter().filter(|(_, a)| a.load(Ordering::Acquire));
+        let running = || groups.iter().filter(|(group, alive)| live(group, alive));
         while running().next().is_some() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(50));
         }
@@ -286,6 +329,14 @@ impl Run {
             }
         };
         alive.store(false, Ordering::Release);
+        if let (Kill::Requested(deadline), Some(group)) = (kill, &group) {
+            while group.alive() && tokio::time::Instant::now() < deadline {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            if group.alive() {
+                group.signal(true);
+            }
+        }
         if let Some(group) = &group {
             group.release();
         }
@@ -325,19 +376,22 @@ impl Run {
     fn line(&mut self, pipe: &'static str, line: &str) -> bool {
         let line = LOG_PREFIX.replace(line, "");
         let parsed = parse_error(&line);
-        if pipe == "stderr" && parsed.is_none() && self.started {
-            log::debug!("Player output: {}", redact(&[line.into_owned()])[0]);
-            return false;
-        }
-        let kind = parsed.or((pipe == "stderr").then_some(ErrorKind::Output));
-        let started = kind.is_none() && !self.started && PLAYER_STARTED.is_match(&line);
-        self.started |= started;
         let now = Instant::now();
         if now.duration_since(self.window.0) >= Duration::from_secs(1) {
             self.window = (now, 0);
         }
         self.window.1 += 1;
-        if kind.is_some() || started || self.window.1 <= MAX_LINES_PER_SECOND {
+        let open = self.window.1 <= MAX_LINES_PER_SECOND;
+        if pipe == "stderr" && parsed.is_none() && self.started {
+            if open {
+                log::debug!("Player output: {}", redact(&[line.into_owned()])[0]);
+            }
+            return false;
+        }
+        let kind = parsed.or((pipe == "stderr").then_some(ErrorKind::Output));
+        let started = kind.is_none() && !self.started && PLAYER_STARTED.is_match(&line);
+        self.started |= started;
+        if (kind.is_some() && self.error.is_none()) || started || open {
             (self.sink)(Event::Output {
                 id: self.id,
                 stream: if kind.is_some() { "stderr" } else { "stdout" },
@@ -457,8 +511,13 @@ impl Group {
 
     fn signal(&self, force: bool) {
         let signal = if force { libc::SIGKILL } else { libc::SIGTERM };
-        // SAFETY: killpg(2) takes no pointers; the group leader is our child and was not reaped yet.
+        // SAFETY: killpg(2) takes no pointers; the group id is not reused while the unreaped leader or any member lives.
         unsafe { libc::killpg(self.0, signal) };
+    }
+
+    fn alive(&self) -> bool {
+        // SAFETY: killpg(2) takes no pointers; signal 0 only checks whether the group has members.
+        unsafe { libc::killpg(self.0, 0) == 0 }
     }
 
     fn release(&self) {}
@@ -498,6 +557,10 @@ impl Group {
                 .stderr(Stdio::null())
                 .status();
         });
+    }
+
+    fn alive(&self) -> bool {
+        false
     }
 
     fn release(&self) {
@@ -779,6 +842,23 @@ mod process_tests {
         unsafe { libc::kill(pid, 0) != 0 }
     }
 
+    async fn player(rx: &mut UnboundedReceiver<Event>) -> i32 {
+        let Some(Event::Output { line, .. }) = rx.recv().await else {
+            panic!("no output");
+        };
+        line.trim_start_matches("player ").parse().unwrap()
+    }
+
+    async fn ends(pid: i32) {
+        for _ in 0..50 {
+            if gone(pid) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("the player {pid} still runs");
+    }
+
     #[tokio::test]
     async fn streams_output_lines_in_order_and_the_exit_code() {
         let streams = Streams::default();
@@ -879,20 +959,63 @@ mod process_tests {
         let streams = Streams::default();
         let (sink, mut rx) = recorder();
         launch(&streams, 6, "player", sink).unwrap();
-        let Some(Event::Output { line, .. }) = rx.recv().await else {
-            panic!("no output");
-        };
-        let player: i32 = line.trim_start_matches("player ").parse().unwrap();
+        let player = player(&mut rx).await;
         assert!(!gone(player));
         streams.kill(6).unwrap();
         until_exit(&mut rx, 3).await;
-        for _ in 0..50 {
-            if gone(player) {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-        panic!("the player {player} still runs");
+        ends(player).await;
+    }
+
+    #[tokio::test]
+    async fn kill_reaches_children_that_ignore_sigterm() {
+        let streams = Streams::default();
+        let (sink, mut rx) = recorder();
+        launch(&streams, 10, "stubborn-child", sink).unwrap();
+        let player = player(&mut rx).await;
+        streams.kill(10).unwrap();
+        until_exit(&mut rx, 8).await;
+        ends(player).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn shutdown_reaches_children_that_ignore_sigterm() {
+        let streams = Streams::default();
+        let (sink, mut rx) = recorder();
+        launch(&streams, 11, "stubborn-child", sink).unwrap();
+        let player = player(&mut rx).await;
+        let clone = streams.clone();
+        tokio::task::spawn_blocking(move || clone.shutdown())
+            .await
+            .unwrap();
+        ends(player).await;
+    }
+
+    #[tokio::test]
+    async fn a_kill_before_the_spawn_aborts_the_launch() {
+        let streams = Streams::default();
+        let (sink, mut rx) = recorder();
+        streams.reserve(12).unwrap();
+        assert_eq!(
+            streams.reserve(12),
+            Err("stream 12 is already running".into())
+        );
+        streams.kill(12).unwrap();
+        launch(&streams, 12, "3", sink.clone()).unwrap();
+        assert_eq!(
+            until_exit(&mut rx, 3).await,
+            [Event::Exit {
+                id: 12,
+                code: None,
+                signal: None,
+                error: None
+            }]
+        );
+        streams.reserve(12).unwrap();
+        let missing = Path::new("/nonexistent/streamlink");
+        assert!(streams.launch(12, missing, &[], &[], sink).is_err());
+        streams.reserve(12).unwrap();
+        streams.unreserve(12);
+        assert_eq!(streams.kill(12), Err("stream 12 is not running".into()));
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -924,12 +1047,15 @@ mod process_tests {
     #[tokio::test]
     async fn caps_the_number_of_output_lines() {
         let streams = Streams::default();
-        let (sink, mut rx) = recorder();
-        launch(&streams, 9, "flood", sink).unwrap();
-        let events = until_exit(&mut rx, 3).await;
-        assert_eq!(
-            lines(&events, "stdout").len(),
-            MAX_LINES_PER_SECOND as usize
-        );
+        for (id, mode, pipe) in [(9, "flood", "stdout"), (13, "flood-stderr", "stderr")] {
+            let (sink, mut rx) = recorder();
+            launch(&streams, id, mode, sink).unwrap();
+            let events = until_exit(&mut rx, 3).await;
+            assert_eq!(
+                lines(&events, pipe).len(),
+                MAX_LINES_PER_SECOND as usize,
+                "{mode}"
+            );
+        }
     }
 }
