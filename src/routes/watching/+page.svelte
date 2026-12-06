@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { faArrowUp, faGamepad, faXmark } from "@fortawesome/free-solid-svg-icons";
+	import { invalidate } from "$app/navigation";
 	import { onMount } from "svelte";
 	import { auth } from "../../lib/auth/index.svelte";
 	import { watchingList, watchingPath, type Watching } from "../../lib/channel/data";
@@ -21,6 +22,12 @@
 
 	const open = (entry: Watching) =>
 		void startStream(entry.stream).catch((e) => console.warn(`Cannot open the stream dialog: ${errorText(e)}`));
+
+	$effect(() => {
+		const logins = streams.map((session) => session.request.channel);
+		// Compared with what the load saw, not unconditional: the reloaded data re-runs this effect.
+		if (logins.sort().join() !== data.logins) void invalidate("app:watching");
+	});
 
 	onMount(() => {
 		getLaunchSettings().then(
