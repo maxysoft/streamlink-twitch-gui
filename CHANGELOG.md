@@ -1,6 +1,15 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v2.7.3](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.7.3) (2026-12-06)
+
+- Smaller releases: unused NW.js files are no longer shipped. Chromium's `locales/*.pak.info` build metadata is gone on Windows and Linux, and so are `dxcompiler.dll` and `dxil.dll` (only used by WebGPU) on Windows. Unpacked size drops by about 100 MB on win64, 85 MB on win32 and 70 MB on linux64
+- The Windows installer removes these files when it upgrades an older install, so uninstalling later leaves nothing behind
+- Removed unused build dependencies (ember-decorators, @ember-decorators/argument, loader-utils)
+
+[Changelog](https://github.com/maxysoft/streamlink-twitch-gui/compare/v2.7.2...v2.7.3)
+
+
 ## [v2.7.2](https://github.com/maxysoft/streamlink-twitch-gui/releases/tag/v2.7.2) (2026-12-06)
 
 - Fixed the app window never showing on Windows: NW.js 0.121.0 now runs in its default NW2 mode instead of the legacy NW1 mode
