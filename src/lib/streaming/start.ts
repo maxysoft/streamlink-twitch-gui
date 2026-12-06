@@ -105,10 +105,10 @@ export function closeStream(login: string): void {
 
 export async function restartStream(login: string): Promise<void> {
 	const session = sessionOf(login);
-	if (session?.status === "ended") await during(login, () => launch({ ...session.request }));
+	if (session?.status === "ended" && !busy.has(login)) await during(login, () => launch({ ...session.request }));
 }
 
 export async function setQuality(login: string, quality: Quality): Promise<void> {
 	const session = sessionOf(login);
-	if (session) await during(login, () => changeQuality(session.id, quality)).catch(warn("Cannot change the quality"));
+	if (session && !busy.has(login)) await during(login, () => changeQuality(session.id, quality)).catch(warn("Cannot change the quality"));
 }

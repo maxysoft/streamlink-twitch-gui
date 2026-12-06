@@ -63,4 +63,17 @@ describe("stream start", () => {
 		expect(mocks.launch).toHaveBeenCalledWith({ channel: "one", quality: "low" });
 		expect(mocks.changeQuality).not.toHaveBeenCalled();
 	});
+
+	it("ignores a quality change while another one runs", async () => {
+		mocks.streams.push(session("running"));
+		let finish!: (value: null) => void;
+		mocks.changeQuality.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+		const first = start.setQuality("one", "low");
+		await start.setQuality("one", "high");
+		expect(mocks.changeQuality).toHaveBeenCalledTimes(1);
+		expect(start.isStarting("one")).toBe(true);
+		finish(null);
+		await first;
+		expect(start.isStarting("one")).toBe(false);
+	});
 });
