@@ -12,7 +12,7 @@ export const CLIENT_ID = "phiay4sq36lfv9zu7cbqwz2ndnesfd8";
 export const launchStream = (id: number, exec: string, args: string[]) =>
 	invoke<void>("launch_stream", { id, exec, args });
 export const killStream = (id: number) => invoke<void>("kill_stream", { id });
-export const startLogin = () => invoke<void>("start_login");
+export const startLogin = (state: string) => invoke<void>("start_login", { state });
 export const cancelLogin = () => invoke<void>("cancel_login");
 export const importLegacyData = () => invoke<LegacyData | null>("import_legacy_data");
 export const setCloseToTray = (enabled: boolean) => invoke<void>("set_close_to_tray", { enabled });

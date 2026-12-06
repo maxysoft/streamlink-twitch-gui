@@ -16,25 +16,33 @@
 <li>Enter the access token into the input field and log in</li>
 </ol>
 </noscript>
+<p id="validating">Validating... Please wait!</p>
 <p id="success">Login complete, return to the app.</p>
 <p id="failure">Authentication failed!</p>
 <p id="close">This window or tab can be closed now!</p>
 <script>
 (function() {
-function display( id ) {
-	document.getElementById( id ).style.display = "block";
+function display( id, mode ) {
+	document.getElementById( id ).style.display = mode ? "block" : "none";
 }
 
-var params = String( location.hash ).replace( /^#/, "" );
-var result = "success";
-if ( /\berror=access_denied\b/.test( location.search ) ) {
-	result = "failure";
-} else if ( !params || /^(success|failure)$/.test( params ) ) {
-	return display( "close" );
+var params = location.hash.slice( 1 ) || location.search.slice( 1 );
+if ( !params || /^(success|failure)$/.test( params ) ) {
+	return display( "close", true );
 }
-location.replace( location.origin + location.pathname + "#" + result );
-display( result );
-display( "close" );
+display( "validating", true );
+
+var req = new XMLHttpRequest();
+req.open( "GET", "/token?" + params, true );
+req.addEventListener( "readystatechange", function() {
+	if ( req.readyState !== XMLHttpRequest.DONE ) { return; }
+	var str = req.status === 200 ? "success" : "failure";
+	location.replace( location.origin + location.pathname + "#" + str );
+	display( "validating", false );
+	display( str, true );
+	display( "close", true );
+}, false );
+req.send();
 })();
 </script>
 </body>

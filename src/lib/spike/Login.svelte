@@ -26,7 +26,7 @@
 			`https://id.twitch.tv/oauth2/authorize?response_type=token&client_id=${CLIENT_ID}` +
 			`&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&scope=${encodeURIComponent(SCOPES.join(" "))}` +
 			`&force_verify=true&state=${expected}`;
-		if (!(await log.run("start_login", startLogin))) return void (expected = "");
+		if (!(await log.run("start_login", () => startLogin(expected)))) return void (expected = "");
 		if (!(await log.run("openUrl", () => openUrl(url)))) await cancel();
 	};
 

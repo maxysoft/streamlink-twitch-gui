@@ -54,8 +54,8 @@ fn kill_stream(streams: State<'_, Streams>, id: u32) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn start_login(app: AppHandle, login: State<'_, Login>) -> Result<(), String> {
-    login.start(move |url| {
+fn start_login(app: AppHandle, login: State<'_, Login>, state: String) -> Result<(), String> {
+    login.start(state, move |url| {
         if let Err(e) = app.emit("login:redirect", serde_json::json!({ "url": url })) {
             log::error!("Cannot emit login:redirect: {e}");
         }
