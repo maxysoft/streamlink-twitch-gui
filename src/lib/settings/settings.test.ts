@@ -147,4 +147,17 @@ describe("settings", () => {
 		await Promise.all([second, third]);
 		expect(commands.settingsSave).toHaveBeenCalledTimes(3);
 	});
+
+	it("clears the failed flag when the newest save succeeds", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		await state.loadSettings();
+		commands.settingsSave.mockRejectedValueOnce("disk full");
+		state.commit();
+		await vi.waitFor(() => expect(state.runtime.saveFailed).toBe(true));
+		commands.settingsSave.mockRejectedValueOnce("disk full");
+		state.commit();
+		state.commit();
+		await vi.waitFor(() => expect(commands.settingsSave).toHaveBeenCalledTimes(3));
+		await vi.waitFor(() => expect(state.runtime.saveFailed).toBe(false));
+	});
 });
