@@ -3,7 +3,7 @@
 - Date: 2026-11-30
 - Baseline: `35859bf3` (identical to `streamlink/streamlink-twitch-gui` master)
 - Fix commits (phase 0): 2b6197f7, 773b85ef, e194cdf6, c372b9a6
-- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 22, version 3.0.0-alpha.5 on branch `tauri` (phase 4 updater, CI, e2e). The NW.js app on master stays at 2.7.3.
+- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 23 (2026-12-06), version 3.0.0-beta.1 on branch `tauri` (phase 5 cutover), latest commit `73e7d772`. The NW.js app on master stays at 2.7.3.
 - Process: update check only, no code changed. Outdated check with `npm-check-updates` 17.1.14, CVE scan with `osv-scanner` v2.2.4, both in Docker.
 
 ## Findings
@@ -947,3 +947,45 @@ Open items: for branch `tauri`:
 - Scheduled scans run only from the default branch `master`, which keeps its own older scan, so until the cutover the `tauri` lockfiles are scanned only on push and pull request (MEDIUM, user decision, C1).
 - The manifest is unsigned: someone with write access to the release assets could offer an older signed build as a newer version (X2). Three quick publishes can drop the middle manifest run (C4); `--clobber` leaves a short 404 gap (C5); on a `release` event the manifest job runs the tag's copy of its script. msedgedriver may stay running after a local Windows run (E5). Tauri downloads linuxdeploy at build time without a pin. `cargo audit` and `osv-scanner` skip the patched notification plugin. The `e2e-linux` job builds the Docker image on every run. The 2.x `--versioncheck` flag has no replacement.
 - Round 21 and earlier open items still apply.
+
+## Round 23 (2026-12-06): Tauri migration, phase 5 (cutover)
+
+- Scope: phase 5 of `TAURI_PLAN.md` on branch `tauri`: remove the NW.js app and its build tooling, rewrite README and CONTRIBUTING, release 3.0.0-beta.1. Baseline: `18856793`. Version 3.0.0-beta.1. Date: 2026-12-06.
+- Commits: `72571753` chore: remove the NW.js app and its build tooling; `ed31fe1b` chore(i18n): remove unused about page keys; `adb78d88` fix(about): link the changelog to the releases page; `70b7468f` docs: rewrite README and CONTRIBUTING for the Tauri app; `73e7d772` chore(release): 3.0.0-beta.1.
+- Process: 1 Fable builder plus one fix round by the same builder. 1 Fable reviewer (docs-only diff, no signature or data-flow change). Main verified every reviewer finding against code, so no arbiter round. 2 Jev batches. No Astra: no security-sensitive code changed.
+- GitHub setup done by main: environment `release` with a deployment rule for tags `v*`, secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (public key verified against `tauri.conf.json`), Issues enabled on the fork.
+
+Ids are local to this round (`P5`). P5-1 to P5-4 were raised by the Fable reviewer, P5-5 to P5-7 by the builder, P5-8 came from the first Windows end-to-end CI run. Severity is the Jev level.
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| P5-1 | `README.md:61`, `CONTRIBUTING.md:63` | MEDIUM | Fable (Jev real 0.93, fix now 0.76) | fixed: the Linux tar.gz requirement omitted `libayatana-appindicator3`, which the tray needs. |
+| P5-2 | `CHANGELOG.md` (Removed list) | MEDIUM | Fable (Jev real 0.90, fix now 0.68) | fixed: the list lacked `--logfile`, a 2.x flag that clap now ignores silently (`ignore_errors`). |
+| P5-3 | locales `routes.about.about.platform`, `arch`, `built` | LOW | Fable (Jev real 0.75, fix now 0.58) | fixed, `ed31fe1b`: the keys were unused and are removed. |
+| P5-4 | `CONTRIBUTING.md:47` | LOW | Fable (Jev real 0.87, fix now 0.70; score position 1.71) | fixed: the comment listed fewer checks than `scripts/tauri.sh` runs. |
+| P5-5 | `.github/ISSUE_TEMPLATE/*` | LOW | builder (Jev fix now 0.84) | fixed: the templates pointed at upstream and said development had ceased. |
+| P5-6 | `src/config/main.json` | LOW | builder (Jev fix now 0.87) | fixed, `adb78d88`: the changelog URL used `blob/master`, which shows the 2.x changelog. It links the releases page. |
+| P5-7 | `CONTRIBUTING.md` (PR steps) | LOW | builder (Jev fix now 0.76) | fixed: the steps named upstream and `master`. |
+| P5-8 | `.github/workflows/tauri.yml` (Windows end-to-end job) | MEDIUM | first CI run (Jev fix now 0.33) | deferred: `POST /session` hits the 30 s fetch timeout and `tauri-driver` logs `hyper::Error(IncompleteMessage)`. Suspected `msedgedriver` and WebView2 runtime version mismatch, unconfirmed. Does not block release builds: `build` needs only `test` and `e2e-linux`. |
+
+Counts: 8 findings. Fixed 7, deferred 1.
+
+#### Dependency scan (Round 23)
+
+- Tool: `osv-scanner` (image `sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde`, same as CI) on `package-lock.json` and `src-tauri/Cargo.lock`, 2026-12-06.
+- Result: no issues, 4 known ignores filtered.
+
+Verification (Docker, final tree): svelte-check 0 errors and 0 warnings; 9 script tests, 227 Vitest tests, 115 Rust tests and 7 notification plugin tests pass; cargo fmt and clippy clean.
+
+UI check: none run. No UI behaviour changed beyond the removed unused keys.
+
+Cost: TypeSafe 2 batches. Astra 0 calls.
+
+Open items: for branch `tauri`:
+
+- P5-8: the Windows end-to-end job fails on its first run. This replaces the round 22 note that the job never ran.
+- `.secrets/` is still local until the user makes an offline copy of the private key and password, then deletes it. The GitHub side is resolved: environment `release` and both signing secrets now exist (round 22 decision).
+- Manual beta test matrix (`TAURI_PLAN.md` phase 5 results).
+- Merge `tauri` to `master` and switch the CI `branches:` filter after the betas. Scheduled scans (C1, round 22) stay limited until then.
+- The release and updater manifest workflows run for the first time on the `v3.0.0-beta.1` tag.
+- Round 22 and earlier open items still apply.
