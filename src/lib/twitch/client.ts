@@ -49,7 +49,7 @@ let onUnauthorized: () => void = () => {};
 export const setToken = (value: string | null) => void (token = value);
 export const setUnauthorizedHandler = (handler: () => void) => void (onUnauthorized = handler);
 
-async function request<T>(url: string, init: RequestInit, emptyAllowed = false): Promise<T> {
+async function request<T>(url: string, init: RequestInit, valid: (body: unknown) => boolean = (body) => body != null): Promise<T> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), TIMEOUT);
 	try {
@@ -59,7 +59,7 @@ async function request<T>(url: string, init: RequestInit, emptyAllowed = false):
 			const message = (body as { message?: unknown } | null)?.message;
 			throw new TwitchError(response.status, typeof message === "string" ? message : `HTTP ${response.status}`);
 		}
-		if (body == null && !emptyAllowed) throw new TwitchError(response.status, "invalid response");
+		if (!valid(body)) throw new TwitchError(response.status, "invalid response");
 		return body as T;
 	} catch (e) {
 		if (e instanceof TwitchError) throw e;
@@ -78,7 +78,11 @@ export async function helix<T>(path: string, params: Params = {}): Promise<Page<
 		for (const item of typeof value === "object" ? value : [value]) url.searchParams.append(key, String(item));
 	}
 	try {
-		return await request<Page<T>>(url.href, { headers: { "Client-ID": CLIENT_ID, Authorization: `Bearer ${used}` } });
+		return await request<Page<T>>(
+			url.href,
+			{ headers: { "Client-ID": CLIENT_ID, Authorization: `Bearer ${used}` } },
+			(body) => Array.isArray((body as { data?: unknown } | null)?.data),
+		);
 	} catch (e) {
 		if (e instanceof TwitchError && e.status === 401 && token === used) onUnauthorized();
 		throw e;
@@ -113,4 +117,4 @@ export const validateToken = (value: string) =>
 	request<TokenValidation>(VALIDATE, { headers: { Authorization: `OAuth ${value}` } });
 
 export const revokeToken = (value: string) =>
-	request<unknown>(REVOKE, { method: "POST", body: new URLSearchParams({ client_id: CLIENT_ID, token: value }) }, true);
+	request<unknown>(REVOKE, { method: "POST", body: new URLSearchParams({ client_id: CLIENT_ID, token: value }) }, () => true);

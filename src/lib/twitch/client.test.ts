@@ -97,6 +97,13 @@ describe("helix", () => {
 		}
 	});
 
+	it("rejects a successful answer whose data is not a list", async () => {
+		for (const body of [{}, { data: null }, { data: "text" }, []]) {
+			fetchMock.mockResolvedValueOnce(json(body));
+			await expect(helix("users")).rejects.toMatchObject({ status: 200, message: "invalid response" });
+		}
+	});
+
 	it("fails without a request when logged out", async () => {
 		setToken(null);
 		await expect(helix("users")).rejects.toMatchObject({ status: 401 });
