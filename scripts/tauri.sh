@@ -19,6 +19,7 @@ if (( $# == 0 )); then
 	set -- sh -c '
 		npm ci --no-audit --no-fund \
 		&& npm run check \
+		&& npm test \
 		&& npm run build \
 		&& cd src-tauri \
 		&& cargo fmt --check \
