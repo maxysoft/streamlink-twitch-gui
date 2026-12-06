@@ -551,12 +551,18 @@ mod imp {
     /// which payload its signals carry, when there is one, and what to run once it closes.
     #[cfg(all(unix, not(target_os = "macos")))]
     fn track(
-        notification: notify_rust::Notification,
+        mut notification: notify_rust::Notification,
         shared: &Arc<Shared>,
         id: i32,
         data: Option<Value>,
         on_close: Option<crate::OnClose>,
     ) {
+        // An unknown server counts as a markup one: a visible `&amp;` beats an injected link.
+        let plain = notify_rust::get_capabilities()
+            .is_ok_and(|capabilities| !capabilities.iter().any(|name| name == "body-markup"));
+        if !plain {
+            notification.body = escape_markup(&notification.body);
+        }
         let tracker = &shared.tracker;
         let Some(connection) = tracker
             .connection
@@ -576,6 +582,14 @@ mod imp {
                 lock(&tracker.on_close).insert(server_id, on_close);
             }
         }
+    }
+
+    /// Linux and the BSDs: escapes the characters a `body-markup` server reads as markup.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    pub(super) fn escape_markup(text: &str) -> String {
+        text.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
     }
 
     /// Linux and the BSDs: sends the notification on the connection the signals arrive on, since
@@ -862,6 +876,16 @@ mod tests {
         imp::on_signal(&shared, &signal("NotificationClosed", &(41u32, 2u32)));
 
         assert_eq!(*closed.lock().unwrap(), 1);
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn markup_in_a_body_is_escaped() {
+        assert_eq!(
+            imp::escape_markup(r#"<a href="https://evil.example">1 < 2 && 3 > 2</a> &amp;"#),
+            "&lt;a href=\"https://evil.example\"&gt;1 &lt; 2 &amp;&amp; 3 &gt; 2&lt;/a&gt; &amp;amp;"
+        );
+        assert_eq!(imp::escape_markup("plain title"), "plain title");
     }
 
     #[test]
