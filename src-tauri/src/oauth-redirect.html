@@ -34,7 +34,8 @@ history.replaceState( null, "", location.pathname );
 display( "validating", true );
 
 var req = new XMLHttpRequest();
-req.open( "GET", "/token?" + params, true );
+req.open( "POST", "/token", true );
+req.setRequestHeader( "Content-Type", "application/x-www-form-urlencoded" );
 req.addEventListener( "readystatechange", function() {
 	if ( req.readyState !== XMLHttpRequest.DONE ) { return; }
 	var str = req.status === 200 && /(^|&)access_token=/.test( params ) ? "success" : "failure";
@@ -43,7 +44,7 @@ req.addEventListener( "readystatechange", function() {
 	display( str, true );
 	display( "close", true );
 }, false );
-req.send();
+req.send( params );
 })();
 </script>
 </body>
