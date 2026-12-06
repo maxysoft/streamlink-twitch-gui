@@ -6,10 +6,6 @@ updates:
       interval: "monthly"
     commit-message:
       prefix: "ci"
-    # ignore semver-patch version bumps for third-party actions
-    ignore:
-      - dependency-name: "codecov/codecov-action"
-        update-types: [ "version-update:semver-patch" ]
     # group official actions into a single PR, unless it's a major version bump
     groups:
       github-actions:

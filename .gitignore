@@ -21,10 +21,6 @@ nbproject
 /node_modules/
 
 # builds
-/legacy/build/cache/
-/legacy/build/releases/
-/legacy/build/tmp/
-/legacy/build/travis/data/
 /dist/
 
 # tauri
