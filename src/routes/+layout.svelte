@@ -5,15 +5,28 @@
 	import { onMount, tick } from "svelte";
 	import { MediaQuery } from "svelte/reactivity";
 	import { goto, invalidateAll } from "$app/navigation";
-	import { showWindow } from "../lib/commands";
+	import { getCurrentWindow } from "@tauri-apps/api/window";
+	import { version } from "../../package.json";
+	import { auth } from "../lib/auth/index.svelte";
+	import { onMenuAction, showWindow } from "../lib/commands";
 	import { hotkeys, loadLayoutMap } from "../lib/hotkeys/index";
 	import { setLanguage, t } from "../lib/i18n/index.svelte";
+	import ChangelogModal from "../lib/modal/ChangelogModal.svelte";
+	import DebugModal from "../lib/modal/DebugModal.svelte";
+	import FirstrunModal from "../lib/modal/FirstrunModal.svelte";
+	import { modals, openModal } from "../lib/modal/index.svelte";
 	import ModalHost from "../lib/modal/ModalHost.svelte";
+	import QuitModal from "../lib/modal/QuitModal.svelte";
+	import { checkVersion, isPrerelease, parseRecord } from "../lib/modal/versioncheck";
+	import { useNotifications } from "../lib/notifications/index.svelte";
 	import { runtime, settings } from "../lib/settings/index.svelte";
-	import { startup } from "../lib/startup";
+	import { loadResult, startup } from "../lib/startup";
+	import { streams } from "../lib/streaming/index.svelte";
 	import { effectiveTheme } from "../lib/theme/theme";
 	import TitleBar from "../lib/TitleBar.svelte";
 	import MainMenu from "../lib/ui/MainMenu.svelte";
+
+	const VERSION_KEY = "versioncheck";
 
 	let { children } = $props();
 
@@ -29,6 +42,54 @@
 	$effect(() => {
 		hotkeys.update($state.snapshot(settings.hotkeys));
 	});
+
+	useNotifications(() => started);
+
+	let lastAuth = auth.status;
+	$effect(() => {
+		const status = auth.status;
+		if (status === "pending" || status === lastAuth) return;
+		lastAuth = status;
+		if (started) void invalidateAll();
+	});
+
+	let blurredAt: number | null = null;
+	let refreshDeferred = $state(false);
+	$effect(() => {
+		if (!refreshDeferred || modals.length) return;
+		refreshDeferred = false;
+		void invalidateAll();
+	});
+
+	function focusChanged(focused: boolean) {
+		if (!focused) {
+			blurredAt = Date.now();
+			return;
+		}
+		const time = settings.gui.focusrefresh;
+		if (!time || blurredAt === null || Date.now() < blurredAt + time) return;
+		if (modals.length) refreshDeferred = true;
+		else void invalidateAll();
+	}
+
+	function startupModals() {
+		let stored: string | null = null;
+		try {
+			stored = localStorage.getItem(VERSION_KEY);
+		} catch {}
+		const { modals: wanted, record } = checkVersion(parseRecord(stored), {
+			firstStart: loadResult === "fresh" || loadResult === "importFailed",
+			version,
+			debug: isPrerelease(version) && !import.meta.env.DEV,
+			now: Date.now(),
+		});
+		try {
+			localStorage.setItem(VERSION_KEY, JSON.stringify(record));
+		} catch {}
+		if (wanted.includes("firstrun")) openModal(FirstrunModal);
+		if (wanted.includes("changelog")) openModal(ChangelogModal, { version });
+		if (wanted.includes("debug")) openModal(DebugModal, { version }, 1);
+	}
 
 	const route = (path: string) => () => void goto(path);
 
@@ -48,9 +109,23 @@
 				// The window starts hidden: this call must run on every path, or the app stays invisible.
 				await showWindow().catch(console.error);
 			}
+			startupModals();
 		})();
 
-		return hotkeys.register(["navigation"], {
+		const win = getCurrentWindow();
+		let quitModal: number | null = null;
+		const unlisten = [
+			win.onFocusChanged(({ payload }) => focusChanged(payload)),
+			// A listener here makes Tauri leave the close to this page: without preventDefault() it destroys the window.
+			win.onCloseRequested(async (event) => {
+				const hiddenToTray = !(await win.isVisible().catch(() => true));
+				if (!hiddenToTray && !streams.some((stream) => stream.status !== "ended")) return;
+				event.preventDefault();
+				if (!hiddenToTray) quitModal ??= openModal(QuitModal, {}, 0, () => (quitModal = null));
+			}),
+			onMenuAction(({ id }) => void (id === "preferences" ? goto("/settings") : invalidateAll())),
+		];
+		const unregister = hotkeys.register(["navigation"], {
 			refresh: () => void invalidateAll(),
 			historyBack: () => history.back(),
 			historyForward: () => history.forward(),
@@ -64,6 +139,10 @@
 			routeUserFollowedStreams: route("/user/followedStreams"),
 			routeUserFollowedChannels: route("/user/followedChannels"),
 		});
+		return () => {
+			unregister();
+			for (const listener of unlisten) listener.then((off) => off(), () => {});
+		};
 	});
 </script>
 

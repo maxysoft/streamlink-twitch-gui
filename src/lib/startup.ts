@@ -2,13 +2,15 @@ import { goto } from "$app/navigation";
 import { initAuth, restoreSession } from "./auth/index.svelte";
 import { errorText, getCliArgs, onCliArgs, type Cli } from "./commands";
 import { resolveRoute } from "./routes";
-import { applyGuiIntegration, loadSettings, runtime, saveSettings, settings } from "./settings/index.svelte";
+import { applyGuiIntegration, loadSettings, runtime, saveSettings, settings, type LoadResult } from "./settings/index.svelte";
 import { launch } from "./streaming/index.svelte";
 import { getStreamsByLogin } from "./twitch/client";
 
 const LOGIN = /^[a-z0-9_]{1,25}$/;
 
 let session: Promise<void> = Promise.resolve();
+
+export let loadResult: LoadResult | null = null;
 
 async function launchChannel(name: string) {
 	const login = name.toLowerCase();
@@ -49,7 +51,7 @@ async function run() {
 	const cli = await getCliArgs().catch(() => null);
 	if (cli?.theme) runtime.themeOverride = cli.theme;
 
-	const loaded = await loadSettings();
+	const loaded = (loadResult = await loadSettings());
 	await applyGuiIntegration();
 	await initAuth();
 	session = restoreSession(loaded === "imported")

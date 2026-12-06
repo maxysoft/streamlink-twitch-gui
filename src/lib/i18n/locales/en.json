@@ -1333,6 +1333,11 @@
 	},
 	"tauri": {
 		"placeholder": "This page has not been ported yet. It arrives in phase 3.",
+		"services": {
+			"about": {
+				"tauri": "Tauri"
+			}
+		},
 		"titlebar": {
 			"back": "Back",
 			"forward": "Forward",
