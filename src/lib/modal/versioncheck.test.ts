@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkVersion, isPrerelease, parseRecord, SHOW_DEBUG_MESSAGE, versionLt } from "./versioncheck";
+import { checkVersion, parseRecord, SHOW_DEBUG_MESSAGE, versionLt } from "./versioncheck";
 
 describe("versionLt", () => {
 	it("orders versions as semver does", () => {
@@ -16,11 +16,6 @@ describe("versionLt", () => {
 		expect(versionLt("", "3.0.0")).toBe(true);
 		expect(versionLt("garbage", "3.0.0")).toBe(true);
 		expect(versionLt("3.0.0", "garbage")).toBe(false);
-	});
-
-	it("knows pre-releases", () => {
-		expect(isPrerelease("3.0.0-alpha.3")).toBe(true);
-		expect(isPrerelease("3.0.0")).toBe(false);
 	});
 });
 

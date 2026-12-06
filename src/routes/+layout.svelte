@@ -8,7 +8,7 @@
 	import { getCurrentWindow } from "@tauri-apps/api/window";
 	import { version } from "../../package.json";
 	import { auth } from "../lib/auth/index.svelte";
-	import { onMenuAction, showWindow } from "../lib/commands";
+	import { isDebugBuild, onMenuAction, showWindow } from "../lib/commands";
 	import { hotkeys, loadLayoutMap } from "../lib/hotkeys/index";
 	import { setLanguage, t } from "../lib/i18n/index.svelte";
 	import ChangelogModal from "../lib/modal/ChangelogModal.svelte";
@@ -17,7 +17,7 @@
 	import { modals, openModal } from "../lib/modal/index.svelte";
 	import ModalHost from "../lib/modal/ModalHost.svelte";
 	import QuitModal from "../lib/modal/QuitModal.svelte";
-	import { checkVersion, isPrerelease, parseRecord } from "../lib/modal/versioncheck";
+	import { checkVersion, parseRecord } from "../lib/modal/versioncheck";
 	import { useNotifications } from "../lib/notifications/index.svelte";
 	import { runtime, settings } from "../lib/settings/index.svelte";
 	import { loadResult, startup } from "../lib/startup";
@@ -72,7 +72,8 @@
 		else void invalidateAll();
 	}
 
-	function startupModals() {
+	async function startupModals() {
+		const debug = !import.meta.env.DEV && (await isDebugBuild().catch(() => false));
 		let stored: string | null = null;
 		try {
 			stored = localStorage.getItem(VERSION_KEY);
@@ -80,7 +81,7 @@
 		const { modals: wanted, record } = checkVersion(parseRecord(stored), {
 			firstStart: loadResult === "fresh" || loadResult === "importFailed",
 			version,
-			debug: isPrerelease(version) && !import.meta.env.DEV,
+			debug,
 			now: Date.now(),
 		});
 		try {
@@ -109,7 +110,7 @@
 				// The window starts hidden: this call must run on every path, or the app stays invisible.
 				await showWindow().catch(console.error);
 			}
-			startupModals();
+			await startupModals();
 		})();
 
 		const win = getCurrentWindow();

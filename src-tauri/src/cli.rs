@@ -113,6 +113,11 @@ pub fn get_cli_args(cli: State<'_, Cli>) -> Cli {
     cli.inner().clone()
 }
 
+#[tauri::command]
+pub fn is_debug_build() -> bool {
+    cfg!(debug_assertions)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
