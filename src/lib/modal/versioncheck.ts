@@ -30,8 +30,6 @@ export function versionLt(a: string, b: string): boolean {
 	return comparePrerelease(left[4], right[4]) < 0;
 }
 
-export const isPrerelease = (version: string): boolean => !!version.match(SEMVER)?.[4];
-
 export function parseRecord(value: string | null): VersionRecord | null {
 	try {
 		const { version, showdebugmessage } = JSON.parse(value ?? "null") as Partial<VersionRecord>;

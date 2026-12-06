@@ -86,10 +86,12 @@ async function onResult(all: TwitchStream[], firstRun: boolean) {
 	const fresh = filterStreams(cache.fill(all, firstRun), settings.notification, settings.streams.vodcast_regexp, channelSettings);
 	const list = buildNotifications(fresh, settings.notification, t);
 	if (!list.length) return;
+	const generation = poller.generation();
 	const single = list.filter((data) => !data.grouped).map((data) => data.streams[0]);
 	// An icon must never hold back or drop a notification.
 	await Promise.race([loadIcons(single).catch(() => {}), new Promise((resolve) => setTimeout(resolve, ICON_TIMEOUT))]);
 	await listen();
+	if (generation !== poller.generation() || auth.status !== "loggedIn" || !settings.notification.enabled || notifications.paused) return;
 	list.forEach(show);
 }
 

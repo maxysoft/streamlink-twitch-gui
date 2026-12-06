@@ -133,6 +133,7 @@ pub fn run() {
             login::cancel_login,
             import_legacy_data,
             cli::get_cli_args,
+            cli::is_debug_build,
             window::show_window,
             window::set_gui_integration,
             tray::set_tray_items,

@@ -108,6 +108,7 @@ export const startLogin = (state: string) => invoke<void>("start_login", { state
 export const cancelLogin = () => invoke<void>("cancel_login");
 export const importLegacyData = () => invoke<LegacyData | null>("import_legacy_data");
 export const getCliArgs = () => invoke<Cli>("get_cli_args");
+export const isDebugBuild = () => invoke<boolean>("is_debug_build");
 export const showWindow = () => invoke<void>("show_window");
 export const setGuiIntegration = (integration: Integration, closeToTray: boolean, minimizeToTray: boolean) =>
 	invoke<void>("set_gui_integration", { integration, closeToTray, minimizeToTray });

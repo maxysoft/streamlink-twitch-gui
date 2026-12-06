@@ -12,6 +12,7 @@ fn main() {
             "cancel_login",
             "import_legacy_data",
             "get_cli_args",
+            "is_debug_build",
             "show_window",
             "set_gui_integration",
             "set_tray_items",
