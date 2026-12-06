@@ -966,7 +966,7 @@ Ids are local to this round (`P5`). P5-1 to P5-4 were raised by the Fable review
 | P5-5 | `.github/ISSUE_TEMPLATE/*` | LOW | builder (Jev fix now 0.84) | fixed: the templates pointed at upstream and said development had ceased. |
 | P5-6 | `src/config/main.json` | LOW | builder (Jev fix now 0.87) | fixed, `adb78d88`: the changelog URL used `blob/master`, which shows the 2.x changelog. It links the releases page. |
 | P5-7 | `CONTRIBUTING.md` (PR steps) | LOW | builder (Jev fix now 0.76) | fixed: the steps named upstream and `master`. |
-| P5-8 | `.github/workflows/tauri.yml` (Windows end-to-end job) | MEDIUM | first CI run (Jev fix now 0.33) | deferred: `POST /session` hits the 30 s fetch timeout and `tauri-driver` logs `hyper::Error(IncompleteMessage)`. Suspected `msedgedriver` and WebView2 runtime version mismatch, unconfirmed. Does not block release builds: `build` needs only `test` and `e2e-linux`. |
+| P5-8 | `.github/workflows/tauri.yml` (Windows end-to-end job) | MEDIUM | first CI run (Jev fix now 0.33) | fixed in round 24. Was deferred: `POST /session` hits the 30 s fetch timeout and `tauri-driver` logs `hyper::Error(IncompleteMessage)`. Suspected `msedgedriver` and WebView2 runtime version mismatch, unconfirmed. Does not block release builds: `build` needs only `test` and `e2e-linux`. |
 
 Counts: 8 findings. Fixed 7, deferred 1.
 
@@ -983,9 +983,29 @@ Cost: TypeSafe 2 batches. Astra 0 calls.
 
 Open items: for branch `tauri`:
 
-- P5-8: the Windows end-to-end job fails on its first run. This replaces the round 22 note that the job never ran.
+- P5-8: fixed in round 24.
 - `.secrets/` is still local until the user makes an offline copy of the private key and password, then deletes it. The GitHub side is resolved: environment `release` and both signing secrets now exist (round 22 decision).
 - Manual beta test matrix (`TAURI_PLAN.md` phase 5 results).
 - Merge `tauri` to `master` and switch the CI `branches:` filter after the betas. Scheduled scans (C1, round 22) stay limited until then.
 - The release and updater manifest workflows run for the first time on the `v3.0.0-beta.1` tag.
 - Round 22 and earlier open items still apply.
+
+## Round 24 (2026-12-06): Windows end-to-end job
+
+- Scope: P5-8, the failing Windows end-to-end CI job. Baseline: `2d07a219`. Version unchanged (3.0.0-beta.1): only the e2e suite, its debug-build config, CI and docs change; no shipped artifact. Date: 2026-12-06.
+- Cause, from a diagnostic run on a temporary branch: msedgedriver, Edge and the WebView2 runtime are all 158.0.4370.45 on `windows-latest`, so not a version mismatch. msedgedriver ended with `session not created: DevToolsActivePort file doesn't exist` after 60 s, hidden by the suite's 30 s fetch timeout. The app started alone with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` opened no port: WebView2 150+ ignores `WEBVIEW2_*` variables in elevated processes, and CI runners are elevated.
+- Fix: `src-tauri/tauri.e2e.conf.json` opens WebView2 port 47812 through the window's `additionalBrowserArgs` (WebView2 API, honoured when elevated). On Windows the suite starts the app and msedgedriver itself and attaches with `debuggerAddress`; `tauri-driver` is no longer installed in that job. `e2e/build.mjs` checks that the e2e windows equal the production windows plus that key. Session timeout 120 s, test timeout 300 s.
+- Process: main diagnosed and fixed; 1 Fable reviewer (test and CI only, under 200 lines). No Jev batch and no Astra: four LOW findings, verified by main against code, three cheap fixes applied, one left to the user. No security-sensitive code changed; the debugging port exists only in the e2e debug build.
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| R24-1 | `e2e/webdriver.mjs:22` | LOW | Fable | fixed: 120 s session plus two 30 s start waits equalled the 180 s test timeout, so a driver hang reported a test timeout, not the WebDriver error. Test timeout 300 s. |
+| R24-2 | `TAURI_PLAN.md` (open items) | LOW | Fable | fixed: E5 (round 22, `msedgedriver` may stay running after a local Windows run) is obsolete, the suite now starts and kills msedgedriver itself. Sentence removed. |
+| R24-3 | `.github/workflows/tauri.yml` (`build.needs`) | LOW | Fable | won't fix here: release builds need `test` and `e2e-linux` only, so a red Windows e2e job does not block a tag. Pre-existing design, user decision. |
+| R24-4 | `TAURI_PLAN.md` (end-to-end reference) | LOW | Fable | fixed: the text implied `e2e:build` enforces the wry default flags; it compares the windows without `additionalBrowserArgs`. Reworded. |
+
+Counts: 4 findings. Fixed 3, won't fix 1. Round 22 E5 is obsolete.
+
+Verification: Linux end-to-end in Docker passes. Windows end-to-end on `windows-latest` passed with this code on the temporary branch (6.1 s); the `tauri` push run is the final check.
+
+Open items: none new. Round 23 open items still apply, except P5-8.
