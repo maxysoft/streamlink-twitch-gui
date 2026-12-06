@@ -8,7 +8,7 @@ import {
 	type RiskyField,
 	type SetupCheck,
 } from "../commands";
-import { settings } from "./index.svelte";
+import { runtime, settings, update } from "./index.svelte";
 import { createSaver, detectPlatform, normalizeLaunch, submitRisky, type Platform, type RiskyResult } from "./launch";
 
 export const platform: Platform = detectPlatform(typeof navigator === "undefined" ? "" : navigator.userAgent);
@@ -43,15 +43,16 @@ export async function loadLaunch(): Promise<void> {
 		await saver.idle();
 		launch.settings = normalizeLaunch(await getLaunchSettings());
 		launch.error = null;
-		syncAdvanced();
 	} catch (e) {
 		launch.error = errorText(e);
 	}
 }
 
-export function syncAdvanced(): void {
-	const streaming = launch.settings?.streaming;
-	if (streaming && streaming.advanced !== settings.advanced) void updateLaunch(streaming, "advanced", settings.advanced);
+export async function setAdvanced(advanced: boolean): Promise<void> {
+	update(settings, "advanced", advanced);
+	if (runtime.settingsError) return;
+	if (!launch.settings) await loadLaunch();
+	if (launch.settings) await updateLaunch(launch.settings.streaming, "advanced", advanced);
 }
 
 export async function checkSetup(): Promise<void> {
