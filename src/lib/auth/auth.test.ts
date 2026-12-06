@@ -141,6 +141,34 @@ describe("login", () => {
 		expect(auth.auth).toEqual({ status: "loggedOut", user: null, error: null });
 	});
 
+	it("keeps a newer login attempt when an older one fails late", async () => {
+		await setup();
+		const stopping = deferred<void>();
+		mocks.openUrl.mockRejectedValueOnce("no browser");
+		commands.cancelLogin.mockReturnValueOnce(stopping.promise);
+		const failing = auth.login();
+		await vi.waitFor(() => expect(commands.cancelLogin).toHaveBeenCalledTimes(1));
+		await auth.cancelLogin();
+		await auth.login();
+		stopping.resolve();
+		await failing;
+		expect(auth.auth).toEqual({ status: "pending", user: null, error: null });
+	});
+
+	it("revokes a token that a cancel overtook during the validation, and stores nothing", async () => {
+		await setup();
+		const fetching = deferred<(typeof user)[]>();
+		mocks.getUsersById.mockReturnValueOnce(fetching.promise);
+		redirect({ url: `http://localhost:65432/token?access_token=newtoken&state=${await startLogin()}` });
+		await vi.waitFor(() => expect(mocks.getUsersById).toHaveBeenCalled());
+		await auth.cancelLogin();
+		expect(mocks.revokeToken).not.toHaveBeenCalled();
+		fetching.resolve([user]);
+		await vi.waitFor(() => expect(mocks.revokeToken.mock.calls).toEqual([["newtoken"]]));
+		expect(commands.settingsSave).not.toHaveBeenCalled();
+		expect(auth.auth).toEqual({ status: "loggedOut", user: null, error: null });
+	});
+
 	it("rejects a token of another application or with missing scopes, and stores nothing", async () => {
 		await setup();
 		for (const invalid of [
@@ -285,6 +313,40 @@ describe("session", () => {
 		await auth.setTokenStorage("file");
 		expect(savedAuth()).toEqual({ storage: "file", token: "filetoken" });
 		expect(commands.tokenKeyringDelete).toHaveBeenCalledTimes(1);
+	});
+
+	it("reports a stored login that a logout could not delete, and a failed revoke with it", async () => {
+		await setup(file("file", "filetoken"));
+		await auth.restoreSession();
+		commands.settingsSave.mockRejectedValue("disk full with filetoken");
+		await auth.logout();
+		expect(auth.auth).toEqual({ status: "loggedOut", user: null, error: "the stored login could not be deleted" });
+
+		state.stored.auth.token = "filetoken";
+		await auth.restoreSession();
+		mocks.revokeToken.mockRejectedValueOnce(new client.TwitchError(0, "network error"));
+		await auth.logout();
+		expect(auth.auth.status).toBe("loggedOut");
+		expect(auth.auth.error).toBe("the stored login could not be deleted and the login could not be revoked");
+	});
+
+	it("switches from the keyring to the file without a keyring service", async () => {
+		await setup(file("keyring", null));
+		commands.tokenKeyringGet.mockRejectedValue("no secret service");
+		commands.tokenKeyringDelete.mockRejectedValue("no secret service");
+		await auth.setTokenStorage("file");
+		expect(savedAuth()).toEqual({ storage: "file", token: null });
+		expect(auth.tokenStorage()).toBe("file");
+		expect(auth.auth.error).toBe("the stored login could not be deleted");
+	});
+
+	it("clears the keyring when it becomes the store of no token", async () => {
+		await setup(file("file", null));
+		commands.tokenKeyringDelete.mockRejectedValueOnce("no secret service");
+		await auth.setTokenStorage("keyring");
+		expect(commands.tokenKeyringDelete).toHaveBeenCalledTimes(1);
+		expect(commands.tokenKeyringSet).not.toHaveBeenCalled();
+		expect(savedAuth()).toEqual({ storage: "keyring", token: null });
 	});
 
 	it("moves the stored token while logged out", async () => {

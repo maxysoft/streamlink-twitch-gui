@@ -24,6 +24,7 @@ export const auth: {
 
 let expected: string | null = null;
 let token: string | null = null;
+let restoring: string | null = null;
 let epoch = 0;
 let credentials: Promise<unknown> = Promise.resolve();
 
@@ -34,6 +35,9 @@ function serial<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 export const tokenStorage = (): TokenStorage => stored.auth.storage;
+
+const NOT_DELETED = "the stored login could not be deleted";
+const drop = (value: string) => void revokeToken(value).catch(() => {});
 
 function authorizeUrl(state: string): string {
 	const values: Record<string, string> = {
@@ -64,10 +68,12 @@ const writeToken = (value: string) =>
 const forget = () =>
 	serial(async () => {
 		stored.auth.token = null;
+		const keyring = stored.auth.storage === "keyring";
 		const results = await Promise.allSettled([saveSettings(), tokenKeyringDelete()]);
 		for (const result of results) {
 			if (result.status === "rejected") console.warn(`Cannot delete the stored login: ${errorText(result.reason)}`);
 		}
+		return results[keyring ? 1 : 0].status === "fulfilled";
 	});
 
 async function open(value: string, started: number): Promise<boolean> {
@@ -109,8 +115,9 @@ async function onRedirect({ url }: LoginRedirect) {
 	const started = epoch;
 	try {
 		if (await open(received, started)) await writeToken(received);
+		else drop(received);
 	} catch (e) {
-		if (epoch !== started) return;
+		if (epoch !== started) return drop(received);
 		loggedOut(errorText(e));
 		await forget();
 	}
@@ -118,7 +125,7 @@ async function onRedirect({ url }: LoginRedirect) {
 
 export async function login(): Promise<void> {
 	if (auth.status === "pending") return;
-	epoch++;
+	const started = ++epoch;
 	loggedOut(null);
 	const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 	expected = state;
@@ -134,6 +141,7 @@ export async function login(): Promise<void> {
 		if (expected !== state) return;
 		expected = null;
 		await cancelLoginServer().catch(() => {});
+		if (epoch !== started) return;
 		loggedOut(errorText(e));
 	}
 }
@@ -147,20 +155,28 @@ export async function cancelLogin(): Promise<void> {
 }
 
 export async function logout(): Promise<void> {
-	const old = token;
+	const old = token ?? restoring;
 	epoch++;
 	await cancelLogin();
 	loggedOut(null);
-	await forget();
-	if (old !== null) await revokeToken(old).catch((e) => console.warn(`Cannot revoke the login: ${errorText(e)}`));
+	const started = epoch;
+	const deleted = await forget();
+	let revoked = true;
+	if (old !== null) {
+		await revokeToken(old).catch((e) => {
+			revoked = false;
+			console.warn(`Cannot revoke the login: ${errorText(e)}`);
+		});
+	}
+	if (!deleted && epoch === started) auth.error = revoked ? NOT_DELETED : `${NOT_DELETED} and the login could not be revoked`;
 }
 
 export function setTokenStorage(storage: TokenStorage): Promise<void> {
 	return serial(async () => {
 		const old = stored.auth.storage;
 		if (storage === old) return;
-		const current = old === "keyring" ? await tokenKeyringGet() : stored.auth.token;
-		if (storage === "keyring" && current !== null) await tokenKeyringSet(current);
+		const current = old === "keyring" ? await tokenKeyringGet().catch(() => null) : stored.auth.token;
+		if (storage === "keyring") await (current === null ? tokenKeyringDelete().catch(() => {}) : tokenKeyringSet(current));
 		stored.auth = { storage, token: storage === "file" ? current : null };
 		try {
 			await saveSettings();
@@ -169,7 +185,12 @@ export function setTokenStorage(storage: TokenStorage): Promise<void> {
 			if (storage === "keyring") await tokenKeyringDelete().catch(() => {});
 			throw e;
 		}
-		if (storage === "file") await tokenKeyringDelete();
+		if (storage === "file") {
+			await tokenKeyringDelete().catch((e) => {
+				console.warn(`Cannot delete the stored login: ${errorText(e)}`);
+				auth.error = NOT_DELETED;
+			});
+		}
 	});
 }
 
@@ -192,12 +213,15 @@ export async function restoreSession(strict = false): Promise<void> {
 		const saved = stored.auth.storage === "keyring" ? await tokenKeyringGet() : stored.auth.token;
 		if (epoch !== started) return;
 		if (!isToken(saved)) return loggedOut(null);
+		restoring = saved;
 		try {
 			await open(saved, started);
 		} catch (e) {
 			if (epoch !== started) return;
 			loggedOut(errorText(e));
 			if (strict || (e instanceof TwitchError && e.status === 401)) await forget();
+		} finally {
+			restoring = null;
 		}
 	} catch (e) {
 		if (epoch !== started) return;
