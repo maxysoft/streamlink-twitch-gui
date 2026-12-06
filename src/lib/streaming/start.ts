@@ -9,6 +9,7 @@ import { buildRequest, opensChat } from "./request";
 import StreamingModal from "./StreamingModal.svelte";
 
 const MINIMIZE = { minimize: 1, tray: 2 };
+const TASKBAR_ONLY = 1;
 const RESTORE = { any: 1, all: 2 };
 
 const modals = new Map<string, number>();
@@ -20,6 +21,11 @@ const warn = (what: string) => (e: unknown) => console.warn(`${what}: ${errorTex
 export const sessionOf = (login: string): StreamSession | undefined =>
 	streams.find((session) => session.request.channel === login);
 export const isStarting = (login: string): boolean => busy.has(login);
+
+export function launchAction(gui: { minimize: number; integration: number }): "minimize" | "hide" | null {
+	if (gui.minimize === MINIMIZE.tray) return gui.integration === TASKBAR_ONLY ? "minimize" : "hide";
+	return gui.minimize === MINIMIZE.minimize ? "minimize" : null;
+}
 
 async function during<T>(login: string, action: () => Promise<T>): Promise<T> {
 	busy.add(login);
@@ -52,9 +58,8 @@ hooks.started = (session) => {
 	const login = session.request.channel;
 	if (settings.streams.modal_close_launch) hideModal(login);
 	if (chat.delete(login)) void openChat(login);
-	const window = getCurrentWindow();
-	if (settings.gui.minimize === MINIMIZE.minimize) void window.minimize().catch(warn("Cannot minimize the window"));
-	if (settings.gui.minimize === MINIMIZE.tray) void window.hide().catch(warn("Cannot hide the window"));
+	const action = launchAction(settings.gui);
+	if (action) void getCurrentWindow()[action]().catch(warn(`Cannot ${action} the window`));
 };
 
 hooks.ended = (session) => {
