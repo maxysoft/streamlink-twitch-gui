@@ -94,6 +94,7 @@ export type Integration = "taskbar" | "tray" | "both";
 export type TrayItem = { id: string; label: string; checked?: boolean };
 export type TrayAction = { id: string; checked: boolean | null };
 export type MenuAction = { id: "preferences" | "refresh" };
+export type UpdateInfo = { version: string; notes: string | null; date: string | null; installable: boolean; url: string };
 
 export const launchStream = (id: number, request: StreamRequest) => invoke<void>("launch_stream", { id, request });
 export const killStream = (id: number) => invoke<void>("kill_stream", { id });
@@ -120,6 +121,8 @@ export const tokenKeyringSet = (token: string) => invoke<void>("token_keyring_se
 export const tokenKeyringDelete = () => invoke<void>("token_keyring_delete");
 export const settingsLoad = () => invoke<Record<string, unknown> | null>("settings_load");
 export const settingsSave = (value: Record<string, unknown>) => invoke<void>("settings_save", { value });
+export const updateCheck = () => invoke<UpdateInfo | null>("update_check");
+export const updateInstall = () => invoke<void>("update_install");
 
 const on =
 	<T>(event: string) =>

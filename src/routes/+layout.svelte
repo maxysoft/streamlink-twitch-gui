@@ -8,7 +8,7 @@
 	import { getCurrentWindow } from "@tauri-apps/api/window";
 	import { version } from "../../package.json";
 	import { auth } from "../lib/auth/index.svelte";
-	import { isDebugBuild, onMenuAction, showWindow } from "../lib/commands";
+	import { errorText, isDebugBuild, onMenuAction, showWindow, updateCheck } from "../lib/commands";
 	import { hotkeys, loadLayoutMap } from "../lib/hotkeys/index";
 	import { setLanguage, t } from "../lib/i18n/index.svelte";
 	import ChangelogModal from "../lib/modal/ChangelogModal.svelte";
@@ -16,8 +16,9 @@
 	import FirstrunModal from "../lib/modal/FirstrunModal.svelte";
 	import { modals, openModal } from "../lib/modal/index.svelte";
 	import ModalHost from "../lib/modal/ModalHost.svelte";
+	import NewReleaseModal from "../lib/modal/NewReleaseModal.svelte";
 	import QuitModal from "../lib/modal/QuitModal.svelte";
-	import { checkVersion, parseRecord } from "../lib/modal/versioncheck";
+	import { checkRelease, checkVersion, parseRecord, snooze, type VersionRecord } from "../lib/modal/versioncheck";
 	import { useNotifications } from "../lib/notifications/index.svelte";
 	import { runtime, settings } from "../lib/settings/index.svelte";
 	import { loadResult, startup } from "../lib/startup";
@@ -72,8 +73,25 @@
 		else void invalidateAll();
 	}
 
+	function storeRecord(record: VersionRecord) {
+		try {
+			localStorage.setItem(VERSION_KEY, JSON.stringify(record));
+		} catch {}
+	}
+
+	async function newRelease(stored: VersionRecord) {
+		try {
+			const { update, record } = await checkRelease(stored, Date.now(), updateCheck);
+			storeRecord(record);
+			if (update) openModal(NewReleaseModal, { update, version, snooze: () => storeRecord(snooze(record, Date.now())) });
+		} catch (e) {
+			console.warn(`Update check failed: ${errorText(e)}`);
+		}
+	}
+
 	async function startupModals() {
-		const debug = !import.meta.env.DEV && (await isDebugBuild().catch(() => false));
+		const debugBuild = await isDebugBuild().catch(() => false);
+		const debug = !import.meta.env.DEV && debugBuild;
 		let stored: string | null = null;
 		try {
 			stored = localStorage.getItem(VERSION_KEY);
@@ -84,11 +102,11 @@
 			debug,
 			now: Date.now(),
 		});
-		try {
-			localStorage.setItem(VERSION_KEY, JSON.stringify(record));
-		} catch {}
-		if (wanted.includes("firstrun")) openModal(FirstrunModal);
-		if (wanted.includes("changelog")) openModal(ChangelogModal, { version });
+		storeRecord(record);
+		const next = debugBuild ? undefined : () => void newRelease(record);
+		if (wanted.includes("firstrun")) openModal(FirstrunModal, {}, 0, next);
+		else if (wanted.includes("changelog")) openModal(ChangelogModal, { version }, 0, next);
+		else next?.();
 		if (wanted.includes("debug")) openModal(DebugModal, { version }, 1);
 	}
 
