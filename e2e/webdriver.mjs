@@ -5,6 +5,7 @@ async function call(base, method, path, body) {
 		method,
 		headers: { "Content-Type": "application/json" },
 		body: body && JSON.stringify(body),
+		signal: AbortSignal.timeout(30_000),
 	});
 	const { value } = await response.json();
 	if (!response.ok) throw new Error(`WebDriver ${method} ${path}: ${value?.error}: ${value?.message}`);
