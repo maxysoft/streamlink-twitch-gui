@@ -1,5 +1,6 @@
 mod cli;
 mod icons;
+pub mod launch;
 mod legacy;
 mod login;
 mod secrets;
@@ -8,16 +9,15 @@ mod tray;
 mod window;
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
+use tauri::{AppHandle, Emitter, Manager, RunEvent};
 use tauri_plugin_window_state::StateFlags;
 
 use cli::Cli;
 use legacy::LegacyData;
 use login::Login;
-use stream::{Event, Streams};
 use tray::Tray;
 use window::Gui;
 
@@ -32,35 +32,6 @@ fn emit(app: &AppHandle, event: &str, payload: impl Serialize + Clone) {
 }
 
 #[tauri::command]
-async fn launch_stream(
-    app: AppHandle,
-    streams: State<'_, Streams>,
-    id: u32,
-    exec: String,
-    args: Vec<String>,
-) -> Result<(), String> {
-    streams.launch(
-        id,
-        &exec,
-        &args,
-        Arc::new(move |event| {
-            let name = match &event {
-                Event::Output { .. } => "stream:output",
-                Event::Exit { .. } => "stream:exit",
-            };
-            if let Err(e) = app.emit(name, event) {
-                log::error!("Cannot emit {name}: {e}");
-            }
-        }),
-    )
-}
-
-#[tauri::command]
-fn kill_stream(streams: State<'_, Streams>, id: u32) -> Result<(), String> {
-    streams.kill(id)
-}
-
-#[tauri::command]
 async fn import_legacy_data(app: AppHandle) -> Result<Option<LegacyData>, String> {
     let profile = match std::env::var_os("STGUI_LEGACY_PROFILE") {
         Some(profile) => PathBuf::from(profile),
@@ -71,6 +42,13 @@ async fn import_legacy_data(app: AppHandle) -> Result<Option<LegacyData>, String
         .await
         .unwrap_or(Err(corrupt))
         .inspect_err(|e| log::warn!("Legacy data import failed: {e}"))?;
+    if let Some(settings) = data
+        .as_ref()
+        .and_then(|data| data.entries.iter().find(|entry| entry.key == "settings"))
+        && let Err(e) = launch::import_legacy_launch(&app, &settings.value)
+    {
+        log::warn!("Legacy launch settings import failed: {e}");
+    }
     Ok(data)
 }
 
@@ -131,17 +109,23 @@ pub fn run() {
                 .level(cli.log_level())
                 .build(),
         )
+        .plugin(tauri_plugin_dialog::init())
         .plugin(window_state.build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
-        .manage(Streams::default())
+        .manage(launch::Launch::default())
         .manage(Login::default())
         .manage(Gui::default())
         .manage(Tray::default())
         .manage(cli)
         .invoke_handler(tauri::generate_handler![
-            launch_stream,
-            kill_stream,
+            launch::launch_settings_get,
+            launch::launch_settings_set,
+            launch::launch_settings_set_risky,
+            launch::launch_stream,
+            launch::kill_stream,
+            launch::launch_chat,
+            launch::launch_setup_check,
             login::start_login,
             login::cancel_login,
             import_legacy_data,
@@ -182,7 +166,7 @@ pub fn run() {
                 window::show(app, false);
             }
             if let RunEvent::Exit = event {
-                app.state::<Streams>().kill_all();
+                app.state::<launch::Launch>().shutdown();
             }
         });
 }

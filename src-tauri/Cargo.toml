@@ -5,7 +5,7 @@ description = "A multi platform Twitch.tv browser for Streamlink"
 authors = ["Sebastian Meyer"]
 license = "MIT"
 edition = "2024"
-rust-version = "1.92"
+rust-version = "1.94"
 
 [lib]
 name = "streamlink_twitch_gui_lib"
@@ -16,6 +16,7 @@ tauri-build = { version = "=2.8.0", features = [] }
 
 [dependencies]
 tauri = { version = "=2.13.0", features = ["tray-icon"] }
+tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-log = "=2.10.2"
 tauri-plugin-notification = "=2.8.1"
 tauri-plugin-opener = "=2.7.3"
@@ -35,3 +36,6 @@ tokio = { version = "=1.54.1", features = ["io-util", "macros", "net", "process"
 
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.191"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
