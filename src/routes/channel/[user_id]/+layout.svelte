@@ -8,6 +8,7 @@
 	import PreviewImage from "../../../lib/content/PreviewImage.svelte";
 	import StatsRow from "../../../lib/content/StatsRow.svelte";
 	import { t } from "../../../lib/i18n/index.svelte";
+	import { isChannelId } from "../../../lib/settings/channel";
 	import Icon from "../../../lib/ui/Icon.svelte";
 	import type { LayoutProps } from "./$types";
 
@@ -19,7 +20,7 @@
 	const tabs = $derived([
 		{ href: channelPath(id), label: t("routes.channel.menu.details") },
 		{ href: `${channelPath(id)}/teams`, label: t("routes.channel.menu.teams") },
-		{ href: channelSettingsPath(id), label: t("routes.channel.menu.settings") },
+		...(isChannelId(id) ? [{ href: channelSettingsPath(id), label: t("routes.channel.menu.settings") }] : []),
 	]);
 </script>
 
