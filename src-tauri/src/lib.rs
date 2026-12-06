@@ -8,6 +8,7 @@ mod secrets;
 mod settings;
 mod stream;
 mod tray;
+mod updater;
 mod window;
 
 use std::path::PathBuf;
@@ -25,6 +26,10 @@ use window::Gui;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn window_state_flags() -> StateFlags {
+    StateFlags::all() - StateFlags::VISIBLE
 }
 
 fn emit(app: &AppHandle, event: &str, payload: impl Serialize + Clone) {
@@ -99,8 +104,8 @@ async fn exit_on_signal(app: AppHandle) {
 pub fn run() {
     let cli = cli::parse(std::env::args_os().map(|arg| arg.to_string_lossy().into_owned()))
         .unwrap_or_else(|e| e.exit());
-    let mut window_state = tauri_plugin_window_state::Builder::new()
-        .with_state_flags(StateFlags::all() - StateFlags::VISIBLE);
+    let mut window_state =
+        tauri_plugin_window_state::Builder::new().with_state_flags(window_state_flags());
     if cli.reset_window {
         window_state = window_state.skip_initial_state("main");
     }
@@ -115,11 +120,13 @@ pub fn run() {
         .plugin(window_state.build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(launch::Launch::default())
         .manage(Login::default())
         .manage(Gui::default())
         .manage(Tray::default())
         .manage(settings::SettingsFile::default())
+        .manage(updater::Updater::default())
         .manage(cli)
         .invoke_handler(tauri::generate_handler![
             launch::launch_settings_get,
@@ -143,7 +150,9 @@ pub fn run() {
             secrets::token_keyring_set,
             secrets::token_keyring_delete,
             settings::settings_load,
-            settings::settings_save
+            settings::settings_save,
+            updater::update_check,
+            updater::update_install
         ])
         .on_menu_event(window::on_menu_event)
         .on_window_event(window::on_window_event)

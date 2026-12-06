@@ -29,6 +29,7 @@
 	},
 	"bundle": {
 		"active": true,
+		"createUpdaterArtifacts": true,
 		"targets": ["nsis", "appimage", "app", "dmg"],
 		"icon": [
 			"icons/32x32.png",
@@ -39,6 +40,14 @@
 		],
 		"macOS": {
 			"signingIdentity": "-"
+		}
+	},
+	"plugins": {
+		"updater": {
+			"pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdFNTRFRUU5OEVDQjg1NUIKUldSYmhjdU82ZTVVZmlYcTBRNWJzQ0VPbWxHalhYc01abFhoVlFabXJBT1ZGMkhGa05mdWs4cysK",
+			"windows": {
+				"installMode": "passive"
+			}
 		}
 	}
 }

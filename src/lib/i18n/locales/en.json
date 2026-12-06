@@ -1338,6 +1338,12 @@
 				"tauri": "Tauri"
 			}
 		},
+		"update": {
+			"install": "Install and restart",
+			"installing": "Installing…",
+			"streams": "Running streams will be stopped.",
+			"failed": "The update could not be installed: {error}"
+		},
 		"titlebar": {
 			"back": "Back",
 			"forward": "Forward",
