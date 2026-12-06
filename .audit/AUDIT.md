@@ -609,3 +609,91 @@ Open items: for the NW.js app on master, as in Round 14. For branch `tauri`:
 - Token storage is undecided: store file or keyring.
 - Phase 1 carry-overs (deferred findings): R17-F9 (must-do), R17-F7, R17-R5, R17-R6, R17-R7, R17-R10, R17-R11, R17-R12, R17-R13, R17-A3, R17-A4, R17-A7, R17-AR1, R17-AR4.
 - The three supply chain gaps above.
+
+## Round 18 (2026-12-06): Tauri migration, phase 1
+
+- Scope: phase 1 of `TAURI_PLAN.md` on branch `tauri` (app shell and launch backend). Baseline: `e6286d7c`. Version 3.0.0-alpha.1.
+- Commits: merges `974718bb` (shell) and `97c2839d` (launch; it also wired `Launch::shutdown` into the exit hook and the legacy launch import), `abe81132` (`rust-version = "1.94"`, the minimum of `tauri-plugin-dialog`), `7d6ff075` (launch review fixes), shell fixes `89ca4e10`, `a5a01c10`, `641f75bd`, `3da53c1c`, `5a405883`, `387fe15d`, `7d3f82e6`, `974a447f`. Docs `bc27ea58`, release `974d8605`.
+- Process: spec, then a Sonnet risk hunt (11 risks, all forwarded to the builders and covered), 2 Opus builders in worktrees (shell, launch), and 2 readers (Opus + Fable) per unit: shell, and launch split into launch-args and launch-proc.
+- Astra security pass per unit. Main verified the single-reviewer MEDIUMs in code and crate sources instead of an arbiter round. 2 Jev batches, 1 Astra severity call for 2 low-confidence severities, fresh Opus fixers, merge, final verify in Docker.
+- Verification: svelte-check 0 errors and 0 warnings, fmt, clippy `-D warnings`, 96 Rust tests. Windows and macOS code was never compiled.
+
+Ids in this round carry the prefix `S` (shell) and `L` (launch). Final severity is the Jev score rounded to the nearest level. Two Jev severities had low confidence (0.45 and 0.24) and were replaced by Astra's answer (`update()` HIGH, import MEDIUM).
+
+Shell unit:
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| S1 | `src-tauri/src/lib.rs:158` | MEDIUM (Fable; Opus LOW) | both readers | fixed, `97c2839d`: the exit hook did not block until the streams stopped. |
+| S2 | `src-tauri/src/cli.rs:6` | MEDIUM | both readers | fixed, `89ca4e10`: the hand-kept `FLAGS` list could silently drop a new argument. |
+| S3 | `src-tauri/src/cli.rs:27` | MEDIUM | Fable | fixed, `89ca4e10`: clap stopped at the first bad argument. Confirmed: later arguments were lost. |
+| S4 | `src-tauri/src/login.rs:108` | LOW | both readers | fixed, `a5a01c10`: `accepts()`/`end()` race after cancel and restart. |
+| S5 | `src-tauri/src/lib.rs:157` | MEDIUM | Opus | fixed, `641f75bd`: no SIGTERM/SIGINT/SIGHUP handling. |
+| S6 | `src-tauri/src/lib.rs:157` | MEDIUM | Opus | fixed, `641f75bd`: macOS `RunEvent::Reopen` was not handled. |
+| S7 | `src-tauri/src/window.rs:47` | MEDIUM | Opus | fixed, `3da53c1c`: the tray panicked without appindicator. |
+| S8 | `src-tauri/src/window.rs:115` | MEDIUM | Opus | fixed, `3da53c1c`: minimize to tray was dropped. |
+| S9 | `src-tauri/capabilities/default.json:13` | LOW | Fable | fixed, `5a405883`: `core:webview:default` was unused. |
+| S10 | `src-tauri/src/secrets.rs:72` | LOW | Opus | fixed, `387fe15d`: the keyring test passed for any failure. |
+| S11 | `src-tauri/src/icons.rs:36,82,92` | MEDIUM | Fable, Astra | fixed, `7d3f82e6`: a client per call, no concurrency cap, and query/fragment variants could fill the disk. |
+| S12 | `src-tauri/src/lib.rs:90` | MEDIUM | Opus | deferred to phase 2: a second launch acts on `--launch`/`--goto` without the 2.x settings gate. Recorded as a phase 2 constraint in `TAURI_PLAN.md`. |
+| S13 | `src-tauri/src/secrets.rs:30`, `src-tauri/src/login.rs:126` | none (Jev 0.26) | Astra (HIGH) | rejected-noise: by design the page calls Helix with the token (Jev real 0.07). |
+| S14 | `src-tauri/capabilities/default.json:34` | LOW (Jev 0.67; Astra MEDIUM) | Astra | rejected-noise: the page can overwrite or delete the keyring token, which is the same trust level as the default settings-file mode (Jev real 0.15). |
+| S15 | `src-tauri/src/legacy.rs` | LOW | phase 0 carry-over (R17-A3) | fixed, `974a447f`, before review: the temporary copy of the legacy profile is owner-only. |
+
+Launch unit (launch-args and launch-proc). All fixed in `7d6ff075`, plus `abe81132` for the `rust-version = "1.94"` bump that `tauri-plugin-dialog` needs:
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| L1 | `src-tauri/src/launch/mod.rs:113` | MEDIUM | both readers | fixed: a kill during the version check ran before the id was reserved. |
+| L2 | `src-tauri/src/stream.rs:266` | MEDIUM | both readers (Opus LOW, Fable MEDIUM) | fixed: the group SIGKILL was skipped once the leader had exited. |
+| L3 | `src-tauri/src/launch/resolve.rs:381` | MEDIUM | Fable | fixed: a console window flashed on `--version` on Windows. |
+| L4 | `src-tauri/src/launch/mod.rs:112` | LOW | both readers | fixed: no provider cache, so every launch ran `--version` again. |
+| L5 | `src-tauri/src/stream.rs:340` | MEDIUM | both readers | fixed: the flood cap was bypassed by error lines. |
+| L6 | `src-tauri/src/launch/resolve.rs:129` | HIGH | Fable, Opus (shebang variant, `:270`) | fixed: the executable lookup could resolve against the working directory or an empty `PATH`. |
+| L7 | `src-tauri/src/launch/resolve.rs:391` | LOW | Fable | fixed: `--version` output was uncapped. |
+| L8 | `src-tauri/src/launch/settings.rs:502` | HIGH | both readers | fixed: dialog escaping missed U+2028, zero-width characters and NBSP. |
+| L9 | `src-tauri/src/launch/settings.rs:617` | MEDIUM | both readers | fixed: dialog click fatigue, because dialogs queued without a bound. |
+| L10 | `src-tauri/src/launch/settings.rs:596` | HIGH (Astra; Jev confidence 0.45) | both readers | fixed: `update()` overwrote `launch.json` after a read error. |
+| L11 | `src-tauri/src/launch/settings.rs:633` | MEDIUM (Astra; Jev confidence 0.24) | Fable | fixed: the import was skipped silently once `launch.json` existed. |
+| L12 | `src-tauri/src/launch/settings.rs:126` | MEDIUM | Fable | fixed: a partial `launch_settings_set` reset fields (no `deny_unknown_fields`). |
+| L13 | `src-tauri/src/launch/command.rs:116` | none (Jev 0.46) | Fable | fixed: dead `retry_open` check removed. |
+| L14 | `src-tauri/src/launch/command.rs:236` | HIGH | both readers, Astra | partly fixed: the confirm dialog now warns about the token for Chatty executables. The token still goes on the command line, as in 2.x. Dropping Chatty login is an open product decision (Jev fix 0.40). |
+| L15 | `src-tauri/src/launch/mod.rs:129,181` | MEDIUM | Fable | deferred: no rate limit on `launch_chat` and `launch_setup_check`. |
+| L16 | `src/lib/spike/Launch.svelte:41` | LOW | Opus | deferred (Jev fix 0.13): `stream:exit` can arrive before `launch_stream` resolves. The spike page is replaced in phase 2. |
+| L17 | `src-tauri/src/lib.rs:162` | LOW | Fable | deferred: an app crash or SIGKILL on Unix leaves stream groups running (no `PR_SET_PDEATHSIG`). |
+| L18 | `src-tauri/src/launch/command.rs:147` | none (Jev 0.34) | Astra (HIGH) | rejected-noise: the chat token is supplied by the page by design (Jev real 0.10). |
+
+Phase 0 carry-overs closed in this round (from "Carried over to phase 1" in `TAURI_PLAN.md`):
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| R17-F9 | `src-tauri/src/lib.rs` | MEDIUM | phase 0 | fixed: `launch_stream` no longer takes any executable from the page. |
+| R17-F7 | `src/lib/spike/Launch.svelte:37` | LOW | phase 0 | fixed: the page can kill any stream, not only the last id. |
+| R17-R5 | `src-tauri/src/stream.rs:167` | LOW | phase 0 | fixed: line cap and lone `\r`. |
+| R17-A3 | `src-tauri/src/legacy.rs:40` | LOW | phase 0 | fixed: owner-only temp copy (S15). |
+| R17-A7 | `src-tauri/src/stream.rs:152` | LOW | phase 0 | fixed: process group, SIGTERM then SIGKILL at exit. |
+| R17-R7 | `src-tauri/src/stream.rs:187` | LOW | phase 0 | fixed: `taskkill` by full path and not on a tokio worker. |
+| R17-R13 | `src-tauri/src/stream.rs:206` | LOW | phase 0 | fixed: tests compile without `libc` outside `cfg(unix)`. Not compiled on Windows yet. |
+| R17-R10 | `src-tauri/src/lib.rs:76` | LOW | phase 0 | fixed: `spawn_blocking` for the import. |
+| R17-R6 | `src-tauri/src/stream.rs:121` | LOW | phase 0 | fixed: `stream:exit` is emitted before the id is removed. |
+| R17-R12 | `src-tauri/src/stream.rs:128` | LOW | phase 0 | fixed: 1 s output wait. |
+| R17-AR1 | `src-tauri/src/oauth-redirect.html:36` | n/a | phase 0 | fixed: the login token travels in a POST body. |
+| R17-AR4 | `src-tauri/src/login.rs:124` | n/a | phase 0 | fixed: overall timeout and a 32-connection cap. |
+| R17-A4 | `src-tauri/src/legacy.rs:73` | LOW | phase 0 | still open: accept `auth` only from the NW.js origin. It needs real profiles. |
+
+#### Dependency scan (Round 18)
+
+- Tool: `osv-scanner` 2.7.1 (image digest `sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde`) on `package-lock.json` (95 packages) and `src-tauri/Cargo.lock` (539 packages), 2026-12-06.
+- Result: no issues. 4 unmaintained-crate notices are filtered by `osv-scanner.toml` as before.
+- New crates this round: `tauri-plugin-single-instance`, `tauri-plugin-dialog` (pulls `tauri-plugin-fs`, which is not registered and has no permission), `clap`, `keyring`, `reqwest` + `rustls` (already in the tree via Tauri), `windows-sys` (Windows only, already in the lockfile).
+
+UI check: none, no UI in this phase.
+
+Cost: Astra 3 calls, $0.592 (shell $0.240, launch $0.323, severity $0.030). TypeSafe 2 calls.
+
+Open items: for branch `tauri`:
+
+- Windows and macOS code was never compiled. Run the manual Tauri workflow.
+- The Chatty token product decision (L14): the token still goes on the Chatty command line.
+- Deferred findings: S12 (phase 2 constraint), L15, L16, L17, and R17-A4.
+- The manual desktop checks from phase 0 are still pending.
