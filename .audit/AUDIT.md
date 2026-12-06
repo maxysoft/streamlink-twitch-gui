@@ -3,7 +3,7 @@
 - Date: 2026-11-30
 - Baseline: `35859bf3` (identical to `streamlink/streamlink-twitch-gui` master)
 - Fix commits (phase 0): 2b6197f7, 773b85ef, e194cdf6, c372b9a6
-- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 14, version 2.7.3.
+- Version: 2.5.3 (phase 0 is CI-only, no shipped artifact changed). Latest round: Round 15, version 2.7.3.
 - Process: update check only, no code changed. Outdated check with `npm-check-updates` 17.1.14, CVE scan with `osv-scanner` v2.2.4, both in Docker.
 
 ## Findings
@@ -504,3 +504,15 @@ Open items: Round 12 items, plus R13-PAKINFO, R13-DXC, R13-LOCALES, R13-DEVDEPS.
 - Result: no issues found, 15 filtered by `osv-scanner.toml`.
 
 Open items: Round 12 items. Windows start test of 2.7.3 (GPU process starts, `chrome://gpu` shows no new errors without the DXC DLLs). Upgrade-over-2.7.2 install and uninstall on Windows.
+
+## Round 15 (2026-12-06): flaky Windows CI test
+
+- Baseline: `53ca2837`. CI run 47595814283 failed on windows-latest only: 1/4339, `services/auth` "Sign in - success" assertion "Opens browser with correct OAuth URL when signing in". Ubuntu passed; the same test passed on `e13522c4` and `7ffe04fb`.
+- Process: main only, 0 subagents, 0 Jev calls, 0 Astra calls, 5 Docker runs.
+- Cause: the fake HTTP server emits `listening` from `process.nextTick`, and the test waited with a page `setTimeout(0)`. In NW.js the page timers and Node's tick queue drain independently, so a slow runner can fire the timer before the browser opens. Test-only race from `ab7141f6`, not related to 2.7.3.
+
+| id | path:line | final sev | raised by | outcome |
+|----|-----------|-----------|-----------|---------|
+| R15-AUTHTICK | `src/test/tests/services/auth.js` (two sign-in tests) | LOW | CI | fixed: the tests await `AuthService.server.listening`. The service registers its browser-open reaction on that promise first, so it always runs before the test resumes. Proof: delaying the open by two microtasks fails exactly these two assertions (2/4339). Full suite 4339/4339. No version bump (test only). |
+
+Open items: as in Round 14.
