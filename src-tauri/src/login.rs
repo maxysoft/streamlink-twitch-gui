@@ -154,9 +154,12 @@ async fn handle(mut stream: TcpStream, login: Login) {
     );
     let _ = stream.write_all(response.as_bytes()).await;
     let _ = stream.shutdown().await;
-    if let Some(finished) = finished {
-        finished.stop();
-        (finished.on_redirect)(format!("http://localhost:{PORT}/token?{query}"));
+    if let Some(Running {
+        on_redirect, tasks, ..
+    }) = finished
+    {
+        on_redirect(format!("http://localhost:{PORT}/token?{query}"));
+        tasks.iter().for_each(JoinHandle::abort);
     }
 }
 

@@ -30,14 +30,15 @@ var params = location.hash.slice( 1 ) || location.search.slice( 1 );
 if ( !params || /^(success|failure)$/.test( params ) ) {
 	return display( "close", true );
 }
+history.replaceState( null, "", location.pathname );
 display( "validating", true );
 
 var req = new XMLHttpRequest();
 req.open( "GET", "/token?" + params, true );
 req.addEventListener( "readystatechange", function() {
 	if ( req.readyState !== XMLHttpRequest.DONE ) { return; }
-	var str = req.status === 200 ? "success" : "failure";
-	location.replace( location.origin + location.pathname + "#" + str );
+	var str = req.status === 200 && /(^|&)access_token=/.test( params ) ? "success" : "failure";
+	history.replaceState( null, "", location.pathname + "#" + str );
 	display( "validating", false );
 	display( str, true );
 	display( "close", true );
