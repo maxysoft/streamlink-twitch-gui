@@ -4,6 +4,7 @@ on:
   release:
     types:
       - published
+      - released
   workflow_dispatch:
     inputs:
       tag:
@@ -30,7 +31,6 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ inputs.tag || github.event.release.tag_name }}
     steps:
-      # Never add a ref here: the job has a write token and must not run code picked by the tag input.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
