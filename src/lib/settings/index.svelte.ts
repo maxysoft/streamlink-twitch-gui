@@ -35,6 +35,7 @@ export const stored: { importedFrom: string | null; auth: { storage: TokenStorag
 let loaded = false;
 let queue: Promise<void> = Promise.resolve();
 let appliedGui = "";
+let commits = 0;
 
 function replace<T>(target: Record<string, T>, source: Record<string, T>) {
 	for (const key of Object.keys(target)) delete target[key];
@@ -113,11 +114,16 @@ export function saveSettings(): Promise<void> {
 }
 
 export function commit(): void {
-	runtime.saveFailed = false;
-	saveSettings().catch((error) => {
-		console.error(error);
-		runtime.saveFailed = true;
-	});
+	const id = ++commits;
+	saveSettings().then(
+		() => {
+			if (id === commits) runtime.saveFailed = false;
+		},
+		(error) => {
+			console.error(error);
+			runtime.saveFailed = true;
+		},
+	);
 }
 
 export function update<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): void {

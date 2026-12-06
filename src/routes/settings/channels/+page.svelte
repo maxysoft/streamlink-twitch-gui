@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { t } from "../../../lib/i18n/index.svelte";
-	import { filterChannels } from "../../../lib/settings/channel";
+	import { filterChannels, isChannelId } from "../../../lib/settings/channel";
 	import { channelSettings, commit } from "../../../lib/settings/index.svelte";
 	import { getUsersById, type TwitchUser } from "../../../lib/twitch/client";
 
@@ -14,7 +14,7 @@
 
 	onMount(async () => {
 		try {
-			users = Object.fromEntries((await getUsersById(Object.keys(channelSettings))).map((user) => [user.id, user]));
+			users = Object.fromEntries((await getUsersById(Object.keys(channelSettings).filter(isChannelId))).map((user) => [user.id, user]));
 		} catch (error) {
 			console.warn("Cannot load the channel names", error);
 		}

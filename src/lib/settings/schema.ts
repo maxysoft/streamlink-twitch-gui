@@ -1,4 +1,5 @@
 import type { Quality } from "../commands";
+import { isChannelId } from "./channel";
 
 export type Hotkey = {
 	disabled: boolean;
@@ -240,7 +241,11 @@ export function parseFile(value: unknown): SettingsFile {
 			storage: auth.storage === "keyring" ? "keyring" : "file",
 			token: isToken(auth.token) ? auth.token : null,
 		},
-		channels: Object.fromEntries(entries(source.channels).map(([id, channel]) => [id, sanitizeChannel(channel)])),
+		channels: Object.fromEntries(
+			entries(source.channels)
+				.filter(([id]) => isChannelId(id))
+				.map(([id, channel]) => [id, sanitizeChannel(channel)]),
+		),
 		search: Array.isArray(source.search)
 			? source.search.filter(isSearchEntry).map(({ query, filter, date }) => ({ query, filter, date }))
 			: [],

@@ -141,6 +141,9 @@ export function clampInt(raw: string | number, { min, max, default: fallback }: 
 	return Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback;
 }
 
+export const isValidQuality = (value: string): boolean =>
+	value.length <= 200 && !value.startsWith("-") && /^[A-Za-z0-9_,+<>=. -]*$/.test(value);
+
 export function normalizeLaunch(settings: LaunchSettings): LaunchSettings {
 	const { streaming, chat: chatSettings } = settings;
 	for (const id of Object.keys(providers) as StreamingProvider[]) {

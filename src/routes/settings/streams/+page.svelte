@@ -5,11 +5,21 @@
 	import SettingsRow from "../../../lib/forms/SettingsRow.svelte";
 	import { t } from "../../../lib/i18n/index.svelte";
 	import { settings, update } from "../../../lib/settings/index.svelte";
-	import { QUALITY_PRESETS } from "../../../lib/settings/launch";
+	import type { Quality } from "../../../lib/commands";
+	import { isValidQuality, QUALITY_PRESETS } from "../../../lib/settings/launch";
 	import { launch, loadLaunch, updateLaunch } from "../../../lib/settings/launch.svelte";
 
 	const streaming = $derived(launch.settings?.streaming);
 	const qualities = $derived(QUALITY_PRESETS.map(({ id }) => ({ id, label: t(`qualities.${id}`) })));
+
+	let invalid = $state<Record<string, boolean>>({});
+
+	function setPreset(id: Quality, key: "quality" | "exclude", input: string) {
+		const value = input.trim();
+		const custom = streaming?.qualities[id];
+		invalid[`${id}.${key}`] = !isValidQuality(value);
+		if (custom && isValidQuality(value)) void updateLaunch(custom, key, value || null);
+	}
 
 	onMount(() => void loadLaunch());
 </script>
@@ -43,7 +53,8 @@
 								value={custom.exclude ?? ""}
 								placeholder={preset.exclude ?? t("settings.streams.qualitypresets.dont-exclude")}
 								disabled={preset.exclude === null}
-								onchange={(event) => updateLaunch(custom, "exclude", event.currentTarget.value.trim() || null)}
+								aria-invalid={invalid[`${preset.id}.exclude`] ?? false}
+								onchange={(event) => setPreset(preset.id, "exclude", event.currentTarget.value)}
 							/>
 							<input
 								type="text"
@@ -51,11 +62,15 @@
 								aria-label={t(`qualities.${preset.id}`)}
 								value={custom.quality ?? ""}
 								placeholder={preset.quality}
-								onchange={(event) => updateLaunch(custom, "quality", event.currentTarget.value.trim() || null)}
+								aria-invalid={invalid[`${preset.id}.quality`] ?? false}
+								onchange={(event) => setPreset(preset.id, "quality", event.currentTarget.value)}
 							/>
 						</div>
 					{/if}
 				{/each}
+				{#if Object.values(invalid).some(Boolean)}
+					<p class="error" role="alert">{t("tauri.settings.quality-invalid")}</p>
+				{/if}
 			</SettingsRow>
 		{/if}
 	</fieldset>

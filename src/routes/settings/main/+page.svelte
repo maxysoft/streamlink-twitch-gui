@@ -4,7 +4,7 @@
 	import SettingsRow from "../../../lib/forms/SettingsRow.svelte";
 	import { locales, systemLocale, t, tLines } from "../../../lib/i18n/index.svelte";
 	import { settings, update } from "../../../lib/settings/index.svelte";
-	import { launch, loadLaunch, syncAdvanced } from "../../../lib/settings/launch.svelte";
+	import { setAdvanced } from "../../../lib/settings/launch.svelte";
 	import { themes } from "../../../lib/theme/theme";
 
 	const languages = $derived([
@@ -14,12 +14,6 @@
 			.map((id) => ({ id, label: locales[id] })),
 	]);
 	const themeOptions = $derived(["system", ...themes].map((id) => ({ id, label: t(`themes.${id}`) })));
-
-	async function setAdvanced(advanced: boolean) {
-		update(settings, "advanced", advanced);
-		if (!launch.settings) await loadLaunch();
-		else syncAdvanced();
-	}
 </script>
 
 <fieldset>

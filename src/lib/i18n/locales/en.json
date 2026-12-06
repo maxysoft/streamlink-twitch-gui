@@ -1360,6 +1360,7 @@
 			"readError": "The settings could not be read. Changes will not be saved in this session. See the log for details.",
 			"launch-error": "The launch settings could not be loaded or saved: {error}",
 			"regexp-invalid": "This is not a valid regular expression.",
+			"quality-invalid": "Only letters, digits, spaces and _ , + < > = . - are allowed, and the value must not start with a dash.",
 			"notification-failed": "The notification could not be shown.",
 			"channel-invalid": "This is not a valid channel.",
 			"risky": {

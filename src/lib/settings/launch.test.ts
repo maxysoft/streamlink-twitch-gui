@@ -11,6 +11,7 @@ import {
 	createSaver,
 	detectPlatform,
 	docsUrl,
+	isValidQuality,
 	normalizeLaunch,
 	NUMBER_RANGES,
 	PLAYER_SUBSTITUTIONS,
@@ -174,6 +175,17 @@ describe("form mapping", () => {
 		expect(fields.map((field) => riskyValue(settings, field)).join("")).toBe("abcdefghi");
 		expect(riskyValue(settings, { field: "player_exec", player: "vlc" })).toBeNull();
 		expect(riskyValue(settings, { field: "player_exec", player: "unknown" })).toBeNull();
+	});
+});
+
+describe("quality values", () => {
+	it("accepts what the launcher accepts", () => {
+		for (const value of ["", "best", "high,best,best-unfiltered", ">720p30", "<=1080p60", "720p+a128k", "audio_only", "a b.c"]) {
+			expect(isValidQuality(value)).toBe(true);
+		}
+		for (const value of ["-best", "--player=sh", "best;rm", "bést", "a|b", "$(x)", "a/b", "x".repeat(201)]) {
+			expect(isValidQuality(value)).toBe(false);
+		}
 	});
 });
 
