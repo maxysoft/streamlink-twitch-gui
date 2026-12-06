@@ -1,6 +1,15 @@
 Changelog - Streamlink Twitch GUI
 ===
 
+## [v3.0.0-alpha.2](https://github.com/maxysoft/streamlink-twitch-gui/tree/tauri) (2026-12-06)
+
+Test build from the `tauri` branch, not a usable app yet. Fixes from testing alpha 1 on Windows.
+
+- Fixed notification icons not showing on Windows and macOS. The notification plugin is now a patched copy that also passes the icon as the notification image
+- Fixed the icon download giving up after one failed attempt. Connection errors, timeouts and server errors are retried twice, and the error message names the cause
+- Fixed the title bar still saying "phase 0 spike". It now shows the version
+
+
 ## [v3.0.0-alpha.1](https://github.com/maxysoft/streamlink-twitch-gui/tree/tauri) (2026-12-06)
 
 Test build from the `tauri` branch, not a usable app yet. It adds the Rust backend from phase 1 of TAURI_PLAN.md. The phase 0 test page now uses the new commands.
