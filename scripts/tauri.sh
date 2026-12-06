@@ -17,7 +17,8 @@ volumes=(
 
 if (( $# == 0 )); then
 	set -- sh -c '
-		npm ci --no-audit --no-fund \
+		node --test "scripts/*.test.mjs" \
+		&& npm ci --no-audit --no-fund \
 		&& npm run check \
 		&& npm test \
 		&& npm run build \
