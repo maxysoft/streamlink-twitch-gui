@@ -8,6 +8,7 @@ mod secrets;
 mod settings;
 mod stream;
 mod tray;
+mod updater;
 mod window;
 
 use std::path::PathBuf;
@@ -115,11 +116,13 @@ pub fn run() {
         .plugin(window_state.build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(launch::Launch::default())
         .manage(Login::default())
         .manage(Gui::default())
         .manage(Tray::default())
         .manage(settings::SettingsFile::default())
+        .manage(updater::Updater::default())
         .manage(cli)
         .invoke_handler(tauri::generate_handler![
             launch::launch_settings_get,
@@ -143,7 +146,9 @@ pub fn run() {
             secrets::token_keyring_set,
             secrets::token_keyring_delete,
             settings::settings_load,
-            settings::settings_save
+            settings::settings_save,
+            updater::update_check,
+            updater::update_install
         ])
         .on_menu_event(window::on_menu_event)
         .on_window_event(window::on_window_event)

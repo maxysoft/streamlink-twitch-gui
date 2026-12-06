@@ -42,6 +42,8 @@
 		"allow-token-keyring-delete",
 		"allow-settings-load",
 		"allow-settings-save",
+		"allow-update-check",
+		"allow-update-install",
 		"notification:default",
 		{
 			"identifier": "opener:allow-open-url",

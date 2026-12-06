@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-update-check"
+description = "Enables the update_check command."
+commands.allow = ["update_check"]
+
+[[permission]]
+identifier = "allow-update-install"
+description = "Enables the update_install command."
+commands.allow = ["update_install"]
